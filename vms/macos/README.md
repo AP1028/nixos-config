@@ -330,12 +330,32 @@ sudo ./nullmoth-setup.sh \
 It refuses to run as a loose copy; `--tool` and the audited installer both come from
 `1401.app/Contents/Resources/` in the release zip.
 
-### Trap 5 — updating needs `--efi`, and a stray disk hides the ESP
+### Trap 5 — there are TWO EFI partitions, and only one has the config
 
-`nullmoth-setup.sh` verifies which partition OpenCore started from, by reading OpenCore's
-`boot-path` NVRAM variable. **If that variable is empty it stops with "OpenCore's startup
-partition could not be confirmed"** even after naming the right candidate. Pass the
-partition explicitly — `diskutil list` shows it, and it is the small EFI one:
+`macos-dGPU` has two disks and therefore two EFI partitions. Only one of them holds OpenCore:
+
+```
+disk0s1   macos.img's own ESP        EFI/APPLE only          <- not this one
+disk1s1   OpenCore.qcow2 (sdb)       EFI/APPLE, BOOT, OC     <- the config lives here
+```
+
+**The disk numbers are discovery order, not `sda`/`sdb`.** They have changed on this VM
+between sessions, so never assume `sda` is `disk0` — check the contents:
+
+```bash
+diskutil list                  # two EFI partitions; the 1.1 TB disk is macos.img
+sudo diskutil mount disk0s1    # then look
+ls /Volumes/EFI/EFI            # APPLE only        -> wrong one
+sudo diskutil unmount /Volumes/EFI
+sudo diskutil mount disk1s1
+ls "/Volumes/EFI 1/EFI"        # APPLE BOOT OC     -> this is the one
+```
+
+**Then pass it explicitly with `--efi`.** `nullmoth-setup.sh` normally confirms the partition
+by reading OpenCore's `boot-path` NVRAM variable; **that variable is empty on this VM**, so
+the script stops with *"OpenCore's startup partition could not be confirmed"*, and without
+`--efi` it reports *"no OpenCore config for this Mac on any connected disk"* even though the
+config is sitting right there.
 
 ```bash
 sudo ./nullmoth-setup.sh \
@@ -343,22 +363,16 @@ sudo ./nullmoth-setup.sh \
   --sha <published sha256> \
   --tool ~/NullMothSafe.efi \
   --app  ~/1401-bin \
-  --efi  disk0s1
+  --efi  disk1s1
 ```
 
-**And check that the guest can see the ESP at all.** An extra disk in the domain shifts the
-disk numbering, and a stray recovery medium (`BaseSystem.img`) left attached as `sdc` with
-its own `boot order` was enough to make the OpenCore ESP invisible to `diskutil` — so the
-updater reported *"no OpenCore config for this Mac on any connected disk"*. Detach anything
-that is not the macOS disk and the OpenCore disk:
+**Both disks are required.** `sdb` (`OpenCore.qcow2`) carries the bootloader and the config;
+`macos.img`'s own ESP is empty apart from `EFI/APPLE`. Removing the OpenCore disk leaves the
+VM unable to boot.
 
-```
-sda  the macOS disk
-sdb  the OpenCore ESP
-```
-
-That is exactly what `macos-dGPU.xml` defines. If `virsh domblklist` shows more, the running
-domain is not the one in this repo — `virsh undefine --nvram` and define it again.
+That is what `macos-dGPU.xml` defines. If `virsh domblklist` shows anything other than these
+two, the running domain is not the one in this repo — `virsh undefine --nvram` and define it
+again.
 
 ## Verification
 
