@@ -1,15 +1,16 @@
 # Bottles on aarch64 (Asahi) — muvm + cpak
 
-`modules/packages/bottles-asahi.nix` is the whole integration: it defines the
+`modules/packages/bottles-asahi.nix` is the whole integration: the
 `programs.bottles-asahi` option and the `bottles-asahi` /
-`bottles-asahi-install` wrappers, and turns on `services.cpak` and
-`hardware.graphics`. There is no separate package file.
+`bottles-asahi-install` wrappers, the ext4-backed cpak store, the FEX rootfs
+setup and the patches that make the pieces agree. There is no separate package
+file.
 
 ```bash
 bottles-asahi-install     # first run: fetch Bottles into the guest store
-bottles-asahi             # launch (GUI + Windows apps run in the microVM)
+bottles-asahi             # launch (GUI + Windows apps in the microVM)
 bottles-asahi --install   # later: update Bottles
-bottles-asahi --debug     # same, with GSK_GDK renderer tracing
+bottles-asahi --debug     # same, with GSK/GDK renderer tracing
 ```
 
 ## Why this shape
@@ -17,7 +18,7 @@ bottles-asahi --debug     # same, with GSK_GDK renderer tracing
 ### There is no supported path to copy
 
 Fedora Asahi Remix — the distro Asahi Linux itself supports — does **not**
-support Bottles, or Windows apps outside Steam at all:
+support Bottles, or Windows apps outside Steam:
 
 > "At this point, we do not support running Windows apps outside of Steam as
 > non-proton Wine not yet work on Fedora. We are working on resolving the
@@ -25,171 +26,186 @@ support Bottles, or Windows apps outside Steam at all:
 > — <https://docs.fedoraproject.org/en-US/fedora-asahi-remix/x86-support/>
 
 The same page says Wayland is not supported inside the VM, and the muvm
-announcement says Flatpak does not integrate with FEX/muvm. What Fedora gives
-users is `dnf install steam` plus `muvm -- <x86-64 binary>`.
+announcement says Flatpak does not integrate with FEX/muvm.
 
 Bottles itself:
 
 | route | works here? |
 | --- | --- |
 | Flathub `com.usebottles.bottles` | **No** — x86_64 only (`org.gnome.Platform/x86_64/50`); the aarch64 request was closed *not planned*. |
-| Fedora `bottles` package | Exists (`noarch`, still 52.0), but it is an x86 desktop app: on aarch64 it needs FEX, which Fedora does not support for Wine yet. |
-| nixpkgs `bottles` / `bottles-unwrapped` | **No** — fails to *evaluate* on `aarch64-linux`: `buildFHSEnv` with `multiArch = true` needs `pkgsi686Linux`, which does not exist outside x86 (`error: i686 Linux package set can only be used with the x86 family`). |
-| cpak arm64 release | **Yes** — upstream's only arm64 packaging (Bottles 67.3 release notes: "Added the ARM64 Cpak package with Soda runner support"), with the Soda ARM64/ARM64EC runner. |
+| Fedora `bottles` package | Exists (`noarch`, 52.0), but it is an x86 desktop app: on aarch64 it needs FEX, which Fedora does not support for Wine yet. |
+| nixpkgs `bottles` / `bottles-unwrapped` | **No** — fails to *evaluate* on `aarch64-linux`: `buildFHSEnv` with `multiArch = true` needs `pkgsi686Linux`, which does not exist outside x86. |
+| cpak arm64 release | **Yes** — upstream's only arm64 packaging (Bottles 67.3: "Added the ARM64 Cpak package with Soda runner support"). |
 
-So the integration has to be invented, and cpak is the base it has to be built
-on.
+So the integration has to be invented, on top of cpak.
 
-### It has to run under muvm
+### It runs under muvm
 
 This host runs a **16 KiB page size** kernel (`getconf PAGESIZE` → 16384).
-Bottles runs Windows binaries through FEX, and FEX needs 4 KiB pages — hence
-muvm's microVM with its own 4 KiB guest kernel, the same mechanism
-`programs.steam-asahi` uses. Inside muvm the GPU is not virgl/venus: muvm uses
-the **DRM native context** for Asahi, so the guest runs the real `asahi` Mesa
-driver against the host's kernel driver. `glxinfo` inside the guest reports
-`Apple M2 (G14G G0)` with direct rendering.
+FEX needs 4 KiB pages, so Bottles and its Windows programs run inside muvm's
+microVM with its own 4 KiB guest kernel — the mechanism `programs.steam-asahi`
+uses. Inside muvm the GPU is not virgl/venus: muvm uses the **DRM native
+context** for Asahi, so the guest runs the real `asahi` Mesa driver against the
+host kernel driver.
 
 ### cpak needs a real filesystem inside the guest
 
-cpak composes an application root with a **rootless OverlayFS** mount. The
-guest's root is virtiofs (a FUSE-derived filesystem), and overlayfs refuses a
-FUSE filesystem as upperdir:
-
-```
-[FAIL] rootless OverlayFS: mount: .../merged: cannot mount overlay read-only.
-```
-
-cpak has a `fuse-overlayfs` fallback, but it is only taken on
-`EPERM`/`EACCES`, and `/dev/fuse` in the guest is `0600 root`. The fix is to
-give cpak a filesystem overlayfs accepts — a **loop-mounted ext4 image**:
+cpak composes an application root with a rootless OverlayFS mount. The guest's
+root is virtiofs (a FUSE-derived filesystem), and overlayfs refuses it as an
+upperdir (`[FAIL] rootless OverlayFS: ... cannot mount overlay read-only`),
+while cpak's `fuse-overlayfs` fallback is only taken on `EPERM`/`EACCES` and
+`/dev/fuse` is `0600 root` in the guest. The module therefore puts cpak's whole
+installation on a loop-mounted ext4 image:
 
 1. The wrapper creates a sparse image at
    `~/.local/share/bottles-asahi/store.img` (64 GiB max, grown on demand) in
-   the **real** `$HOME`, so installed applications survive VM restarts.
-2. muvm's `-x` pre-command (root) attaches it (`losetup` → `mkfs.ext4` on
+   the real `$HOME`, so installed applications survive VM restarts.
+2. muvm's `-x` pre-command (root) attaches it (`losetup` → `mkfs.ext4` on the
    first run → `mount`) at `/run/bottles-asahi/store` and hands the mount to
    the invoking user.
-3. `CPAK_INSTALLATION_PATH=/run/bottles-asahi/store/cpak` puts cpak's whole
-   installation (store, layers, composed roots, cache, exports) on ext4.
+3. `CPAK_INSTALLATION_PATH=/run/bottles-asahi/store/cpak` puts the store,
+   layers, composed roots, cache and exports on ext4.
 
-Verified inside muvm with this setup:
+### FEX needs an x86-64 rootfs, and cpak cannot see it
 
-```
-[OK]   unprivileged user namespaces
-[OK]   rootless OverlayFS: overlay mount with userxattr succeeded
-[OK]   mount_setattr / seccomp / X11 display / PipeWire
-[FAIL] Landlock: function not implemented
-```
+x86-64 Windows programs run through FEX, which needs an x86-64 userland
+(glibc, libX11, ...). Fedora passes erofs images to muvm, which composes a
+**merged** rootfs in the guest: the host root with the image layered on top.
+This module does the same:
 
-Landlock is optional (the libkrunfw guest kernel has no LSM), and Bottles'
-manifest disables it.
+* the Fedora rootfs is unpacked once (`packages/fex-rootfs.nix`), shared with
+  `programs.steam-asahi` so the 1.29 GiB source is not downloaded twice;
+* an erofs image is built from it at build time and passed to muvm as `-f`,
+  with `-m` to request the merged layout;
+* `FEX_ROOTFS=/run/fex-emu/rootfs` and `FEX_MERGEDROOTFS=1` tell FEX where the
+  result is.
 
-## The two bugs this module exists to fix
+On NixOS the merge used to **panic** during boot: the host root and the Fedora
+image disagree on top-level entry types (`/lib64` is a directory on NixOS and a
+symlink on Fedora), and muvm's `mkdir_fex` treated the resulting `EEXIST` as
+fatal. `modules/packages/muvm-merged-rootfs.patch` keeps the existing
+"topmost layer wins" rule and accepts an entry that already exists.
 
-### 1. The black window
+cpak's sandbox also masks `/nix/store` and `/run`, which hides the FEX
+interpreter's libraries and the merged rootfs. The module adds two read-only
+cpak filesystem grants (on top of the manifest's own two):
 
-cpak's `displayX11` isolation starts a **nested Xephyr** for the app and runs
-the app in a **private IPC namespace**. Xephyr lives in the guest's namespace,
-so every SysV shared-memory transfer between them fails — visible in the
-application log:
-
-```
-libEGL warning: DRI3 error: Could not get DRI3 device
-MESA: info: vulkan: No DRI3 support detected - required for presentation
-MESA: error: Failed to attach to x11 shm        (x4)
-```
-
-Xephyr has no DRI3, so GTK4's GSK GL renderer falls back to llvmpipe — and
-GTK itself notes `Not using GL: renderer is llvmpipe` — while its presentation
-path needs exactly the SHM that the namespace split breaks. The result is a
-pure black 1280×800 Xephyr window while the app is alive and has finished
-starting ("Bottles Started!", catalog loaded, library saved).
-
-The module forces `GSK_RENDERER=cairo` for the app. The UI is software
-rendered either way (there is no GPU path through Xephyr), so nothing is lost;
-the GL/SHM path that produces the black window is simply not used. Set
-`BOTTLES_GSK_RENDERER=gl` (or `vulkan`) to experiment. This only affects
-Bottles' own GTK window: Wine/DXVK rendering happens in the bottle's process
-and is untouched.
-
-Diagnostic proof: with the same launch and `GSK_DEBUG=renderer`, cairo logs
-`Using renderer 'GskCairoRenderer'`, the `x11 shm` errors disappear, and the
-window renders the full "Welcome to Bottles" UI.
-
-### 2. Lost bottles and library
-
-cpak's manifest maps `$HOME/.local/share/bottles` and
-`$HOME/.local/share/icons` from the host. But cpak launches the app with
-`XDG_DATA_HOME` pointing at *its own store*, so Bottles wrote its data into the
-container's writable layer — which cpak deletes with the container. Every
-launch looked like a fresh install:
-
-```
-Data file not found. Creating new one.
-Library file not found, creating new one
+```json
+[{"path":"home/.local/share/bottles","access":"read-write"},
+ {"path":"home/.local/share/icons","access":"read-write"},
+ {"path":"/nix/store","access":"read-only"},
+ {"path":"/run/fex-emu","access":"read-only"}]
 ```
 
-The module pre-creates the two mount points and passes
-`--env XDG_DATA_HOME=$HOME/.local/share` to the app, so the library, bottles
-and their prefixes land in the mapped, persistent directory. Verified:
-`~/.local/share/bottles/{library.yml,data.yml,journal.yml,bottles/,dxvk/,...
-}` is created on the host and is still there on the next launch.
+They are applied at install time and re-applied after an update, and on the
+first launch of an existing store (marker
+`/run/bottles-asahi/store/cpak/.bottles-fs-override`).
+
+### No nested X server
+
+cpak's `displayX11` isolation starts Xephyr for the app and runs the app in a
+private IPC namespace. Xephyr has no DRI3, and X shared memory cannot cross the
+namespace split, so GTK's GL renderer ends up presenting nothing: a pure black
+window while Bottles is fully started (`MESA: error: Failed to attach to x11
+shm` in the application log).
+
+`modules/packages/cpak-host-display.patch` adds `CPAK_X11_HOST_DISPLAY=1`: the
+app keeps muvm's display (`:1`), which is already the guest/host boundary, uses
+its authority file directly, and skips cpak's x11-broker. DRI3 and the asahi
+driver work again, GL renders, and there is no second window. This is why the
+module's default GSK renderer is `gl`; `BOTTLES_GSK_RENDERER=cairo` is a
+fallback.
+
+### The library has to persist
+
+cpak launches the app with `XDG_DATA_HOME` pointing at its own store, so
+Bottles wrote its library into the container's writable layer, which cpak
+deletes with the container. Every launch looked like a fresh install
+("Library file not found"). The wrapper pre-creates the two mount points and
+passes `--env XDG_DATA_HOME=$HOME/.local/share`, so bottles, prefixes and
+`library.yml` live in the manifest's mapped, persistent directory.
+
+### cpak's WAL is not crash-safe
+
+Killing the microVM (or the machine going to sleep mid-write) leaves a torn
+record in cpak's `containers` write-ahead log, after which every command fails
+with `wal: corrupt entry in segment 0 ... unexpected EOF`. Container records
+are per-run state, so the runtime drops that segment on startup; installed
+applications and the `apps` database are untouched.
+
+## Which runner
+
+**Use Soda.** Bottles' Soda ARM64 runner is a native aarch64 Wine and runs x86
+Windows programs through FEX. Verified: `7zr.exe` (x86) created an 844 KiB
+`.7z` archive from inside a Soda bottle on this machine.
+
+The x86_64 Wine runners (kron4ek, caffe, vaniglia, ...) install and report
+`wine-11.20`, but cannot initialise a prefix: plain Wine under FEX needs the
+work tracked in FEX-Emu/FEX#4225 — the same issue Fedora cites for not
+supporting Wine outside Steam. This is not fixable in packaging.
 
 ## Where things live
 
 | what | where |
 | --- | --- |
-| cpak store, layers, composed roots | ext4 image `~/.local/share/bottles-asahi/store.img`, mounted at `/run/bottles-asahi/store` inside the guest |
-| Bottles data, bottles, DLL overrides | real `$HOME/.local/share/bottles` |
+| cpak store, layers, composed roots | ext4 image `~/.local/share/bottles-asahi/store.img`, mounted at `/run/bottles-asahi/store` in the guest |
+| Bottles data, bottles, prefixes, library | real `$HOME/.local/share/bottles` |
 | Bottles icons | real `$HOME/.local/share/icons` |
+| FEX x86-64 userland | erofs built from the Fedora rootfs in the Nix store; merged at `/run/fex-emu/rootfs` in the guest |
 | per-run microVM state | guest-private `/run`, discarded |
 
-The 64 GiB figure is the maximum: the image is sparse, and only data actually
-written (a few GiB for Bottles plus its Wine runner) occupies disk.
+The 64 GiB image size is a maximum: the image is sparse, and only data actually
+written occupies disk.
 
 ## Runtime details
 
-* muvm exposes **X11 only** (its bridge to the host's XWayland). The runtime
-  clears `WAYLAND_DISPLAY` (so cpak takes its Xephyr branch instead of looking
-  for a compositor) and pins `GDK_BACKEND=x11`.
-* A **session D-Bus** is started inside the guest and exported as
-  `DBUS_SESSION_BUS_ADDRESS`. cpak starts a `desktop-bus-proxy` whose upstream
-  is that variable, and waits 3 s for it before failing with
-  `start desktop bus proxy: no cpak service answered ...`.
+* muvm exposes **X11 only**. The runtime clears `WAYLAND_DISPLAY`, pins
+  `GDK_BACKEND=x11`, and sets `CPAK_X11_HOST_DISPLAY=1`.
+* The guest PATH passed to muvm starts with the FEX package, because muvm
+  registers the x86 binfmt handlers from `FEXInterpreter` on that PATH.
+* A **session D-Bus** is started inside the guest; cpak's `desktop-bus-proxy`
+  waits 3 s for its upstream.
 * The wrapper holds an exclusive `flock` on
-  `~/.local/share/bottles-asahi/.lock` for the guest's lifetime; two guests
-  must never attach the same ext4 image.
+  `~/.local/share/bottles-asahi/.lock` for the guest's lifetime.
 * `XDG_RUNTIME_DIR` is repointed at `$XDG_RUNTIME_DIR/bottles-asahi-muvm` so
   this microVM cannot collide with `steam-asahi`'s or `cadence-env`'s.
-* The wrapper creates `~/.local/share/bottles` and `.local/share/icons` before
-  every launch — cpak silently skips a manifest mount whose source is missing.
+* The desktop entry is `com.usebottles.bottles.desktop` (Name "Bottles"),
+  pointing at the wrapper. If cpak exports its own copy on install — with
+  `Exec` set to its launcher, which would start Bottles outside muvm — the
+  wrapper rewrites that copy's `Exec`/`TryExec` to
+  `/run/current-system/sw/bin/bottles-asahi` after every launch and install.
 
 ## Caveats
 
 * **File pickers and host integration are degraded.** cpak's file-chooser
   broker and desktop-dialog adapters are host services; the guest has no
-  system authority and no system D-Bus.
+  system authority.
 * **Verified launch is not available** (`cpak install` warns: "no system
-  authority is reachable"). Enrollment is optional and off by default.
-* **Performance** is FEX emulation inside a microVM — the Steam-on-Asahi class,
-  plus Wine overhead. Bottles' own UI is cairo (software) by design.
-* **First launch is slow**: Bottles downloads its Soda runner and FEX from its
-  component catalog into the image.
-* Windows-app support inherits the FEX/Bottles state: cpak ships Soda ARM64
-  and its own FEX, but this is upstream's arm64 test release, not something
-  Asahi or Bottles support.
+  authority is reachable"); enrollment is optional.
+* **Performance** is FEX emulation inside a microVM, plus Wine. Bottles' UI
+  itself runs on muvm's display with GL.
+* **First launch is slow**: Bottles downloads its runner from its component
+  catalog into the image.
+* The system profile's `muvm` is *not* the patched one; only the wrapper uses
+  the patched build. Running `muvm -m -f` by hand on NixOS still hits the
+  merge panic.
 
 ## Status (2026-10)
 
-* New single module evaluates and builds on the macbook
-  (`nixosConfigurations.macbook` evaluates; the package derivation builds).
-* `bottles-asahi` launches inside muvm, and the GUI renders the first-run
-  wizard (captured from the guest's Xephyr display with
-  `GSK_RENDERER=cairo`; the same run without cairo is the black window):
+Verified on the rebuilt macbook system:
 
-  ![Bottles first-run wizard, captured from the guest's Xephyr display](images/bottles-asahi-cairo.png)
-* Bottles' library and data persist in `~/.local/share/bottles` across runs.
-* Not exercised yet: creating a bottle and running an x86/x86_64 Windows
-  application through the Soda runner (downloads the runner into the image;
-  that is the real FEX test).
+* `bottles-asahi` launches Bottles as a normal window on muvm's display
+  (`WM_CLASS bottles-real`), no Xephyr, GL renderer:
+
+  ![Bottles running directly on muvm's display](images/bottles-asahi.png)
+
+* A Soda bottle initialises completely (`drive_c/windows`, `Program Files`,
+  `users`, ...).
+* An x86 Windows program runs through the whole stack: `7zr.exe` archived
+  `putty.exe` into `out.7z` (844 KiB) from inside the bottle.
+* The library and data persist in `~/.local/share/bottles` across launches.
+* `nixosConfigurations.macbook` evaluates and switches; the package builds.
+
+Not exercised yet: a GUI Windows game through DXVK (the `glx: failed to
+create dri3 screen` line in Wine's GL probe is expected inside the sandbox;
+DXVK's Vulkan path is separate).

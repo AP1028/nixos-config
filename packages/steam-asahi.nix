@@ -25,6 +25,7 @@
 # Launching games has not been exercised yet — see docs/steam-asahi.md.
 {
   lib,
+  pkgs,
   stdenvNoCC,
   fetchurl,
   runCommand,
@@ -46,43 +47,10 @@
     hash = "sha256-ZJN10vk3f4AJqvPi/wmXgEHrkRSJfZxaOIbx2C4nuh8=";
   };
 
-  # The FEX project's official Fedora 44 EROFS image.  Fedora's
-  # fex-emu-rootfs-fedora RPM wraps this exact image.
-  fexRootfsImage = fetchurl {
-    url = "https://rootfs.fex-emu.gg/Fedora_44/2026-08-11/Fedora_44.ero";
-    hash = "sha256-2yUDxP8kouDTmrFp0FoTqRICsm0uhzI0AMxRtGpuHFg=";
-  };
-
-  # Unpack it once into the store.  (FEX is *not* told about a RootFS; the
-  # tree is bind-mounted at real paths in the guest instead.)
-  fedoraRootfs = stdenvNoCC.mkDerivation {
-    pname = "fex-fedora-rootfs";
-    version = "44-2026-08-11";
-    src = fexRootfsImage;
-    nativeBuildInputs = [erofs-utils];
-    dontUnpack = true;
-    buildCommand = ''
-      mkdir -p $out
-      fsck.erofs --extract=$out --no-preserve-owner $src
-      test -x $out/usr/bin/bash
-      test -f $out/etc/host.conf
-
-      # Steam's UI runs inside a pressure-vessel container that only gets
-      # fonts from the guest's /usr/share/fonts (bound as /run/host/fonts),
-      # so CJK fonts must physically live there.  The Fedora rootfs ships
-      # Latin fonts only.
-      mkdir -p $out/usr/share/fonts
-      ${lib.concatMapStrings (font: ''
-        if [ -d ${font}/share/fonts ]; then
-          cp -r --no-preserve=mode ${font}/share/fonts/. $out/usr/share/fonts/
-        fi
-      '') fonts}
-    '';
-    meta = {
-      description = "Fedora x86_64 root filesystem used by FEX-Emu (Asahi/Fedora)";
-      homepage = "https://rootfs.fex-emu.gg/";
-      platforms = ["aarch64-linux"];
-    };
+  # The FEX project's official Fedora 44 rootfs, unpacked once and shared
+  # with programs.bottles-asahi (packages/fex-rootfs.nix).
+  fedoraRootfs = import ./fex-rootfs.nix {
+    inherit lib pkgs stdenvNoCC fetchurl erofs-utils;
   };
 
   launcherDir = runCommand "steam-asahi-launcher" {

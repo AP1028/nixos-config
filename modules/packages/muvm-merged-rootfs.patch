@@ -1,0 +1,50 @@
+diff --git a/crates/muvm/src/guest/mount.rs b/crates/muvm/src/guest/mount.rs
+index 20fa348..cb6f7da 100644
+--- a/crates/muvm/src/guest/mount.rs
++++ b/crates/muvm/src/guest/mount.rs
+@@ -32,12 +32,18 @@ fn mkdir_fex<P>(dir: P)
+ where
+     P: rustix::path::Arg,
+ {
+-    // Must succeed since /run/ was just mounted and is now an empty tmpfs.
+-    mkdir(
++    // The merged rootfs can already hold this name: the image and the host
++    // root disagree on whether a top-level entry is a directory (Fedora's
++    // /lib64 is a symlink, NixOS's is a directory). The first layer wins, so
++    // an existing entry is not an error.
++    match mkdir(
+         dir,
+         Mode::RUSR | Mode::XUSR | Mode::RGRP | Mode::XGRP | Mode::ROTH | Mode::XOTH,
+-    )
+-    .unwrap();
++    ) {
++        Ok(()) => (),
++        Err(rustix::io::Errno::EXIST) => (),
++        Err(err) => panic!("Failed to create FEX rootfs directory: {err}"),
++    }
+ }
+ 
+ fn do_mount_recursive_bind(source: &str, target: PathBuf) -> Result<()> {
+@@ -135,19 +141,19 @@ fn mount_fex_rootfs(merged_rootfs: bool) -> Result<()> {
+ 
+                 if file_type.is_file() {
+                     // File in the root fs, bind mount it from the uppermost layer
+-                    if non_dirs.insert(file_name) {
++                    if !merge_dirs.contains(&file_name) && non_dirs.insert(file_name.clone()) {
+                         File::create(&target)?;
+                         mount_bind(source, target)?;
+                     }
+                 } else if file_type.is_symlink() {
+                     // Symlink in the root fs, create it from the uppermost layer
+-                    if non_dirs.insert(file_name) {
++                    if !merge_dirs.contains(&file_name) && non_dirs.insert(file_name.clone()) {
+                         let symlink_target = read_link(source)?;
+                         symlink(symlink_target, target)?;
+                     }
+                 } else {
+                     // Directory, so we potentially have to overlayfs it
+-                    if merge_dirs.insert(file_name) {
++                    if !non_dirs.contains(&file_name) && merge_dirs.insert(file_name.clone()) {
+                         mkdir_fex(target);
+                     }
+                 }

@@ -1,0 +1,56 @@
+diff --git a/pkg/cpak/container.go b/pkg/cpak/container.go
+index 3b8b842..2165a0f 100644
+--- a/pkg/cpak/container.go
++++ b/pkg/cpak/container.go
+@@ -391,7 +391,7 @@ func (c *Cpak) prepareContainer(app types.Application, policy launchPolicy, scop
+ 		c.CleanupContainer(container)
+ 		return types.Container{}, fmt.Errorf("identify container process: %w", err)
+ 	}
+-	if container.X11SocketPath != "" {
++	if container.X11SocketPath != "" && os.Getenv("CPAK_X11_HOST_DISPLAY") != "1" {
+ 		container, err = startX11Broker(container, override, &x11Runtime)
+ 		if err != nil {
+ 			terminateContainerProcess(container)
+diff --git a/pkg/cpak/x11_bridge.go b/pkg/cpak/x11_bridge.go
+index 6fa74cf..7ed1da2 100644
+--- a/pkg/cpak/x11_bridge.go
++++ b/pkg/cpak/x11_bridge.go
+@@ -67,6 +67,29 @@ func (r *x11BridgeRuntime) close() {
+ }
+ 
+ func startX11Bridge(container types.Container, clipboard types.ClipboardGrant) (types.Container, x11BridgeRuntime, error) {
++	// CPAK_X11_HOST_DISPLAY=1 keeps the display the application was started
++	// with instead of bringing up a nested X server. Inside muvm that display
++	// is muvm's X11 bridge, which already sits between the guest and the host;
++	// a nested Xephyr on top of it has no DRI3 and puts the application (a
++	// private IPC namespace) and its X server in different ones, so X shared
++	// memory cannot work and GTK applications end up with a black window.
++	if os.Getenv("CPAK_X11_HOST_DISPLAY") == "1" {
++		display := os.Getenv("DISPLAY")
++		if !strings.HasPrefix(display, ":") {
++			return container, x11BridgeRuntime{}, fmt.Errorf("CPAK_X11_HOST_DISPLAY requires a local DISPLAY, got %q", display)
++		}
++		authority := os.Getenv("XAUTHORITY")
++		if authority == "" {
++			return container, x11BridgeRuntime{}, errors.New("CPAK_X11_HOST_DISPLAY requires XAUTHORITY")
++		}
++		socket := filepath.Join(isolatedX11SocketDirectory, "X"+strings.TrimPrefix(display, ":"))
++		container.X11Display = display
++		container.X11SocketPath = socket
++		container.X11SocketTarget = socket
++		container.X11AuthorityPath = authority
++		return container, x11BridgeRuntime{}, nil
++	}
++
+ 	runtime := x11BridgeRuntime{}
+ 	authorityPath := filepath.Join(container.StatePath, "xauthority")
+ 	if err := writeX11Authority(authorityPath); err != nil {
+@@ -366,7 +389,7 @@ func cleanupX11Bridge(container types.Container) {
+ 	if sameRecordedProcess(container.X11BridgePid, container.X11BridgeStartTime) {
+ 		_ = syscall.Kill(container.X11BridgePid, syscall.SIGTERM)
+ 	}
+-	if container.X11AuthorityPath != "" {
++	if container.X11AuthorityPath != "" && os.Getenv("CPAK_X11_HOST_DISPLAY") != "1" {
+ 		_ = os.Remove(container.X11AuthorityPath)
+ 	}
+ 	if strings.HasPrefix(filepath.Clean(container.X11SocketPath), filepath.Clean(container.StatePath)+string(filepath.Separator)) {
