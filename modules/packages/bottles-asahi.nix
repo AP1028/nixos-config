@@ -102,6 +102,86 @@
     mkfs.erofs -zlz4hc --all-root "$out" ${fexRootfs}
   '';
 
+  # The cpak image ships DejaVu only, so CJK text in the Bottles UI and in
+  # Wine windows renders as boxes. Point fontconfig at the host's CJK fonts
+  # (already visible under the /nix/store grant) while keeping the image's
+  # own configuration.
+  fontPackages = with pkgs; [
+    dejavu_fonts
+    noto-fonts-cjk-sans
+    noto-fonts-cjk-serif
+    sarasa-gothic
+    wqy_zenhei
+    unifont
+    (pkgs.callPackage ../../packages/harmonyos-sans-font.nix {})
+  ];
+
+  # Windows applications ask for these names; without the alias fontconfig
+  # answers with a Latin-only font and the glyphs come out as boxes.
+  cjkFontAliases = {
+    "Microsoft YaHei" = "Noto Sans CJK SC";
+    "Microsoft YaHei UI" = "Noto Sans CJK SC";
+    "微软雅黑" = "Noto Sans CJK SC";
+    "SimSun" = "Noto Sans CJK SC";
+    "宋体" = "Noto Sans CJK SC";
+    "NSimSun" = "Noto Sans CJK SC";
+    "SimHei" = "Noto Sans CJK SC";
+    "黑体" = "Noto Sans CJK SC";
+    "FangSong" = "Noto Sans CJK SC";
+    "仿宋" = "Noto Sans CJK SC";
+    "KaiTi" = "Noto Sans CJK SC";
+    "楷体" = "Noto Sans CJK SC";
+    "Microsoft JhengHei" = "Noto Sans CJK TC";
+    "微軟正黑體" = "Noto Sans CJK TC";
+    "PMingLiU" = "Noto Sans CJK TC";
+    "MingLiU" = "Noto Sans CJK TC";
+    "MS Gothic" = "Noto Sans CJK JP";
+    "MS PGothic" = "Noto Sans CJK JP";
+    "MS UI Gothic" = "Noto Sans CJK JP";
+    "MS Mincho" = "Noto Sans CJK JP";
+    "MS PMincho" = "Noto Sans CJK JP";
+    "Meiryo" = "Noto Sans CJK JP";
+    "Meiryo UI" = "Noto Sans CJK JP";
+    "Yu Gothic" = "Noto Sans CJK JP";
+    "Yu Gothic UI" = "Noto Sans CJK JP";
+    "Yu Mincho" = "Noto Sans CJK JP";
+    "ＭＳ ゴシック" = "Noto Sans CJK JP";
+    "ＭＳ 明朝" = "Noto Sans CJK JP";
+  };
+
+  cjkAliasRules = lib.concatStrings (
+    lib.mapAttrsToList (from: to: ''
+      <match target="pattern">
+        <test qual="any" name="family"><string>${from}</string></test>
+        <edit name="family" mode="assign" binding="strong"><string>${to}</string></edit>
+      </match>
+    '') cjkFontAliases
+  );
+
+  fontsConf = pkgs.writeText "bottles-asahi-fonts.conf" ''
+    <?xml version="1.0"?>
+    <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+    <fontconfig>
+      <include ignore_missing="yes">/etc/fonts/fonts.conf</include>
+    ${lib.concatMapStrings (font: "  <dir>${font}/share/fonts</dir>\n") fontPackages}
+      <dir>/home/tianyixia/.local/share/fonts</dir>
+      <cachedir>/home/tianyixia/.cache/fontconfig-bottles</cachedir>
+    ${cjkAliasRules}
+      <match target="pattern">
+        <test name="lang" compare="contains"><string>zh</string></test>
+        <edit name="family" mode="prepend" binding="strong"><string>Noto Sans CJK SC</string></edit>
+      </match>
+      <match target="pattern">
+        <test name="lang" compare="contains"><string>ja</string></test>
+        <edit name="family" mode="prepend" binding="strong"><string>Noto Sans CJK JP</string></edit>
+      </match>
+    </fontconfig>
+  '';
+
+  # The image has en_US and zh_CN but no ja_JP. NixOS builds the full archive
+  # (en, zh, ja, ...) and it is visible under the /nix/store grant.
+  localesArchive = "${config.i18n.glibcLocales}/lib/locale/locale-archive";
+
   # The guest command's PATH has to expose FEXInterpreter: muvm registers the
   # x86 binfmt handlers from it at boot.
   guestPath = "${cfg.fex}/bin:/run/current-system/sw/bin:/run/wrappers/bin:/usr/local/bin:/usr/bin:/bin";
@@ -312,6 +392,8 @@
       -- ${runtime} run \
          --env "GSK_RENDERER=$renderer" \
          --env "XDG_DATA_HOME=$HOME/.local/share" \
+         --env "FONTCONFIG_FILE=${fontsConf}" \
+         --env "LOCALE_ARCHIVE=${localesArchive}" \
          ''${debug:+--env GSK_DEBUG=renderer --env GDK_DEBUG=gl-debug} \
          ${origin} bottles "$@"
   '';

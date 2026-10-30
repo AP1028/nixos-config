@@ -140,6 +140,31 @@ deletes with the container. Every launch looked like a fresh install
 passes `--env XDG_DATA_HOME=$HOME/.local/share`, so bottles, prefixes and
 `library.yml` live in the manifest's mapped, persistent directory.
 
+### Fonts and locales
+
+The cpak image ships DejaVu only, so CJK text in Bottles' UI (and in Wine
+windows) rendered as boxes. The wrapper points fontconfig at the host's CJK
+fonts through `FONTCONFIG_FILE` (a generated config that includes the image's
+`/etc/fonts/fonts.conf`, adds Noto CJK, Sarasa Gothic, WQY, HarmonyOS Sans and
+Unifont, and keeps a writable cache), and aliases the Windows font names that
+applications ask for:
+
+| Windows family | maps to |
+| --- | --- |
+| Microsoft YaHei, SimSun, SimHei, 微软雅黑, 宋体, … | Noto Sans CJK SC |
+| Microsoft JhengHei, MingLiU, 微軟正黑體, … | Noto Sans CJK TC |
+| MS Gothic, Meiryo, Yu Gothic, ＭＳ ゴシック, … | Noto Sans CJK JP |
+
+Patterns carrying `lang=zh` prefer the SC face and `lang=ja` the JP face.
+
+The image's locales are `en_US.utf8` and `zh_CN.utf8` only. The wrapper sets
+`LOCALE_ARCHIVE` to NixOS's archive (visible under the `/nix/store` grant), so
+`en_US.UTF-8`, `zh_CN.UTF-8` and `ja_JP.UTF-8` all resolve inside the bottle
+(`locale -a` still lists only the image's directory-based locales, but
+`setlocale` and the date output use the archive).
+
+![CJK sample rendered by the bottle's Pango/Cairo](images/bottles-asahi-cjk.png)
+
 ### cpak's WAL is not crash-safe
 
 Killing the microVM (or the machine going to sleep mid-write) leaves a torn
