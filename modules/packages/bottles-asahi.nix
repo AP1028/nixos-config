@@ -238,8 +238,8 @@
     # inside cpak, so it looks for ntdll.so and the builtin DLLs under
     # <fex>/lib/wine. Mirror the selected runner's wine tree there (keeping
     # FEX's own libraries), and give the merged rootfs a /tmp for wineserver.
-    ${pkgs.coreutils}/bin/mkdir -p /run/fex-emu/rootfs/tmp
-    ${pkgs.coreutils}/bin/chmod 1777 /run/fex-emu/rootfs/tmp
+    ${pkgs.coreutils}/bin/mkdir -p /run/fex-emu/rootfs/tmp 2>/dev/null || true
+    ${pkgs.coreutils}/bin/chmod 1777 /run/fex-emu/rootfs/tmp 2>/dev/null || true
     if [ -d "${wineLib}" ]; then
       ${pkgs.coreutils}/bin/mkdir -p /run/bottles-asahi/fexlib
       ${pkgs.coreutils}/bin/cp -a ${cfg.fex}/lib/. /run/bottles-asahi/fexlib/
