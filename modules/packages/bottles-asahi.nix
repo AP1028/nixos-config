@@ -192,6 +192,7 @@
   # the rest of the host read-only at /run/host. "home" already covers the
   # manifest's two paths. cpak masks its own state inside the grant.
   wineLib = "${bottlesData}/runners/${cfg.wineRunner}/files/lib/wine";
+  wineShare = "${bottlesData}/runners/${cfg.wineRunner}/files/share/wine";
 
   cpakFilesystem = builtins.toJSON [
     {path = "home"; access = "read-write";}
@@ -246,6 +247,13 @@
       ${pkgs.coreutils}/bin/chmod -R u+w /run/bottles-asahi/fexlib
       ${pkgs.coreutils}/bin/ln -sfn "${wineLib}" /run/bottles-asahi/fexlib/wine
       ${pkgs.util-linux}/bin/mount --bind /run/bottles-asahi/fexlib ${cfg.fex}/lib || true
+    fi
+    if [ -d "${wineShare}" ]; then
+      ${pkgs.coreutils}/bin/mkdir -p /run/bottles-asahi/fexshare
+      ${pkgs.coreutils}/bin/cp -a ${cfg.fex}/share/. /run/bottles-asahi/fexshare/
+      ${pkgs.coreutils}/bin/chmod -R u+w /run/bottles-asahi/fexshare
+      ${pkgs.coreutils}/bin/ln -sfn "${wineShare}" /run/bottles-asahi/fexshare/wine
+      ${pkgs.util-linux}/bin/mount --bind /run/bottles-asahi/fexshare ${cfg.fex}/share || true
     fi
 
     # Bottles is inotify hungry; the libkrun guest defaults are much lower.
