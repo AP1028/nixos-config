@@ -406,7 +406,7 @@
         -m \
         -e "HOME=$HOME" \
         -e "PATH=${guestPath}" \
-        -- ${runtime} install -y ${origin} "$@"
+        -- ${runtime} install -y -r ${cfg.release} ${origin} "$@"
       redirect_desktop_entry
       exit 0
     fi
@@ -524,6 +524,15 @@ in {
       default = pkgs.fex;
       defaultText = lib.literalExpression "pkgs.fex";
       description = "The FEX x86/x86-64 interpreter registered in the guest.";
+    };
+
+    release = lib.mkOption {
+      type = lib.types.str;
+      default = "67.5";
+      description = ''
+        Bottles release pinned for reproducible installs (the cpak image is
+        fetched from the upstream GitHub release tag).
+      '';
     };
 
     storeSize = lib.mkOption {
