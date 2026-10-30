@@ -285,46 +285,6 @@
     fi
 
 
-    # Bottles' runner list includes x86_64 Wine builds. They cannot
-    # initialise a prefix under FEX on aarch64 (FEX-Emu/FEX#4225), which is
-    # why a GUI create that picks one fails with "Wine prefix initialization
-    # failed". Only aarch64 runners work here (Soda); hide the others from the
-    # runner list so the create dialog cannot select one. Loaded through
-    # PYTHONPATH before Bottles imports.
-    ${pkgs.coreutils}/bin/mkdir -p ${bottlesData}/.cpak-shim
-    cat > ${bottlesData}/.cpak-shim/sitecustomize.py <<'PYEOF'
-import os
-import sys
-
-if os.uname().machine == "aarch64":
-    try:
-        sys.path.insert(0, "/usr/share/bottles")
-        from bottles.backend.managers.manager import Manager
-        from bottles.backend.utils.manager import ManagerUtils
-
-        def _runner_is_aarch64(name):
-            if name.startswith("sys-"):
-                return True
-            try:
-                with open(os.path.join(ManagerUtils.get_runner_path(name), "bin", "wine"), "rb") as f:
-                    header = f.read(20)
-            except OSError:
-                return False
-            return header[:4] == b"\x7fELF" and header[18:20] == b"\xb7\x00"
-
-        _original_check_runners = Manager.check_runners
-
-        def check_runners(self, install_latest=True):
-            ok = _original_check_runners(self, install_latest=install_latest)
-            available = [r for r in self.runners_available if _runner_is_aarch64(r)]
-            if available:
-                self.runners_available = available
-            return ok
-
-        Manager.check_runners = check_runners
-    except Exception:
-        pass
-PYEOF
 
     redirect_desktop_entry
 
@@ -340,7 +300,6 @@ PYEOF
       -- ${runtime} run \
          --env "GSK_RENDERER=$renderer" \
          --env "XDG_DATA_HOME=$HOME/.local/share" \
-         --env "PYTHONPATH=${bottlesData}/.cpak-shim" \
          ''${debug:+--env GSK_DEBUG=renderer --env GDK_DEBUG=gl-debug} \
          ${origin} bottles "$@"
   '';
