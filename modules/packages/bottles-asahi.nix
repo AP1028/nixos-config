@@ -191,13 +191,18 @@
   # The whole host home read-write, removable media and /mnt read-write, and
   # the rest of the host read-only at /run/host. "home" already covers the
   # manifest's two paths. cpak masks its own state inside the grant.
+  wineLib = "${bottlesData}/runners/${cfg.wineRunner}/files/lib/wine";
+
   cpakFilesystem = builtins.toJSON [
     {path = "home"; access = "read-write";}
+    # FEX redirects every x86 path through its merged rootfs. x86 Wine must be
+    # able to write there (prefix, temp files) or wineserver cannot start.
+    {path = "/run/fex-emu"; access = "read-write";}
+    {path = "/run/user/1000"; access = "read-write";}
     {path = "/run/media"; access = "read-write";}
     {path = "/mnt"; access = "read-write";}
     {path = "host"; access = "read-only";}
     {path = "/nix/store"; access = "read-only";}
-    {path = "/run/fex-emu"; access = "read-only";}
   ];
 
   # Runs as root inside the freshly booted muvm guest (muvm -x), before the
@@ -228,6 +233,20 @@
     owner=$(${pkgs.coreutils}/bin/stat -c '%u:%g' "$IMG")
     ${pkgs.coreutils}/bin/chown "$owner" "$MNT"
     ${pkgs.coreutils}/bin/chmod 755 "$MNT"
+
+    # x86 Wine derives its installation prefix from the FEX interpreter path
+    # inside cpak, so it looks for ntdll.so and the builtin DLLs under
+    # <fex>/lib/wine. Mirror the selected runner's wine tree there (keeping
+    # FEX's own libraries), and give the merged rootfs a /tmp for wineserver.
+    ${pkgs.coreutils}/bin/mkdir -p /run/fex-emu/rootfs/tmp
+    ${pkgs.coreutils}/bin/chmod 1777 /run/fex-emu/rootfs/tmp
+    if [ -d "${wineLib}" ]; then
+      ${pkgs.coreutils}/bin/mkdir -p /run/bottles-asahi/fexlib
+      ${pkgs.coreutils}/bin/cp -a ${cfg.fex}/lib/. /run/bottles-asahi/fexlib/
+      ${pkgs.coreutils}/bin/chmod -R u+w /run/bottles-asahi/fexlib
+      ${pkgs.coreutils}/bin/ln -sfn "${wineLib}" /run/bottles-asahi/fexlib/wine
+      ${pkgs.util-linux}/bin/mount --bind /run/bottles-asahi/fexlib ${cfg.fex}/lib || true
+    fi
 
     # Bottles is inotify hungry; the libkrun guest defaults are much lower.
     echo 8192 > /proc/sys/fs/inotify/max_user_instances 2>/dev/null || true
@@ -395,7 +414,7 @@
          --env "FONTCONFIG_FILE=${fontsConf}" \
          --env "LOCALE_ARCHIVE=${localesArchive}" \
          ''${debug:+--env GSK_DEBUG=renderer --env GDK_DEBUG=gl-debug} \
-         ${origin} bottles "$@"
+         ${origin} sh -c 'mkdir -p "/tmp/.wine-$(id -u)"; exec bottles "$@"' bottles "$@"
   '';
 
   installWrapper = pkgs.writeShellScriptBin "bottles-asahi-install" ''
@@ -484,6 +503,15 @@ in {
       description = ''
         Maximum size of the sparse ext4 image holding the cpak store (Bottles,
         its Wine runner, FEX and the composed roots).
+      '';
+    };
+
+    wineRunner = lib.mkOption {
+      type = lib.types.str;
+      default = "ge-proton11-11";
+      description = ''
+        Bottles runner (directory name under the runners dir) whose wine tree
+        is exposed at the FEX prefix, for x86 Wine inside cpak's sandbox.
       '';
     };
 
