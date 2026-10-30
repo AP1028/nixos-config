@@ -66,6 +66,27 @@
 }: let
   cfg = config.programs.bottles-asahi;
 
+  # GE-Proton pinned in the store. Bottles sees it through a symlink in the
+  # runners dir, and FEX gets wine's runtime trees symlinked next to the
+  # interpreter: inside cpak's sandbox x86 Wine derives its prefix from the
+  # FEX path, so it looks for lib/wine and share/wine there.
+  protonRunner = pkgs.runCommand "ge-proton11-11" {
+    nativeBuildInputs = [pkgs.gnutar pkgs.gzip];
+  } ''
+    mkdir -p $out
+    tar -xzf ${pkgs.fetchurl {
+      url = "https://github.com/GloriousEggroll/proton-ge-custom/releases/download/GE-Proton11-11/GE-Proton11-11-x86_64.tar.gz";
+      sha256 = "1hd35kzhilwqb2crh33i2nz5r4pv7dzxv2pspfl9lw55mmn9i1da";
+    }} -C $out --strip-components=1
+  '';
+
+  fexWine = cfg.fex.overrideAttrs (old: {
+    postInstall = (old.postInstall or "") + ''
+      ln -sfn ${protonRunner}/files/lib/wine $out/lib/wine
+      ln -sfn ${protonRunner}/files/share/wine $out/share/wine
+    '';
+  });
+
   origin = "github.com/bottlesdevs/bottles";
 
   home = config.users.users.${config.local.username}.home;
@@ -184,15 +205,13 @@
 
   # The guest command's PATH has to expose FEXInterpreter: muvm registers the
   # x86 binfmt handlers from it at boot.
-  guestPath = "${cfg.fex}/bin:/run/current-system/sw/bin:/run/wrappers/bin:/usr/local/bin:/usr/bin:/bin";
+  guestPath = "${fexWine}/bin:/run/current-system/sw/bin:/run/wrappers/bin:/usr/local/bin:/usr/bin:/bin";
 
   # cpak filesystem grants: the manifest's two paths (so streams survive the
   # container) plus the FEX interpreter's store and the merged FEX rootfs.
   # The whole host home read-write, removable media and /mnt read-write, and
   # the rest of the host read-only at /run/host. "home" already covers the
   # manifest's two paths. cpak masks its own state inside the grant.
-  wineLib = "${bottlesData}/runners/${cfg.wineRunner}/files/lib/wine";
-  wineShare = "${bottlesData}/runners/${cfg.wineRunner}/files/share/wine";
 
   cpakFilesystem = builtins.toJSON [
     {path = "home"; access = "read-write";}
@@ -235,26 +254,10 @@
     ${pkgs.coreutils}/bin/chown "$owner" "$MNT"
     ${pkgs.coreutils}/bin/chmod 755 "$MNT"
 
-    # x86 Wine derives its installation prefix from the FEX interpreter path
-    # inside cpak, so it looks for ntdll.so and the builtin DLLs under
-    # <fex>/lib/wine. Mirror the selected runner's wine tree there (keeping
-    # FEX's own libraries), and give the merged rootfs a /tmp for wineserver.
+    # Give the merged FEX rootfs a /tmp: FEX redirects x86 paths through it
+    # and wineserver expects to create its socket directory there.
     ${pkgs.coreutils}/bin/mkdir -p /run/fex-emu/rootfs/tmp 2>/dev/null || true
     ${pkgs.coreutils}/bin/chmod 1777 /run/fex-emu/rootfs/tmp 2>/dev/null || true
-    if [ -d "${wineLib}" ]; then
-      ${pkgs.coreutils}/bin/mkdir -p /run/bottles-asahi/fexlib
-      ${pkgs.coreutils}/bin/cp -a ${cfg.fex}/lib/. /run/bottles-asahi/fexlib/
-      ${pkgs.coreutils}/bin/chmod -R u+w /run/bottles-asahi/fexlib
-      ${pkgs.coreutils}/bin/ln -sfn "${wineLib}" /run/bottles-asahi/fexlib/wine
-      ${pkgs.util-linux}/bin/mount --bind /run/bottles-asahi/fexlib ${cfg.fex}/lib || true
-    fi
-    if [ -d "${wineShare}" ]; then
-      ${pkgs.coreutils}/bin/mkdir -p /run/bottles-asahi/fexshare
-      ${pkgs.coreutils}/bin/cp -a ${cfg.fex}/share/. /run/bottles-asahi/fexshare/
-      ${pkgs.coreutils}/bin/chmod -R u+w /run/bottles-asahi/fexshare
-      ${pkgs.coreutils}/bin/ln -sfn "${wineShare}" /run/bottles-asahi/fexshare/wine
-      ${pkgs.util-linux}/bin/mount --bind /run/bottles-asahi/fexshare ${cfg.fex}/share || true
-    fi
 
     # Bottles is inotify hungry; the libkrun guest defaults are much lower.
     echo 8192 > /proc/sys/fs/inotify/max_user_instances 2>/dev/null || true
@@ -303,6 +306,11 @@
     if [ -n "$addr" ]; then
       export DBUS_SESSION_BUS_ADDRESS="$addr"
     fi
+
+    # Bottles must offer the store-pinned Proton runner; a symlink keeps it
+    # read-only (Bottles only reads the runner, the prefix lives in the bottle).
+    ${pkgs.coreutils}/bin/mkdir -p "$HOME/.local/share/bottles/runners"
+    ${pkgs.coreutils}/bin/ln -sfn ${protonRunner} "$HOME/.local/share/bottles/runners/${cfg.wineRunner}"
 
     export PATH=${guestPath}
 
