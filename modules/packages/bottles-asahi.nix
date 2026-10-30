@@ -414,7 +414,7 @@
          --env "FONTCONFIG_FILE=${fontsConf}" \
          --env "LOCALE_ARCHIVE=${localesArchive}" \
          ''${debug:+--env GSK_DEBUG=renderer --env GDK_DEBUG=gl-debug} \
-         ${origin} sh -c 'mkdir -p "/tmp/.wine-$(id -u)"; exec bottles "$@"' bottles "$@"
+         ${origin} bottles "$@"
   '';
 
   installWrapper = pkgs.writeShellScriptBin "bottles-asahi-install" ''
