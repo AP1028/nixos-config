@@ -1,0 +1,17 @@
+--- a/cmd/spawn.go
++++ b/cmd/spawn.go
+@@ -496,6 +496,14 @@
+ 	if err != nil {
+ 		return nil, fmt.Errorf("mount:/tmp: an error occurred while spawning the namespace: %s", err)
+ 	}
++	// x86 Wine inside the sandbox keeps its wineserver socket in
++	// /tmp/.wine-<uid>. FEX routes the Wine client's mkdir through the merged
++	// rootfs while wineserver looks at the sandbox /tmp, so create the
++	// directory in the tmpfs that the server actually sees.
++	wineTmp := filepath.Join(tmpPath, fmt.Sprintf(".wine-%d", userUid))
++	if mkErr := os.MkdirAll(wineTmp, 0o700); mkErr == nil {
++		_ = os.Chown(wineTmp, userUid, userUid)
++	}
+ 	runtimeGrant, err := setupUserRuntimeDirectory(userUid, rootFs)
+ 	if err != nil {
+ 		return nil, err

@@ -468,7 +468,13 @@ in {
     cpak = lib.mkOption {
       type = lib.types.package;
       default = config.services.cpak.package.overrideAttrs (old: {
-        patches = (old.patches or []) ++ [./cpak-host-display.patch];
+        patches = (old.patches or []) ++ [
+          ./cpak-host-display.patch
+          # Wineserver keeps its socket in /tmp/.wine-<uid>; create it in the
+          # sandbox tmpfs so x86 Wine's server starts (FEX routes the client's
+          # mkdir through the merged rootfs, which wineserver does not see).
+          ./cpak-wine-tmp.patch
+        ];
       });
       defaultText = lib.literalExpression "config.services.cpak.package + host-display patch";
       description = ''
