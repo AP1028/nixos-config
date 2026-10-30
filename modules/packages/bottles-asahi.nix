@@ -415,6 +415,12 @@
 
     redirect_desktop_entry
 
+    # Bottles-side glue (sitecustomize): seeds Proton bottle prefixes from the
+    # runner's default_pfx (Bottles' own wineboot leaves C: incomplete here)
+    # and injects the FEX environment into every command.
+    ${pkgs.coreutils}/bin/mkdir -p ${stateDir}/shim
+    ${pkgs.coreutils}/bin/install -m 444 ${./bottles-proton-shim.py} ${stateDir}/shim/sitecustomize.py
+
     renderer="''${BOTTLES_GSK_RENDERER:-${cfg.gskRenderer}}"
 
     exec ${pkgs.util-linux}/bin/flock -n -E 42 ${stateDir}/.lock \
@@ -427,6 +433,7 @@
       -- ${runtime} run \
          --env "GSK_RENDERER=$renderer" \
          --env "XDG_DATA_HOME=$HOME/.local/share" \
+         --env "PYTHONPATH=${stateDir}/shim" \
          --env "FONTCONFIG_FILE=${fontsConf}" \
          --env "LOCALE_ARCHIVE=${localesArchive}" \
          ''${debug:+--env GSK_DEBUG=renderer --env GDK_DEBUG=gl-debug} \
