@@ -108,9 +108,14 @@
 
   # cpak filesystem grants: the manifest's two paths (so streams survive the
   # container) plus the FEX interpreter's store and the merged FEX rootfs.
+  # The whole host home read-write, removable media and /mnt read-write, and
+  # the rest of the host read-only at /run/host. "home" already covers the
+  # manifest's two paths. cpak masks its own state inside the grant.
   cpakFilesystem = builtins.toJSON [
-    {path = "home/.local/share/bottles"; access = "read-write";}
-    {path = "home/.local/share/icons"; access = "read-write";}
+    {path = "home"; access = "read-write";}
+    {path = "/run/media"; access = "read-write";}
+    {path = "/mnt"; access = "read-write";}
+    {path = "host"; access = "read-only";}
     {path = "/nix/store"; access = "read-only";}
     {path = "/run/fex-emu"; access = "read-only";}
   ];
@@ -194,6 +199,13 @@
 
     export PATH=${guestPath}
 
+    # The guest's /run is private, so the host's removable media is not at
+    # /run/media here. /run is world-writable in the guest: point /run/media
+    # at muvm's view of the host so the read-write grant lands on the drives.
+    if [ -d /run/muvm-host/run/media ] && [ ! -e /run/media ]; then
+      ${pkgs.coreutils}/bin/ln -s /run/muvm-host/run/media /run/media
+    fi
+
     # The app runs in cpak's sandbox, which has a private /run and only a
     # handful of store paths, so it cannot see the FEX interpreter's
     # libraries or the merged rootfs. Grant exactly those read-only.
@@ -201,10 +213,10 @@
       ${cfg.cpak}/bin/cpak override ${origin} \
         --key filesystem \
         --value '${cpakFilesystem}' >/dev/null 2>&1 || true
-      ${pkgs.coreutils}/bin/touch "${cpakRoot}/.bottles-fs-override" 2>/dev/null || true
+      ${pkgs.coreutils}/bin/touch "${cpakRoot}/.bottles-fs-override-v2" 2>/dev/null || true
     }
 
-    if [ "''${1:-}" = run ] && [ ! -e "${cpakRoot}/.bottles-fs-override" ]; then
+    if [ "''${1:-}" = run ] && [ ! -e "${cpakRoot}/.bottles-fs-override-v2" ]; then
       apply_override
     fi
 
@@ -214,7 +226,7 @@
     # An install/update re-enrols the application, which can drop user
     # overrides; re-apply them and refresh the desktop entry afterwards.
     if [ "''${1:-}" = install ] && [ "$rc" -eq 0 ]; then
-      ${pkgs.coreutils}/bin/rm -f "${cpakRoot}/.bottles-fs-override"
+      ${pkgs.coreutils}/bin/rm -f "${cpakRoot}/.bottles-fs-override-v2"
       apply_override
     fi
 

@@ -87,15 +87,30 @@ fatal. `modules/packages/muvm-merged-rootfs.patch` keeps the existing
 "topmost layer wins" rule and accepts an entry that already exists.
 
 cpak's sandbox also masks `/nix/store` and `/run`, which hides the FEX
-interpreter's libraries and the merged rootfs. The module adds two read-only
-cpak filesystem grants (on top of the manifest's own two):
+interpreter's libraries and the merged rootfs. The module replaces the
+manifest's narrow grants with a host-wide set:
 
 ```json
-[{"path":"home/.local/share/bottles","access":"read-write"},
- {"path":"home/.local/share/icons","access":"read-write"},
+[{"path":"home","access":"read-write"},
+ {"path":"/run/media","access":"read-write"},
+ {"path":"/mnt","access":"read-write"},
+ {"path":"host","access":"read-only"},
  {"path":"/nix/store","access":"read-only"},
  {"path":"/run/fex-emu","access":"read-only"}]
 ```
+
+* `home` mounts the whole host home read-write at `/home/<user>`, so Wine's
+  `Z:` drive and Bottles' file pickers see the real files. It also covers the
+  manifest's `home/.local/share/bottles` and `icons` entries.
+* `host` mounts the host root read-only at `/run/host`; cpak masks its own
+  state inside the grant.
+* `/run/media` and `/mnt` are read-write. The guest's `/run` is private, so
+  the runtime symlinks `/run/media` to muvm's host view first; the mountpoint
+  keeps the host's permissions (a mounted drive carries its own).
+
+Because the whole home is writable from the sandbox, the cpak store image
+(`~/.local/share/bottles-asahi/store.img`) is writable from inside it too — a
+deliberate trade-off for full host access.
 
 They are applied at install time and re-applied after an update, and on the
 first launch of an existing store (marker
