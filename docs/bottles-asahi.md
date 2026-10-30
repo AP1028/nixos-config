@@ -144,6 +144,13 @@ The x86_64 Wine runners (kron4ek, caffe, vaniglia, ...) install and report
 work tracked in FEX-Emu/FEX#4225 — the same issue Fedora cites for not
 supporting Wine outside Steam. This is not fixable in packaging.
 
+Because that trap is easy to fall into from the GUI (a create with a kron4ek
+runner fails at "Wine prefix initialization failed", which the dialog only
+shows as the last step), the wrapper installs a one-file `sitecustomize` shim
+through `PYTHONPATH` (`~/.local/share/bottles/.cpak-shim`). It keeps only
+aarch64 runners in `Manager.runners_available`, so the create dialog can only
+select Soda. If no aarch64 runner is present the list is left untouched.
+
 ## Where things live
 
 | what | where |
@@ -203,6 +210,8 @@ Verified on the rebuilt macbook system:
   `users`, ...).
 * An x86 Windows program runs through the whole stack: `7zr.exe` archived
   `putty.exe` into `out.7z` (844 KiB) from inside the bottle.
+* A GUI-default create (runner list filtered to Soda) succeeds; the failure
+  seen before the filter was a kron4ek runner selected in the dialog.
 * The library and data persist in `~/.local/share/bottles` across launches.
 * `nixosConfigurations.macbook` evaluates and switches; the package builds.
 
