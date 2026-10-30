@@ -28,12 +28,12 @@
       });
 
       fex = prev.fex.overrideAttrs (old: {
-        version = "2608";
+        version = "2610";
         src = prev.fetchFromGitHub {
           owner = "FEX-Emu";
           repo = "FEX";
-          tag = "FEX-2608";
-          hash = "sha256-2NdkQpzqDkM/fEW8QYS05KU3JPJeLw4gliryqdOJ3vE=";
+          tag = "FEX-2610";
+          hash = "sha256-woTzApJKXAkdxIRMhxu9UO0eXGMJseMUUnhZ4Vb5zgA=";
           leaveDotGit = true;
           postFetch = old.src.postFetch or "";
         };

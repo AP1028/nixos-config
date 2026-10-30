@@ -2,13 +2,14 @@ diff --git a/FEXCore/Source/Interface/Config/Config.json.in b/FEXCore/Source/Int
 index fa56db4..8f7f41d 100644
 --- a/FEXCore/Source/Interface/Config/Config.json.in
 +++ b/FEXCore/Source/Interface/Config/Config.json.in
-@@ -149,6 +149,17 @@
+@@ -149,6 +149,18 @@
            "\teg: $HOME/.local/share/fex-emu/RootFS/<RootFS name>/"
          ]
        },
 +      "MergedRootFS": {
 +        "Type": "bool",
 +        "Default": "false",
++        "AffectsCodeGen": "false",
 +        "Desc": [
 +          "Treat the RootFS as a merged overlay of the host filesystem",
 +          "When enabled, FEX hides the RootFS prefix from guest-visible paths",
