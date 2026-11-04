@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Sakura
+Name[zh_CN]=Sakura 桌宠
+Comment=AI desktop pet with screen awareness and plugins
+Exec=sakura
+Icon=sakura
+Terminal=false
+Categories=Utility;
+StartupWMClass=sakura

@@ -29,6 +29,7 @@ in {
     ../../../modules/packages/wpsoffice.nix
     ../../../modules/packages/controller-rebind.nix
     ../../../modules/packages/apfs.nix
+    ../../../modules/packages/sakura.nix
   ];
 
   environment.systemPackages = with pkgs; [
@@ -271,4 +272,20 @@ in {
 
   programs.nix-ld.enable = true;
   programs.nix-ld.libraries = with pkgs; [ stdenv.cc.cc.lib ];
+
+  # AI desktop pet: overlay window pinned over the desktop, screen awareness,
+  # plugins. Needs an OpenAI-compatible endpoint + a character pack, both
+  # configured in the app (data lives in ~/.local/share/Sakura).
+  programs.sakura.enable = true;
+  # SakuraTTS CPU runtime for the pet's voice output. The GPT-SoVITS plugin connects to
+  # it as an existing HTTP service (upstream publishes no Linux bundle, and the plugin's
+  # own installer needs conda). Set `programs.sakura.sakuratts.modelDirectory` to a
+  # prepared CPU model directory to have the systemd user service start automatically.
+  programs.sakura.sakuratts.enable = true;
+  # Official GPT-SoVITS API server on the RTX (CUDA). Both voice backends are manual
+  # systemd user services on port 9880; starting one stops the other:
+  #   systemctl --user start sakuratts     # CPU SakuraTTS
+  #   systemctl --user start gpt-sovits    # GPU GPT-SoVITS
+  # gpt-sovits needs a one-time runtime install first: gpt-sovits-install
+  programs.sakura.gpt-sovits.enable = true;
 }

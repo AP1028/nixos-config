@@ -148,7 +148,11 @@
     "kvm.ignore_msrs=1"
     "kvm.report_ignored_msrs=0"
     # "vfio-pci.ids=10de:2c59,10de:22e9" # NVIDIA GPU + audio — uncomment to bind at boot
+    "isolcpus=0-5"
+    "irqaffinity=6-15"
   ];
+
+  powerManagement.cpuFreqGovernor = "performance";
 
   boot.initrd.kernelModules = ["kvmfr"];
 
@@ -198,8 +202,29 @@
   # ── NVMe / GPU hot‑swap between host and VM ────────────────────
 
   environment.systemPackages = with pkgs; [
-    looking-glass-client
+    (writeShellScriptBin "looking-glass-client" ''
+      exec ${util-linux}/bin/taskset -c 6-15 ${looking-glass-client}/bin/looking-glass-client "$@"
+    '')
   ];
+
+  systemd.user.services = {
+    # Adding any systemd.user.services entry regenerates the unit as a drop-in
+    # with NixOS's minimal default PATH (coreutils/findutils/grep/sed/systemd).
+    # That PATH replaces the user manager's PATH, so kwin_wayland_wrapper can no
+    # longer find `kwin_wayland` (it launches it via QProcess) and KWin silently
+    # never starts. Disable the default PATH so the unit keeps inheriting the
+    # session PATH (/run/current-system/sw/bin, ...).
+    plasma-kwin_wayland = {
+      overrideStrategy = "asDropin";
+      enableDefaultPath = false;
+      serviceConfig.CPUAffinity = "6-15";
+    };
+    plasma-kwin_x11 = {
+      overrideStrategy = "asDropin";
+      enableDefaultPath = false;
+      serviceConfig.CPUAffinity = "6-15";
+    };
+  };
 
   virtualisation.spiceUSBRedirection.enable = true;
 

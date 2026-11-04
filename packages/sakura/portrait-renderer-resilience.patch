@@ -1,0 +1,52 @@
+--- a/plugins/builtin/sakura_portrait/frontend/renderer.js	2026-11-03 20:51:57.228357796 -0800
++++ b/plugins/builtin/sakura_portrait/frontend/renderer.js	2026-11-03 20:51:57.257816501 -0800
+@@ -221,7 +221,11 @@
+     assets, defaultKey: data.defaultKey,
+     loadImage: (source) => new Promise((resolve, reject) => {
+       const image = new Image();
++      // NixOS/WebKitGTK: an image request that never completes leaves the portrait mount
++      // pending forever and the staged renderer surface hidden (no error, no fallback).
++      const timer = setTimeout(() => reject(new Error("PORTRAIT_LOAD_TIMEOUT")), 8000);
+       image.onload = () => {
++        clearTimeout(timer);
+         try {
+           const key = Object.keys(assets).find((key) => assets[key] === source);
+           const expected = data.metadata[key];
+@@ -231,7 +235,7 @@
+           resolve({ width: image.naturalWidth, height: image.naturalHeight });
+         } catch (error) { reject(error); }
+       };
+-      image.onerror = () => reject(new Error("PORTRAIT_LOAD_FAILED"));
++      image.onerror = () => { clearTimeout(timer); reject(new Error("PORTRAIT_LOAD_FAILED")); };
+       image.src = source;
+     }),
+     preview: async ({ key, source, isCurrent }) => {
+@@ -251,7 +255,12 @@
+       if (signal.aborted || !isCurrent()) return false;
+       if (!transition) {
+         next.src = source;
+-        await next.decode();
++        // decode() is only a paint-readiness hint; WebKitGTK can leave it pending, which
++        // would block the commit and keep the renderer surface staged/hidden.
++        await Promise.race([
++          next.decode().catch(() => {}),
++          new Promise((resolve) => setTimeout(resolve, 1500)),
++        ]);
+         if (signal.aborted || !isCurrent()) return false;
+       }
+       const applied = await host.setSurface({ assetKey: key, width: image.width, height: image.height });
+@@ -267,8 +276,12 @@
+       // The selected key must already describe the image that is now visible.
+       onFrameCommitted();
+       if (finishingTransition) {
+-        try { await host.finishSurface(); }
+-        catch (error) { host.reportError("PORTRAIT_SURFACE_FINISH_FAILED", error); }
++        // Do not make readiness (and therefore surface reveal) wait for the native finish
++        // transaction: it is gated on two animation frames, which WebKitGTK can throttle
++        // for transparent overlay windows.
++        void Promise.resolve()
++          .then(() => host.finishSurface())
++          .catch((error) => host.reportError("PORTRAIT_SURFACE_FINISH_FAILED", error));
+       }
+       return true;
+     },

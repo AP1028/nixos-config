@@ -1,0 +1,24 @@
+--- a/desktop/frontend/app.js
++++ b/desktop/frontend/app.js
+@@ -720,9 +720,18 @@
+   // requestAnimationFrame callbacks run before their frame is painted. Yield a second
+   // frame so the new image, stage offset, and cross-fade have crossed one compositor
+   // paint before the native transition transaction is allowed to finish.
+-  return new Promise((resolve) => window.requestAnimationFrame(
+-    () => window.requestAnimationFrame(resolve),
+-  ));
++  //
++  // NixOS/WebKitGTK: rAF is throttled or suspended for transparent overlay windows, and
++  // this barrier is the only thing that closes the native transition transaction
++  // (commit_portrait_transition). Without a timeout a suspended rAF leaves that
++  // transaction open forever: the window keeps the union-of-portraits transition
++  // envelope and the staged portrait surface is never revealed.
++  return new Promise((resolve) => {
++    let settled = false;
++    const done = () => { if (!settled) { settled = true; resolve(); } };
++    window.requestAnimationFrame(() => window.requestAnimationFrame(done));
++    window.setTimeout(done, 150);
++  });
+ }
+ 
+ async function finishPortraitSurfaceTransition() {

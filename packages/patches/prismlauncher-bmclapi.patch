@@ -1,0 +1,183 @@
+diff --git a/launcher/Application.cpp b/launcher/Application.cpp
+index 2b9433a..0328c24 100644
+--- a/launcher/Application.cpp
++++ b/launcher/Application.cpp
+@@ -871,6 +871,9 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
+ 
+             // Legacy FML libs URL
+             resetIfInvalid(m_settings->registerSetting("LegacyFMLLibsURLOverride", "").get());
++
++            // Download mirror base URL (BMCLAPI compatible)
++            resetIfInvalid(m_settings->registerSetting("DownloadMirrorBase", "").get());
+         }
+ 
+         m_settings->registerSetting("CloseAfterLaunch", false);
+diff --git a/launcher/net/NetRequest.cpp b/launcher/net/NetRequest.cpp
+index 7faeffb..de8fc00 100644
+--- a/launcher/net/NetRequest.cpp
++++ b/launcher/net/NetRequest.cpp
+@@ -58,6 +58,63 @@
+ 
+ namespace Net {
+ 
++namespace {
++/*!
++ * Rewrites well-known Mojang and loader download URLs to a BMCLAPI-compatible
++ * mirror (the host mapping used by HMCL and PCL2 in mainland China).
++ *
++ * Applying the mapping here means every download that goes through
++ * Net::NetRequest is covered in one place: libraries, the client jar, asset
++ * indexes and objects, the Java runtime, loader metadata and mod files.
++ * Hosts that are not in the table (auth servers, Modrinth, Prism's own meta
++ * server, ...) are left untouched.
++ */
++QUrl applyDownloadMirror(const QUrl& url)
++{
++#if defined(LAUNCHER_APPLICATION)
++    QString base = APPLICATION->settings()->get("DownloadMirrorBase").toString().trimmed();
++    while (base.endsWith('/'))
++        base.chop(1);
++    if (base.isEmpty())
++        return url;
++
++    struct Rule {
++        const char* prefix;
++        const char* suffix;
++    };
++    // clang-format off
++    static const Rule rules[] = {
++        { "https://bmclapi2.bangbang93.com", "" },
++        { "https://launchermeta.mojang.com", "" },
++        { "https://piston-meta.mojang.com", "" },
++        { "https://piston-data.mojang.com", "" },
++        { "https://launcher.mojang.com", "" },
++        { "https://libraries.minecraft.net", "/maven" },
++        { "http://files.minecraftforge.net/maven", "/maven" },
++        { "https://files.minecraftforge.net/maven", "/maven" },
++        { "https://maven.minecraftforge.net", "/maven" },
++        { "https://maven.neoforged.net/releases/", "/maven/" },
++        { "http://dl.liteloader.com/versions", "/maven" },
++        { "https://dl.liteloader.com/versions", "/maven" },
++        { "https://meta.fabricmc.net", "/fabric-meta" },
++        { "https://maven.fabricmc.net", "/maven" },
++        { "https://resources.download.minecraft.net", "/assets" },
++    };
++    // clang-format on
++
++    const QString encoded = url.toString(QUrl::FullyEncoded);
++    for (const auto& rule : rules) {
++        const QString prefix = QString::fromLatin1(rule.prefix);
++        if (!encoded.startsWith(prefix))
++            continue;
++        const QUrl mirrored(base + QString::fromLatin1(rule.suffix) + encoded.mid(prefix.size()));
++        return mirrored.isValid() ? mirrored : url;
++    }
++#endif
++    return url;
++}
++}  // namespace
++
+ NetRequest::NetRequest() : Task()
+ {
+     connect(&m_retryTimer, &QTimer::timeout, this, &NetRequest::executeTask);
+@@ -70,6 +127,8 @@ void NetRequest::addValidator(Validator* v)
+ 
+ void NetRequest::executeTask()
+ {
++    m_url = applyDownloadMirror(m_url);
++
+     setStatus(tr("Requesting %1").arg(StringUtils::truncateUrlHumanFriendly(m_url, 80)));
+ 
+     if (getState() == Task::State::AbortedByUser) {
+diff --git a/launcher/ui/pages/global/APIPage.cpp b/launcher/ui/pages/global/APIPage.cpp
+index c399df4..7037003 100644
+--- a/launcher/ui/pages/global/APIPage.cpp
++++ b/launcher/ui/pages/global/APIPage.cpp
+@@ -78,11 +78,13 @@ APIPage::APIPage(QWidget* parent) : QWidget(parent), ui(new Ui::APIPage)
+     ui->resourceURL->setValidator(new QRegularExpressionValidator(s_validUrlRegExp, ui->resourceURL));
+     ui->baseURLEntry->setValidator(new QRegularExpressionValidator(s_validUrlRegExp, ui->baseURLEntry));
+     ui->legacyFMLLibsURL->setValidator(new QRegularExpressionValidator(s_validUrlRegExp, ui->legacyFMLLibsURL));
++    ui->downloadMirror->setValidator(new QRegularExpressionValidator(s_validUrlRegExp, ui->downloadMirror));
+     ui->msaClientID->setValidator(new QRegularExpressionValidator(s_validMSAClientID, ui->msaClientID));
+ 
+     ui->metaURL->setPlaceholderText(BuildConfig.META_URL);
+     ui->resourceURL->setPlaceholderText(BuildConfig.DEFAULT_RESOURCE_BASE);
+     ui->legacyFMLLibsURL->setPlaceholderText(BuildConfig.LEGACY_FMLLIBS_BASE_URL);
++    ui->downloadMirror->setPlaceholderText("https://bmclapi2.bangbang93.com/");
+     ui->userAgentLineEdit->setPlaceholderText(BuildConfig.USER_AGENT);
+ 
+     loadSettings();
+@@ -147,6 +149,8 @@ void APIPage::loadSettings()
+     ui->resourceURL->setText(resourceURL);
+     QString fmlLibsURL = s->get("LegacyFMLLibsURLOverride").toString();
+     ui->legacyFMLLibsURL->setText(fmlLibsURL);
++    QString downloadMirror = s->get("DownloadMirrorBase").toString();
++    ui->downloadMirror->setText(downloadMirror);
+     QString flameKey = s->get("FlameKeyOverride").toString();
+     ui->flameKey->setText(flameKey);
+     QString modrinthToken = s->get("ModrinthToken").toString();
+@@ -168,6 +172,7 @@ void APIPage::applySettings()
+     QUrl metaURL(ui->metaURL->text());
+     QUrl resourceURL(ui->resourceURL->text());
+     QUrl fmlLibsURL(ui->legacyFMLLibsURL->text());
++    QUrl downloadMirror(ui->downloadMirror->text());
+ 
+     auto addRequiredTrailingSlash = [](QUrl& url) {
+         if (!url.isEmpty() && !url.path().endsWith('/')) {
+@@ -191,11 +196,13 @@ void APIPage::applySettings()
+     upgradeToHTTPS(metaURL);
+     upgradeToHTTPS(resourceURL);
+     upgradeToHTTPS(fmlLibsURL);
++    upgradeToHTTPS(downloadMirror);
+ 
+     s->set("FallbackMRBlockedMods", ui->FallbackMRBlockedMods->checkState());
+     s->set("MetaURLOverride", metaURL.toString());
+     s->set("ResourceURLOverride", resourceURL.toString());
+     s->set("LegacyFMLLibsURLOverride", fmlLibsURL.toString());
++    s->set("DownloadMirrorBase", downloadMirror.toString());
+     QString flameKey = ui->flameKey->text();
+     s->set("FlameKeyOverride", flameKey);
+     QString modrinthToken = ui->modrinthToken->text();
+diff --git a/launcher/ui/pages/global/APIPage.ui b/launcher/ui/pages/global/APIPage.ui
+index 7d759d2..ca52a90 100644
+--- a/launcher/ui/pages/global/APIPage.ui
++++ b/launcher/ui/pages/global/APIPage.ui
+@@ -161,6 +161,38 @@
+          </layout>
+         </widget>
+        </item>
++       <item>
++        <widget class="QGroupBox" name="groupBox_mirror">
++         <property name="title">
++          <string>Download Mirror</string>
++         </property>
++         <layout class="QVBoxLayout" name="verticalLayout_mirror">
++          <item>
++           <widget class="QLabel" name="label_mirror">
++            <property name="text">
++             <string>Base URL of a BMCLAPI-compatible mirror used for Minecraft libraries, assets, Java runtimes and loader metadata. Leave empty to use the official servers. For mainland China: https://bmclapi2.bangbang93.com/</string>
++            </property>
++            <property name="textFormat">
++             <enum>Qt::RichText</enum>
++            </property>
++            <property name="wordWrap">
++             <bool>true</bool>
++            </property>
++           </widget>
++          </item>
++          <item>
++           <widget class="QLineEdit" name="downloadMirror">
++            <property name="placeholderText">
++             <string>https://bmclapi2.bangbang93.com/</string>
++            </property>
++            <property name="clearButtonEnabled">
++             <bool>true</bool>
++            </property>
++           </widget>
++          </item>
++         </layout>
++        </widget>
++       </item>
+        <item>
+         <widget class="QGroupBox" name="groupBox_fmllibs">
+          <property name="title">
