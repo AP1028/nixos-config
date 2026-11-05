@@ -148,8 +148,13 @@
     "kvm.ignore_msrs=1"
     "kvm.report_ignored_msrs=0"
     # "vfio-pci.ids=10de:2c59,10de:22e9" # NVIDIA GPU + audio — uncomment to bind at boot
-    "isolcpus=0-5"
-    "irqaffinity=6-15"
+    #
+    # Leave host CPUs 0-5 schedulable. Global isolation deprives normal host
+    # work of six cores and caused EDA/runtime headaches. If a VM needs
+    # dedicated CPUs, pin its vCPUs per-VM (libvirt vcpupin or systemd
+    # AllowedCPUs) instead of isolating them globally at boot.
+    # "isolcpus=0-5"
+    # "irqaffinity=6-15"
   ];
 
   powerManagement.cpuFreqGovernor = "performance";
