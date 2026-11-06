@@ -1,0 +1,13 @@
+--- a/desktop/src-tauri/src/visual_resources.rs
++++ b/desktop/src-tauri/src/visual_resources.rs
+@@ -839,6 +839,10 @@
+     use tauri::http::header;
+     tauri::http::Response::builder()
+         .status(status)
++        // The pet WebView imports plugin renderer modules from this custom scheme. Without
++        // this header the browser reports any failing module response as an opaque CORS
++        // denial instead of the real status/body, which hides generation/activation errors.
++        .header("Access-Control-Allow-Origin", "*")
+         .header(header::CONTENT_TYPE, "text/plain; charset=utf-8")
+         .header(header::CACHE_CONTROL, "no-store")
+         .header("X-Content-Type-Options", "nosniff")

@@ -1,0 +1,22 @@
+--- a/desktop/frontend/pet/renderer-host.js
++++ b/desktop/frontend/pet/renderer-host.js
+@@ -91,7 +91,18 @@
+       let candidate;
+       let stage = "visual.renderer.module";
+       try {
+-        const module = await settleOnAbort(loadModule(target.renderer), signal);
++        // WebKitGTK can reject the first custom-scheme (sakura-character://) module
++        // import while the Core is still settling: the response can be a CORS-masked
++        // generation/activation error. A bounded retry recovers without user action.
++        let module;
++        try {
++          module = await settleOnAbort(loadModule(target.renderer), signal);
++        } catch (firstError) {
++          if (signal.aborted) return false;
++          await new Promise((resolve) => setTimeout(resolve, 300));
++          if (signal.aborted) return false;
++          module = await settleOnAbort(loadModule(target.renderer), signal);
++        }
+         if (signal.aborted) return false;
+         if (typeof module.mount !== "function") throw new Error("VISUAL_RENDERER_INVALID");
+         stage = "visual.renderer.mount";

@@ -35,4 +35,31 @@
     group = "qemu-libvirtd";
     extraGroups = ["kvm"];
   };
+
+  # Baloo content-indexing ~/Projects while agents churn build trees saturated
+  # nvme1 (2 TB written, 22 GB index, KWin frozen for seconds). Index names
+  # only, skip the agent worktrees, and hard-cap baloo's disk bandwidth so it
+  # can never starve the UI again. 100M/20M are per-device cgroup io.max caps.
+  home-manager.users.${config.local.username} = {lib, ...}: let
+    baloofilerc = pkgs.writeText "baloofilerc" ''
+      [Basic Settings]
+      Indexing-Enabled=true
+
+      [General]
+      dbVersion=2
+      only basic indexing=true
+      exclude folders[$e]=$HOME/Projects
+    '';
+  in {
+    home.activation.balooTuning = lib.hm.dag.entryAfter ["writeBoundary"] ''
+      install -Dm600 ${baloofilerc} "$HOME/.config/baloofilerc"
+    '';
+
+    xdg.configFile."systemd/user/kde-baloo.service.d/50-io.conf".text = ''
+      [Service]
+      IOAccounting=true
+      IOReadBandwidthMax=/dev/nvme1n1p2 100M
+      IOWriteBandwidthMax=/dev/nvme1n1p2 20M
+    '';
+  };
 }
