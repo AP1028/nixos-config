@@ -368,6 +368,20 @@ in {
   # `waydroid shell` sets up -- through a plain `lxc-attach` it exits silently
   # and nothing happens.  This service keeps /sdcard mounted for as long as the
   # container runs, and deliberately leaves a frozen (idle) container alone.
+  #
+  # Mounting alone is not enough: MediaProvider (the FUSE daemon and the
+  # MediaStore owner) can start before the volume exists and then never attach
+  # it.  Its volume table stays `{internal}` and every app write/delete in
+  # /sdcard fails with EPERM from `insertFileIfNecessaryForFuse()` (reads
+  # bypass the DB and still work).  Logcat shows:
+  #
+  #   E/MediaProvider: Volume external_primary not found ...
+  #   java.lang.IllegalArgumentException: Volume external_primary not found
+  #
+  # So once per container session, after user 0 is unlocked, restart
+  # MediaProvider while the volume is mounted (its onCreate() attaches every
+  # volume it sees) and remount the volume to recreate the FUSE session that
+  # died with the process.
   systemd.services.waydroid-storage = {
     description = "Mount Waydroid's emulated storage volume (/sdcard)";
     wantedBy = ["multi-user.target"];
@@ -387,27 +401,57 @@ in {
     };
     script = ''
       set -u
+      repaired=0
       while true; do
         # lxc-attach into a FROZEN container blocks (Android freezes itself
         # when idle), and unfreezing it just to look around would defeat
         # Waydroid's power saving, so only ever touch a RUNNING container.
-        if ! lxc-info -P /var/lib/waydroid/lxc -n waydroid -sH 2>/dev/null | grep -q '^RUNNING$'; then
+        state=$(lxc-info -P /var/lib/waydroid/lxc -n waydroid -sH 2>/dev/null || true)
+        case "$state" in
+          RUNNING) ;;
+          FROZEN) sleep 15; continue ;;
+          *) repaired=0; sleep 15; continue ;;
+        esac
+
+        # Do not restart MediaProvider before the user is unlocked: its
+        # volume/cache setup depends on user 0 being visible.
+        if ! timeout 30 waydroid shell -- dumpsys user 2>/dev/null \
+            | grep -q 'State: RUNNING_UNLOCKED'; then
           sleep 15
           continue
         fi
+
         vols=$(timeout 30 waydroid shell -- sm list-volumes all 2>/dev/null || true)
-        if echo "$vols" | grep -qE '^emulated;[0-9]+ mounted'; then
-          sleep 60
+        vol=$(printf '%s\n' "$vols" | awk '/^emulated;[0-9]+/ {print $1; exit}')
+        if [ -z "$vol" ]; then
+          sleep 15
           continue
         fi
-        vol=$(echo "$vols" | awk '/^emulated;[0-9]+/ {print $1; exit}')
-        if [ -n "$vol" ]; then
+
+        if [ "$repaired" -eq 0 ]; then
+          # Start from a mounted volume; the restart below must see it.
+          if ! printf '%s\n' "$vols" | grep -qE "^$vol mounted"; then
+            timeout 60 waydroid shell -- sm mount "$vol" >/dev/null 2>&1 || true
+          fi
+          # Restart MediaProvider so onCreate() attaches external_primary.
+          # (`pkill -f` also matches the lxc-attach parent, hence `|| true`.)
+          timeout 30 waydroid shell -- pkill -9 -f com.android.providers.media.module \
+            >/dev/null 2>&1 || true
+          # Starting the provider makes it enumerate the now-mounted volume.
+          timeout 60 waydroid shell -- content query \
+            --uri content://media/external/file --projection _id >/dev/null 2>&1 || true
+          # The kill aborted the FUSE session; recreate it.
+          timeout 60 waydroid shell -- sm unmount "$vol" >/dev/null 2>&1 || true
           timeout 60 waydroid shell -- sm mount "$vol" >/dev/null 2>&1 || true
-          # Let MediaProvider notice the new volume so apps see it immediately.
+          # Correct syntax for this MediaProvider build: the volume name is
+          # the method argument, not an extra.
           timeout 60 waydroid shell -- content call --uri content://media \
-            --method scan_volume --extra name:s:external_primary >/dev/null 2>&1 || true
+            --method scan_volume --arg external_primary >/dev/null 2>&1 || true
+          repaired=1
+        elif ! printf '%s\n' "$vols" | grep -qE "^$vol mounted"; then
+          timeout 60 waydroid shell -- sm mount "$vol" >/dev/null 2>&1 || true
         fi
-        sleep 15
+        sleep 60
       done
     '';
   };
