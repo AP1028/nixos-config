@@ -299,7 +299,7 @@ in {
       sleep 3
     fi
     export DSH_DESKTOP_PROFILE=superagent
-    exec "$out/bin/dsh-desktop" --user-data-dir="''${XDG_CONFIG_HOME:-''${HOME}/.config}/@deepseek-ai/dsh-desktop-superagent" "\$@"
+    exec "$out/bin/dsh-desktop" --user-data-dir="\$HOME/.config/@deepseek-ai/dsh-desktop-superagent" "\$@"
     EOF
     chmod 755 "$out/bin/dsh-superagent-desktop"
 
