@@ -3,7 +3,7 @@
   pkgs,
   ...
 }: {
-  imports = [ ./fastfetch ./zsh ];
+  imports = [ ./fastfetch ./zsh ./dsh.nix ];
 
   home = {
     stateVersion = "25.05";

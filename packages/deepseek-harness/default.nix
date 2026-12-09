@@ -278,6 +278,42 @@ in {
     patchelf --set-rpath "${
       lib.makeLibraryPath [vips glib glibc stdenv.cc.cc.lib zlib]
     }" "$sharpDir/src/build/Release/sharp-${runtimeTarget}-$sharpVersion.node"
+
+    # Second desktop entry: the same shell, running the dsh-superagent profile
+    # declared by modules/home/dsh.nix. The shell hardcodes
+    # DSH_HOME/profiles/desktop for the profile and its lock; honour a profile
+    # name from the environment so one shell can serve either profile.
+    substituteInPlace "$out/libexec/dsh/apps/desktop/lib/main.js" \
+      --replace-fail \
+        'join(dshHome, "profiles", "desktop")' \
+        'join(dshHome, "profiles", process.env.DSH_DESKTOP_PROFILE ?? "desktop")'
+
+    # The two windows must be able to exist at once, so this entry gets its own
+    # Electron user-data directory (the single-instance lock is per user-data),
+    # and it retires a legacy tmux superagent service before starting, because
+    # the state directory admits one orchestrator.
+    cat > "$out/bin/dsh-superagent-desktop" <<EOF
+    #!${stdenv.shell}
+    if command -v tmux >/dev/null 2>&1 && tmux has-session -t dsh-superagent 2>/dev/null; then
+      tmux kill-session -t dsh-superagent || true
+      sleep 3
+    fi
+    export DSH_DESKTOP_PROFILE=superagent
+    exec "$out/bin/dsh-desktop" --user-data-dir="''${XDG_CONFIG_HOME:-''${HOME}/.config}/@deepseek-ai/dsh-desktop-superagent" "\$@"
+    EOF
+    chmod 755 "$out/bin/dsh-superagent-desktop"
+
+    cat > "$out/share/applications/dsh-superagent-desktop.desktop" <<EOF
+    [Desktop Entry]
+    Type=Application
+    Name=DeepSeek Superagent
+    Comment=DeepSeek Harness desktop client on the dsh-superagent profile
+    Exec=dsh-superagent-desktop %U
+    Icon=dsh-desktop
+    Terminal=false
+    Categories=Development;Utility;
+    Keywords=DeepSeek;Harness;Superagent;AI;Agent;
+    EOF
   '';
 
   installCheckPhase = old.installCheckPhase + ''
@@ -285,6 +321,9 @@ in {
     desktop="$out/libexec/dsh-desktop/primary-runtime"
 
     test -x "$out/bin/dsh-desktop"
+    test -x "$out/bin/dsh-superagent-desktop"
+    test -f "$out/share/applications/dsh-superagent-desktop.desktop"
+    grep -Fq 'process.env.DSH_DESKTOP_PROFILE ?? "desktop"' "$app/apps/desktop/lib/main.js"
     test -f "$app/desktop-runtime.json"
     test -f "$desktop/runtime.json"
 
