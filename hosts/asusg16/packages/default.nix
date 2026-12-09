@@ -34,7 +34,6 @@ in {
 
   environment.systemPackages = with pkgs; [
     (pkgs.callPackage ../../../packages/ysm-java { })
-    (pkgs.callPackage ../../../packages/claw-code { })
     (pkgs.callPackage ../../../packages/deepseek-harness { })
     # Amulet pins numpy~=1.17 and unstable dropped numpy 1.x: keep the whole
     # Amulet Python stack on the stable track instead of mixing nixpkgs.
