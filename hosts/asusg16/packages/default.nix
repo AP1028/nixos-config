@@ -155,6 +155,11 @@ in {
     # below wire them into node and playwright.
     nodejs
     docSkillsNode
+    # dsh-superagent prerequisites: pnpm builds/installs the bundle (`dsh plugin`
+    # forwards to pnpm in the profile directory) and gh >= 2.48 is the GitHub CLI
+    # the agent's `gh-agent` wrapper drives. See docs/superagent-install.md.
+    pnpm
+    gh
     # pdf skill extras: ghostscript (compress), ocrmypdf (OCR), diff-pdf
     # (compare), tectonic (LaTeX route; downloads its package cache on first run)
     ghostscript
