@@ -100,7 +100,12 @@ in {
     # Cadence-close DE freeze (docs/cadence-freeze.md). hiPrio shadows the real
     # xwayland's bin/Xwayland in /run/current-system/sw/bin, which is the
     # path kwin launches.
-    (lib.hiPrio (pkgs.callPackage ../../../packages/patched-xwayland.nix { }))
+    (lib.hiPrio (pkgs.callPackage ../../../packages/patched-xwayland.nix {
+      # The binary patches are derived for Xwayland 24.1.13; 24.1.15 changed
+      # the generated damage-walk loop head. Keep the frozen pin's xwayland.
+      xwayland =
+        inputs.nixpkgs-cadence.legacyPackages.${pkgs.stdenv.hostPlatform.system}.xwayland;
+    }))
 
     freecad
     blender

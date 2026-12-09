@@ -36,6 +36,12 @@
 # Install with lib.hiPrio so it shadows xorg.xwayland's bin/Xwayland in
 # /run/current-system/sw/bin: kwin launches Xwayland via PATH (verified on
 # both asusg16 and the macbook: live argv[0] is the sw path).
+#
+# Call sites pass xwayland from the frozen nixpkgs-cadence pin (24.1.13): the
+# structural patterns below are derived for that binary. nixpkgs 24.1.15
+# changed the damageRegionProcessPending loop head, so the damage-walk patch
+# aborts (as designed) instead of blind-patching. Re-derive the patterns per
+# docs/cadence-freeze.md before bumping xwayland.
 {
   lib,
   runCommand,
