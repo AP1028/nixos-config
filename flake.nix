@@ -35,12 +35,11 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # strongtz master only supports kernels up to 7.1, which nixpkgs removed
-    # as EOL. Pin the v7.2 sync from PR #482 (branch kernel-v7.2, rev
-    # f6b7541c) until it merges. Bump the rev for review fixes; once merged,
-    # switch back to `github:strongtz/i915-sriov-dkms`.
+    # strongtz master tracks the current kernel series (kernel-v7.3 as of
+    # 2026-12). Keep boot.kernelPackages in hosts/asusg16/kernel in sync with
+    # the kernel series this supports.
     i915-sriov-dkms = {
-      url = "github:cristatus/i915-sriov-dkms/f6b7541cb4b4f425f97ce756cdfb0fef2f9d35da";
+      url = "github:strongtz/i915-sriov-dkms";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

@@ -36,7 +36,13 @@ in {
     (pkgs.callPackage ../../../packages/ysm-java { })
     (pkgs.callPackage ../../../packages/claw-code { })
     (pkgs.callPackage ../../../packages/deepseek-harness { })
-    (pkgs.callPackage ../../../packages/amulet-map-editor { })
+    # Amulet pins numpy~=1.17 and unstable dropped numpy 1.x: keep the whole
+    # Amulet Python stack on the stable track instead of mixing nixpkgs.
+    ((import inputs.nixpkgs-stable {
+        system = pkgs.stdenv.hostPlatform.system;
+        config.allowUnfree = true;
+      })
+      .callPackage ../../../packages/amulet-map-editor { })
     (pkgs.callPackage ../../../packages/virtuoso-cli { })
     # The Reims vGPU QEMU fork and its macOS guest were dropped (see
     # docs/reims-vgpu.md); packages/reims-vgpu is left in the tree unreferenced
@@ -55,14 +61,8 @@ in {
     ffmpeg
     kdePackages.okular
     marktext
-    motrix-next
+    rayburst
     qbittorrent
-    # nixpkgs dropped firefox-esr-140; take it from the stable track (see the
-    # package file for why zotero cannot build against firefox-esr-153).
-    (pkgs.callPackage ../../../packages/zotero-fx140.nix {
-      firefox-esr-140-unwrapped =
-        inputs.nixpkgs-stable.legacyPackages.${pkgs.stdenv.hostPlatform.system}.firefox-esr-140-unwrapped;
-    })
     qalculate-qt
     pinta
     peazip

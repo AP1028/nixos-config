@@ -7,9 +7,9 @@
   igpuScripts = pkgs.callPackage ../../packages/igpu-sriov-scripts.nix {};
 in {
   # Out-of-tree i915 SR-IOV kernel module for GPU virtualization.
-  # The flake pins the PR #482 v7.2 sync (cristatus/kernel-v7.2) so the
-  # module builds against boot.kernelPackages (linuxPackages_7_2). The old
-  # sed-based API patching below is no longer needed (kept for reference).
+  # The flake follows strongtz master (kernel-v7.3) so the module builds
+  # against boot.kernelPackages (linuxPackages_7_3). The old sed-based API
+  # patching below is no longer needed (kept for reference).
   boot.extraModulePackages = [
     pkgs.i915-sriov
     # (pkgs.i915-sriov.overrideAttrs (oldAttrs: {

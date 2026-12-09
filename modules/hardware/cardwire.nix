@@ -366,7 +366,7 @@ in {
     # flipped back to a whitelist build.
     (lib.hiPrio (pkgs.writeShellScriptBin "nvtop" ''
       export CARDWIRE_ALLOW=1
-      exec ${pkgs.nvtopPackages.nvidia}/bin/nvtop "$@"
+      exec ${pkgs.nvtop}/bin/nvtop "$@"
     ''))
 
     # cardwire-gui must run under the system glibc, not the pinned one (see

@@ -5,12 +5,11 @@
   ...
 }: {
   # Latest kernel for newer hardware support (WiFi 7, Intel NPU, etc.).
-  # 7.1 and older were EOL-removed from nixpkgs, so this tracks the newest
-  # series. The out-of-tree i915-sriov patchset must match: the flake pins
-  # the PR #482 v7.2 sync (upstream master stops at 7.1). Bump both together
-  # when a newer kernel lands — check i915-sriov's README required-kernel
-  # range first.
-  boot.kernelPackages = pkgs.linuxPackages_7_2;
+  # The out-of-tree i915-sriov patchset must match: the flake follows
+  # strongtz master, which tracks the current kernel series (kernel-v7.3).
+  # When nixpkgs moves `linuxPackages_latest` past the series i915-sriov
+  # supports, bump the i915 input too (or pin the kernel series here).
+  boot.kernelPackages = pkgs.linuxPackages_latest;
 
   boot.kernelModules = [
     "kvm-intel" # nested VM acceleration

@@ -2,9 +2,14 @@
   config,
   lib,
   pkgs,
+  inputs,
   ...
 }: let
-  dsh = pkgs.callPackage ../../../packages/deepseek-harness { };
+  # nixpkgs-stable has no deepseek-harness; take the base package (and the GUI
+  # dependencies) from the unstable input while the rest of the VM stays stable.
+  dsh =
+    inputs.nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system}.callPackage
+    ../../../packages/deepseek-harness {};
 in {
   environment.systemPackages = [dsh];
 

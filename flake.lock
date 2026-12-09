@@ -222,17 +222,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1789080760,
-        "narHash": "sha256-7Wh0PGGrzr0Ik9HbEqDOFcM5S/6QZ10BvhosMweXv78=",
-        "owner": "cristatus",
+        "lastModified": 1796392113,
+        "narHash": "sha256-OeBcacVVVC5njKDowPT5SX43h4EmP5eiJ+wndd7XgSg=",
+        "owner": "strongtz",
         "repo": "i915-sriov-dkms",
-        "rev": "f6b7541cb4b4f425f97ce756cdfb0fef2f9d35da",
+        "rev": "b751f250bff4fa98af4b99a9958073d271f06b5d",
         "type": "github"
       },
       "original": {
-        "owner": "cristatus",
+        "owner": "strongtz",
         "repo": "i915-sriov-dkms",
-        "rev": "f6b7541cb4b4f425f97ce756cdfb0fef2f9d35da",
         "type": "github"
       }
     },

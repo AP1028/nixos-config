@@ -265,6 +265,10 @@
     exec /run/wrappers/bin/sudo -E -u ${config.local.username} -g no-internet ${synopsys-env-raw}/bin/synopsys-env "$@"
   '';
 in {
+  # nixpkgs 27.05 marks gtk2 broken ahead of its removal; the 2020-era Synopsys
+  # GUIs still link it (kept in the FHS env's targetPkgs above).
+  nixpkgs.config.problems.handlers."gtk+".broken = "ignore";
+
   environment.systemPackages = [synopsys-env];
 
   # Allow passwordless sudo for the synopsys-env wrapper (needed for group switching)

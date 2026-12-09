@@ -1,3 +1,6 @@
+# Amulet pins numpy~=1.17 (PyMCTranslate/amulet-core metadata). nixpkgs
+# unstable removed numpy 1.x, so this package must be instantiated with the
+# nixpkgs-stable package set (see the host's packages/default.nix).
 { lib, stdenv, fetchurl, fetchgit, wrapGAppsHook3, libGLU, zlib, cmake, ninja, python312, rocksdb, makeWrapper }:
 
 let
