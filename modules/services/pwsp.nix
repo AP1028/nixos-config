@@ -17,7 +17,7 @@
     # .map/.map_err on registry.destroy_global(), which returns a SpaResult
     # newtype in libspa 0.10, not a Result. The patch makes the destroy
     # best-effort. Remove once upstream fixes the API usage.
-    package = inputs.pwsp.packages.${pkgs.system}.default.overrideAttrs (old: {
+    package = inputs.pwsp.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (old: {
       patches = (old.patches or []) ++ [
         # pwsp-lib vs libspa 0.10 (see comment above).
         ../../packages/pwsp/pwsp-libspa-destroy-global.patch
