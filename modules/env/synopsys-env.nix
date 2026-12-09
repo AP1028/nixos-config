@@ -2,8 +2,14 @@
   config,
   lib,
   pkgs,
+  inputs,
   ...
 }: let
+  # The 2020-era Synopsys tools need the pre-2026 package set (libpng12,
+  # libxml2 SONAME, ...), so every FHS dependency comes from the frozen
+  # nixpkgs-cadence pin instead of the rolling nixpkgs.
+  legacyPkgs = inputs.nixpkgs-cadence.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+
   # ── Helper derivations ──────────────────────────────────────────
 
   # Synopsys SCL's license manager uses inode numbers from readdir("/") to
@@ -98,32 +104,32 @@
 
   # Synopsys tools link against libxml2.so.2 (older SONAME); nixpkgs ships
   # libxml2.so.16. This compat layer provides both.
-  libxml2-compat = pkgs.runCommand "libxml2-compat" {} ''
+  libxml2-compat = legacyPkgs.runCommand "libxml2-compat" {} ''
     mkdir -p $out/lib
-    cp -a ${pkgs.libxml2.out}/lib/. $out/lib/
+    cp -a ${legacyPkgs.libxml2.out}/lib/. $out/lib/
     chmod u+w $out/lib
     ln -sf libxml2.so.16 $out/lib/libxml2.so.2
   '';
 
   # Launch Firefox/Evince outside the FHS env — unset LD_LIBRARY_PATH so they
   # don't pick up the sandboxed libraries
-  firefox-clean = pkgs.writeShellScriptBin "firefox" ''
+  firefox-clean = legacyPkgs.writeShellScriptBin "firefox" ''
     #!/bin/sh
     unset LD_LIBRARY_PATH
-    exec ${pkgs.firefox}/bin/firefox "$@"
+    exec ${legacyPkgs.firefox}/bin/firefox "$@"
   '';
 
-  evince-clean = pkgs.writeShellScriptBin "evince" ''
+  evince-clean = legacyPkgs.writeShellScriptBin "evince" ''
     #!/bin/sh
     unset LD_LIBRARY_PATH
-    exec ${pkgs.evince}/bin/evince "$@"
+    exec ${legacyPkgs.evince}/bin/evince "$@"
   '';
 
   # ── FHS environment ─────────────────────────────────────────────
 
   synopsys-env-raw = pkgs.buildFHSEnv {
     name = "synopsys-env";
-    targetPkgs = pkgs: (with pkgs; [
+    targetPkgs = _: (with legacyPkgs; [
       glibc
       zlib
       gcc-unwrapped.lib
@@ -201,7 +207,7 @@
       xkeyboard_config # Provides the layout data for XKB
       lsb-release
     ]);
-    multiPkgs = pkgs: (with pkgs; [
+    multiPkgs = _: (with legacyPkgs; [
       libxml2
       zlib
       glibc
@@ -225,9 +231,9 @@
       "/run/opengl-driver" = "/run/opengl-driver";
       "/run/opengl-driver-32" = "/run/opengl-driver-32";
       "/run/opengl-driver/share" = "/run/opengl-driver/share";
-      "/home/${config.local.username}/.synopsys/tcad/sentaurus/R_2020.09a/tcad/current/linux64/lib/libGL.so.1" = "${pkgs.libglvnd}/lib/libGL.so.1";
-      "/home/${config.local.username}/.synopsys/tcad/sentaurus/R_2020.09a/tcad/current/linux64/lib/libGL.so" = "${pkgs.libglvnd}/lib/libGL.so.1";
-      "/home/${config.local.username}/.synopsys/tcad/sentaurus/R_2020.09a/tcad/current/linux64/lib/libstdc++.so.6" = "${pkgs.gcc-unwrapped.lib}/lib/libstdc++.so.6";
+      "/home/${config.local.username}/.synopsys/tcad/sentaurus/R_2020.09a/tcad/current/linux64/lib/libGL.so.1" = "${legacyPkgs.libglvnd}/lib/libGL.so.1";
+      "/home/${config.local.username}/.synopsys/tcad/sentaurus/R_2020.09a/tcad/current/linux64/lib/libGL.so" = "${legacyPkgs.libglvnd}/lib/libGL.so.1";
+      "/home/${config.local.username}/.synopsys/tcad/sentaurus/R_2020.09a/tcad/current/linux64/lib/libstdc++.so.6" = "${legacyPkgs.gcc-unwrapped.lib}/lib/libstdc++.so.6";
     };
 
     profile = ''

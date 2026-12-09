@@ -5,6 +5,11 @@
   inputs,
   ...
 }: let
+  # The 2019/2020-era Cadence tools need the pre-2026 package set (libpng12,
+  # old SONAMEs, ...), so every FHS dependency comes from the frozen
+  # nixpkgs-cadence pin instead of the rolling nixpkgs.
+  legacyPkgs = inputs.nixpkgs-cadence.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+
   # ── Helper derivations ──────────────────────────────────────────
   # Cadence's liblog4cxx (IC25.1) needs libapr-1.so.0. nixpkgs' apr has an
   # IFUNC relocation for `modf` (from libm) that crashes inside glibc 2.42's
@@ -12,11 +17,11 @@
   # Adding libm.so.6 to NEEDED fixes the crash (no LD_PRELOAD required —
   # Cadence's saSecurity rejects preloads).
   cds-apr = pkg:
-    pkgs.stdenv.mkDerivation {
+    legacyPkgs.stdenv.mkDerivation {
       pname = "cds-apr-libm";
       version = pkg.version;
       src = pkg;
-      nativeBuildInputs = [pkgs.patchelf];
+      nativeBuildInputs = [legacyPkgs.patchelf];
       unpackPhase = "true";
       buildPhase = ''
         mkdir -p $out/lib
@@ -467,7 +472,7 @@
 
   cadence-env-raw = pkgs.buildFHSEnv {
     name = "cadence-env";
-    targetPkgs = pkgs: (with pkgs;
+    targetPkgs = _: (with legacyPkgs;
       [
         glibc
         zlib
@@ -569,14 +574,16 @@
         lsb-release
       ]
       ++ lib.optionals isAarch64 [
-        box64
+        # Host-native emulation/runtime packages: keep the macbook overlay's
+        # box64 and the ARM64 BLAS libs rather than the pinned x86-era ones.
+        pkgs.box64
         cadence-box64-bins
         # box64 wraps these heavy libs NATIVELY (ARM64) when present; the x86_64
         # virtuoso links them, so supply the aarch64 versions in the env.
-        openblas # libblas.so / liblapack.so
-        lapack
+        pkgs.openblas # libblas.so / liblapack.so
+        pkgs.lapack
       ]);
-    multiPkgs = pkgs: (with pkgs; [
+    multiPkgs = _: (with legacyPkgs; [
       libxml2
       zlib
       glibc
@@ -598,28 +605,28 @@
         # paths are treated as tampering). Place a real libc file at the
         # standard path so the kernel records /usr/lib64/libc.so.6 in the maps.
         rm -f $out/usr/lib64/libc.so.6
-        cp ${pkgs.glibc.out}/lib/libc.so.6 $out/usr/lib64/libc.so.6
+        cp ${legacyPkgs.glibc.out}/lib/libc.so.6 $out/usr/lib64/libc.so.6
         chmod 755 $out/usr/lib64/libc.so.6
         mkdir -p $out/usr/lib64
         # ccpDFIIChecker dlopen()s the unversioned libcrypto.so, while the
         # Nix openssl output ships the versioned libcrypto.so.3/libssl.so.3.
         # Provide the unversioned names in the FHS environment's lib dir.
-        ln -sf ${pkgs.openssl.out}/lib/libcrypto.so.3 $out/usr/lib64/libcrypto.so
-        ln -sf ${pkgs.openssl.out}/lib/libssl.so.3 $out/usr/lib64/libssl.so
+        ln -sf ${legacyPkgs.openssl.out}/lib/libcrypto.so.3 $out/usr/lib64/libcrypto.so
+        ln -sf ${legacyPkgs.openssl.out}/lib/libssl.so.3 $out/usr/lib64/libssl.so
         # patched apr under the name Cadence's SuSE/SLES12 symlink expects
-        ln -sf ${cds-apr pkgs.apr}/lib/libapr-1.so.0.7.6 $out/usr/lib64/libapr-1.so.0.5.1
-        ln -sf ${cds-apr pkgs.apr}/lib/libapr-1.so.0.7.6 $out/usr/lib64/libapr-1.so.0
+        ln -sf ${cds-apr legacyPkgs.apr}/lib/libapr-1.so.0.7.6 $out/usr/lib64/libapr-1.so.0.5.1
+        ln -sf ${cds-apr legacyPkgs.apr}/lib/libapr-1.so.0.7.6 $out/usr/lib64/libapr-1.so.0
         # old-SONAME OpenLDAP compat for Cadence's liblog4cxx
-        ln -sf ${pkgs.openldap}/lib/libldap.so.2 $out/usr/lib64/libldap_r-2.4.so.2
-        ln -sf ${pkgs.openldap}/lib/liblber.so.2 $out/usr/lib64/liblber-2.4.so.2
+        ln -sf ${legacyPkgs.openldap}/lib/libldap.so.2 $out/usr/lib64/libldap_r-2.4.so.2
+        ln -sf ${legacyPkgs.openldap}/lib/liblber.so.2 $out/usr/lib64/liblber-2.4.so.2
         # Virtuoso ADE simulation looks for Xvfb at /usr/bin (EXPLORER-9512).
         # xvfb is already in targetPkgs; pin the exact path so the check can
         # never regress.
-        ln -sf ${pkgs.xvfb}/bin/Xvfb $out/usr/bin/Xvfb
+        ln -sf ${legacyPkgs.xvfb}/bin/Xvfb $out/usr/bin/Xvfb
         # Cadence launcher wrappers (.cdnWrapperIndep) run cds_plat, a csh
         # script with a #!/bin/csh shebang. tcsh is csh-compatible; provide the
         # name in the env's bin dir (in the FHS sandbox /bin -> /usr/bin).
-        ln -sf ${pkgs.tcsh}/bin/tcsh $out/usr/bin/csh
+        ln -sf ${legacyPkgs.tcsh}/bin/tcsh $out/usr/bin/csh
       ''
       + lib.optionalString isAarch64 ''
         # x86_64 multiarch lib tree for box64 (Cadence tools are x86_64).

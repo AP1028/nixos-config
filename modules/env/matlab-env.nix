@@ -2,13 +2,19 @@
   config,
   lib,
   pkgs,
+  inputs,
   ...
 }: let
+  # MATLAB's bundled libraries want the older ABI (and glibc 2.42 from the
+  # frozen pin is the same as unstable), so route every FHS dependency through
+  # nixpkgs-cadence instead of the rolling nixpkgs.
+  legacyPkgs = inputs.nixpkgs-cadence.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+
   # FHS environment for MATLAB (Wayland + glibc compatibility)
   matlab-env-raw = pkgs.buildFHSEnv {
     name = "matlab-env";
-    targetPkgs = pkgs:
-      with pkgs; [
+    targetPkgs = _:
+      with legacyPkgs; [
         bash
         coreutils
         zlib
@@ -86,8 +92,9 @@
         qt5.qtgamepad
         gtkmm3
         atkmm
-        glibmm_2_4
-        libsigcxx_2_0
+        # In the pinned set these are still the canonical names (2.4 ABI).
+        glibmm
+        libsigcxx
         iproute2
         net-tools
         glibcLocales
@@ -97,7 +104,7 @@
       export SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt
       export _JAVA_AWT_WM_NONREPARENTING=1
       export MATLAB_WEBSERVER_USE_SYSTEM_NSS=1
-      export PATH="/tools/matlab/bin:${pkgs.gcc}/bin:''${PATH}"
+      export PATH="/tools/matlab/bin:${legacyPkgs.gcc}/bin:''${PATH}"
     '';
     runScript = "zsh";
   };
