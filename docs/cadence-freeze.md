@@ -8,6 +8,12 @@ binaries are **stock** on both machines (asusg16 fully stock; the macbook
 additionally carries only the FEX launch-delay patch — see
 `docs/cadence-fex.md`, that is a separate bug).
 
+As of 2026-12-08 the wrapper follows the **rolling nixpkgs** Xwayland
+(24.1.15) instead of the frozen `nixpkgs-cadence` pin; 24.1.15 contains the
+upstream root-cause fix for the damage-list corruption (see the FIXED UPSTREAM
+section). Only the comp-restore blit bypass is still applied; the damage-walk
+hardening is commented out as obsolete.
+
 ## Runbook (what to do)
 
 - **Normal operation: nothing.** The patched Xwayland is built and shadowed in
@@ -21,7 +27,9 @@ additionally carries only the FEX launch-delay patch — see
   `ldr xN,[xM,#0x18]` + `blr xN`). Rebuilds that only shift the code layout
   are absorbed automatically; if the build still fails (symbols stripped or
   pattern no longer unique), re-derive manually with `nm`/`objdump` and
-  adjust the matcher in the script.
+  adjust the matcher in the script. The second patch
+  (`patch-xwayland-damage-walk.py`) is disabled since the 24.1.15 unpin — see
+  FIXED UPSTREAM — so a bump only has to keep the comp-restore finder happy.
 - **Cadence binaries stay stock.** Do **not** apply anything from
   `scripts/attic/` — those are the retired client-side freeze workarounds
   (kept for reference, see the RETIRED section below). The only live Cadence
@@ -99,7 +107,13 @@ build fails instead of blind-patching.
 
 For reference, the 24.1.13 sites the finder resolves: x86_64 file/vaddr
 0x101c91 (`ff 50 18`); aarch64 0x0fc5c4 (`40 01 3f d6`, `blr x10`). Text
-segment maps vaddr to file offset 1:1 on both builds.
+segment maps vaddr to file offset 1:1 on both builds. On the rolling 24.1.15
+x86_64 binary the finder resolves 0x104fa5 (`ff 50 18` -> `90 90 90`).
+
+Since the 24.1.15 unpin (2026-12-08) this is the only binary patch applied.
+The damage-walk hardening that used to accompany it is obsolete: 24.1.15
+contains the upstream fix for the corruption itself (FIXED UPSTREAM below),
+and its rewritten `damageRegionProcessPending` no longer matches the finder.
 
 `compRestoreWindow` keeps all bookkeeping; only the restore copy is skipped,
 which is purely cosmetic in a compositing Wayland session (kwin renders from
@@ -118,15 +132,28 @@ The circular damage list used to appear (or not) at session startup as a
 first close. With the blit bypass the race no longer matters — the traversal
 cannot spin.
 
-## TODO: same corruption now crashes Xwayland (2026-09-20 analysis, not yet fixed)
+## FIXED UPSTREAM: same corruption crashed Xwayland (2026-09-20 analysis)
 
-**Status: diagnosed, no fix applied yet.** The blit bypass removed the *spin*
-but not the underlying damage-list corruption. Since 2026-09-18 Xwayland
-instead dies with SIGSEGV walking the same corrupt list from other doors
-(three cores: 9/18 23:35 PID 2265, 9/19 23:35 PID 83004, 9/20 00:56 PID 2338 —
-all `xwayland-comp-restore-bypass`, cores still in `coredumpctl`).
+**Status: fixed in xwayland 24.1.15.** The blit bypass removed the *spin* but
+not the underlying damage-list corruption. From 2026-09-18 Xwayland instead
+died with SIGSEGV walking the same corrupt list from other doors (three cores:
+9/18 23:35 PID 2265, 9/19 23:35 PID 83004, 9/20 00:56 PID 2338 — all
+`xwayland-comp-restore-bypass`, cores still in `coredumpctl`).
 
-Crash stacks seen:
+The upstream fix is commit `1b4538d7` "damage: Unlink a damage from the list it
+was actually inserted on" (xorg/xserver, xwayland-24.1 branch, 2026-10-05,
+backport of `da728331`). `DamageRegister()` links a record onto a list chosen
+by `getDrawableDamageRef()`, but `DamageUnregister()` and
+`damageSetWindowPixmap()` used to re-derive that list at removal time; for a
+window the answer depends on the window pixmap, which Composite redirection,
+rootless drawing and Present flips all change. Removal could therefore consult
+a different list than the one the record was inserted on, silently find
+nothing, and leave an unregistered — often freed — record linked for
+`damageRegionAppend()` to dereference. The fix records the list head in
+`DamageRec.pListHead` at insert time and always unlinks from that. That is
+exactly the desync diagnosed below, so the workaround is no longer needed.
+
+Crash stacks seen (pre-24.1.15):
 
 - `ProcShmPutImage -> damagePutImage -> damageRegionProcessPending` (9/18, 9/20)
 - `xwl_present_execute -> present_copy_region -> damageCopyArea ->
@@ -153,16 +180,16 @@ Mechanism (confirmed from cores):
    is why it looks Virtuoso-specific. The client crashes in `coredumpctl` are
    collateral (X connection loss).
 
-Next steps (when picked up):
+Resolution (was "next steps"):
 
-- [ ] Report upstream (xorg/xserver, xwayland-24.1 branch): "DamageRec
-      destroyed while still linked on the shared screen-pixmap damage list;
-      UAF in `damageRegionProcessPending`" with the three cores and the list
-      chain dump (`0x644186a3c260 -> 0x644185c89170 -> 0x190700008051`).
-- [ ] Find the unlink bug (prime suspect: `damageSetWindowPixmap` /
-      `damageRemoveDamage` desync when a window's pixmap changes without its
-      records being on the expected list; `xwl_window_update_surface_window`
-      / `xwl_unrealize_window` leak records on non-toplevel surface windows).
+- [x] Upstream fix (independent): commit `1b4538d7` "damage: Unlink a damage
+      from the list it was actually inserted on", backported to xwayland-24.1
+      and released in 24.1.15. The three cores and the list chain dump
+      (`0x644186a3c260 -> 0x644185c89170 -> 0x190700008051`) match its
+      analysis.
+- [x] Unlink bug found: `DamageUnregister` / `damageSetWindowPixmap`
+      re-derived the list from the current window pixmap instead of the list
+      the record was inserted on; fixed by recording `DamageRec.pListHead`.
 - [x] Mitigation: `packages/patch-xwayland-damage-walk.py` (wired into
       `packages/patched-xwayland.nix`) hardens `damageRegionProcessPending`.
       Before each node is used, two stubs verify that it looks like a
@@ -176,8 +203,12 @@ Next steps (when picked up):
       fake records (valid / unaligned / wrong screen / bad level / bad
       reportAfter all behave). aarch64 is not implemented yet — the script
       skips with a warning, so the macbook still gets the blit bypass only.
-- [ ] Do **not** revert the blit bypass; the freeze returns and the
-      corruption stays.
+      **Now disabled/commented out:** 24.1.15 has the root-cause fix and the
+      rewritten loop no longer matches the finder pattern.
+- Note: the blit bypass is still applied on 24.1.15 as belt-and-suspenders
+      and is harmless (cosmetic skip only). It can be retired once the
+      upstream fix has had a long bake-in; do not drop it together with the
+      damage-walk patch in one step.
 
 ## RETIRED: client-side workarounds (OUTDATED / UNUSED — do not apply)
 
