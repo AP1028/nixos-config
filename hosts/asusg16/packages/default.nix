@@ -81,6 +81,8 @@ in {
     owmods-cli
     owmods-gui
     steam-run
+    umu-launcher
+    appimage-run
     gamescope
     (prismlauncher.override {
       jdks = with pkgs; [

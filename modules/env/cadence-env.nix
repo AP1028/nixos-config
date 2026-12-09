@@ -554,6 +554,7 @@
         openjdk11
         libidn2
         libssh
+        openssl # libcrypto.so/libssl.so for ccpDFIIChecker and ccp
         curl # libcurl.so.4 — Quantus (quantus extraction bin) links it
         zeromq # libzmq.so.5 — qrcToOA (extracted-view writer) links it; present
         # as a system lib on the viterbi RHEL servers, so the crash only shows
@@ -572,7 +573,6 @@
         cadence-box64-bins
         # box64 wraps these heavy libs NATIVELY (ARM64) when present; the x86_64
         # virtuoso links them, so supply the aarch64 versions in the env.
-        openssl # libcrypto.so.3
         openblas # libblas.so / liblapack.so
         lapack
       ]);
@@ -601,6 +601,11 @@
         cp ${pkgs.glibc.out}/lib/libc.so.6 $out/usr/lib64/libc.so.6
         chmod 755 $out/usr/lib64/libc.so.6
         mkdir -p $out/usr/lib64
+        # ccpDFIIChecker dlopen()s the unversioned libcrypto.so, while the
+        # Nix openssl output ships the versioned libcrypto.so.3/libssl.so.3.
+        # Provide the unversioned names in the FHS environment's lib dir.
+        ln -sf ${pkgs.openssl.out}/lib/libcrypto.so.3 $out/usr/lib64/libcrypto.so
+        ln -sf ${pkgs.openssl.out}/lib/libssl.so.3 $out/usr/lib64/libssl.so
         # patched apr under the name Cadence's SuSE/SLES12 symlink expects
         ln -sf ${cds-apr pkgs.apr}/lib/libapr-1.so.0.7.6 $out/usr/lib64/libapr-1.so.0.5.1
         ln -sf ${cds-apr pkgs.apr}/lib/libapr-1.so.0.7.6 $out/usr/lib64/libapr-1.so.0
