@@ -6,6 +6,9 @@
 #
 #  - native/system prebuilds: static Landlock launcher and glibc/musl
 #    system.node (flock) built against the Nixpkgs Node headers;
+#  - sharp rebuilt from source against Nix libvips: its prebuilt Node binding
+#    embeds its own GLib, which interposes with the GLib Electron links and
+#    segfaults image work in the desktop host;
 #  - desktop primary runtime: official Node.js, CPython and the locked wheels
 #    from scripts/primary-runtime/lock.json, all fetched ahead of time so the
 #    sandbox needs no network;
@@ -23,13 +26,19 @@
   lib,
   stdenv,
   bashInteractive,
+  binutils,
   electron_44,
   fetchurl,
+  glib,
   glibc,
   makeWrapper,
+  node-gyp,
   nodejs_24,
   patchelf,
+  pkg-config,
   pkgsStatic,
+  python3,
+  vips,
   zlib,
   deepseek-harness,
 }:
@@ -66,7 +75,11 @@ deepseek-harness.overrideAttrs (old: let
   runtimeLibPath = lib.makeLibraryPath [glibc stdenv.cc.cc.lib zlib];
   desktopProtocolVersion = 4;
 in {
-  nativeBuildInputs = (old.nativeBuildInputs or []) ++ [makeWrapper patchelf];
+  nativeBuildInputs = (old.nativeBuildInputs or []) ++ [makeWrapper patchelf binutils node-gyp pkg-config python3];
+
+  # Rebuilt sharp links Nix libvips; libvips' own GLib must be the one Electron
+  # loads, and the wrapper's library path is not enough for the CLI.
+  buildInputs = (old.buildInputs or []) ++ [vips glib];
 
   postPatch = (old.postPatch or "") + ''
     # Nixpkgs' static musl compiler replaces upstream's expected musl-gcc.
@@ -224,6 +237,47 @@ in {
     Categories=Development;Utility;
     Keywords=DeepSeek;Harness;AI;Agent;
     EOF
+
+    # sharp: rebuild its native addon for Electron instead of shipping the
+    # prebuilt Node binding.
+    #
+    # The prebuilt addon links a libvips that statically embeds its own GLib.
+    # Electron already links Nix GLib/GObject, so the two GObject type systems
+    # interpose: image work in the desktop host (a metadata/raw decode such as
+    # attachment normalization) unrefs a GObject through the wrong type system
+    # and the host dies with SIGSEGV. Rebuilding the addon from source against
+    # Nix libvips, which links the same GLib Electron does, keeps one type
+    # system. The loader prefers sharp/src/build/Release over @img.
+    sharpPackage="$(find "$out/libexec/dsh/node_modules/.pnpm" -path '*/node_modules/sharp/package.json' -print -quit)"
+    nodeAddonApi="$(dirname "$(find "$out/libexec/dsh/node_modules/.pnpm" -path '*/node_modules/node-addon-api/package.json' -print -quit)")"
+    if [ -z "$sharpPackage" ] || [ "$nodeAddonApi" = "." ]; then
+      echo "deepseek-harness: sharp or node-addon-api is missing from the pnpm store" >&2
+      exit 1
+    fi
+    sharpDir="$(dirname "$sharpPackage")"
+    # pnpm keeps sharp's dependencies (semver, detect-libc, @img) as siblings in
+    # its virtual store, so copy that directory and build inside it.
+    sharpStore="$(dirname "$sharpDir")"
+    sharpVersion="$(${lib.getExe nodejs_24} -p "require('$sharpDir/package.json').version")"
+    sharpBuild="$NIX_BUILD_TOP/sharp-build"
+    rm -rf "$sharpBuild"
+    mkdir -p "$sharpBuild"
+    cp -rL "$sharpStore" "$sharpBuild/node_modules"
+    chmod -R u+w "$sharpBuild"
+    ln -sfn "$nodeAddonApi" "$sharpBuild/node_modules/node-addon-api"
+    (
+      cd "$sharpBuild/node_modules/sharp"
+      PATH="${lib.getBin nodejs_24}/bin:$PATH" \
+        SHARP_FORCE_GLOBAL_LIBVIPS=1 \
+        npm_config_nodedir=${electron_44.headers} \
+        PKG_CONFIG_PATH="${lib.getDev vips}/lib/pkgconfig:${lib.getDev glib}/lib/pkgconfig''${PKG_CONFIG_PATH:+:''${PKG_CONFIG_PATH}}" \
+        node-gyp rebuild --directory=src --jobs="$NIX_BUILD_CORES"
+    )
+    install -Dm755 "$sharpBuild/node_modules/sharp/src/build/Release/sharp-${runtimeTarget}-$sharpVersion.node" \
+      "$sharpDir/src/build/Release/sharp-${runtimeTarget}-$sharpVersion.node"
+    patchelf --set-rpath "${
+      lib.makeLibraryPath [vips glib glibc stdenv.cc.cc.lib zlib]
+    }" "$sharpDir/src/build/Release/sharp-${runtimeTarget}-$sharpVersion.node"
   '';
 
   installCheckPhase = old.installCheckPhase + ''
