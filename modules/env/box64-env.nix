@@ -25,9 +25,13 @@
   # ────────────────────────────────────────────────────────────────────────────
 
   # Same frozen x86_64 tree as cadence-env (modules/env/cadence-env.nix and the
-  # nixpkgs-cadence input in flake.nix): newer nixpkgs' emulated cross
+  # nixpkgs-box64 input in flake.nix): newer nixpkgs' emulated cross
   # toolchain no longer builds (gcc 16.2 libgomp -Werror=format-truncation).
-  x86 = inputs.nixpkgs-cadence.legacyPackages.${pkgs.stdenv.hostPlatform.system}.pkgsCross.gnu64;
+  # The env base must come from the same pin too: buildFHSEnv injects glibc,
+  # bash and coreutils from the package set it is called on, and a rolling
+  # base does not match the pinned x86_64 library tree.
+  box64Pkgs = inputs.nixpkgs-box64.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+  x86 = box64Pkgs.pkgsCross.gnu64;
 
   x86LibPkgs = [
     x86.glibc
@@ -43,9 +47,9 @@
     x86.xz
   ];
 
-  box64-env-raw = pkgs.buildFHSEnv {
+  box64-env-raw = box64Pkgs.buildFHSEnv {
     name = "box64-env";
-    targetPkgs = pkgs: (with pkgs; [
+    targetPkgs = _: (with box64Pkgs; [
       box64
       bash
       coreutils

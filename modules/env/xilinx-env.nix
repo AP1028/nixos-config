@@ -2,8 +2,15 @@
   config,
   lib,
   pkgs,
+  inputs,
   ...
-}: {
+}: let
+  # The FHS base comes from the pin like every other *-env: buildFHSEnv
+  # injects glibc/coreutils/bash from the set it is called on, and a rolling
+  # base against the older tools causes glibc mismatches. The host-side
+  # xvlog/vivado/xsim wrappers stay on rolling pkgs (they run outside the env).
+  xilinxPkgs = inputs.nixpkgs-xilinx.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+in {
   environment.systemPackages = with pkgs; [
     (writeShellScriptBin "xvlog" ''
       exec xilinx-env -c 'xvlog "$@"' -- "$@"
@@ -15,9 +22,9 @@
       exec xilinx-env -c 'xsim "$@"' -- "$@"
     '')
 
-    (buildFHSEnv {
+    (xilinxPkgs.buildFHSEnv {
       name = "xilinx-env";
-      targetPkgs = pkgs: with pkgs; [
+      targetPkgs = _: with xilinxPkgs; [
         util-linux.lib
         pixman
         libpng

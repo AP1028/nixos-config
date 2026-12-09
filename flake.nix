@@ -21,14 +21,21 @@
     # rolling churn. Eval-verified against all VM configs (2026-08).
     nixpkgs-stable.url = "github:NixOS/nixpkgs/nixos-26.05";
 
-    # Frozen snapshot for the Cadence x86_64 (FEX/box64) library tree only
-    # (modules/env/cadence-env.nix). The emulated x86 packages only build with
-    # this rev's toolchain: cross gcc 16.2.0 fails building libgomp
+    # Frozen pre-flake-update package set for the *-env sandboxes, one pin per
+    # env so each can be bumped independently later (e.g. if a tool starts
+    # needing a newer libc). They currently all point at the same proven rev.
+    # Only game-env is deliberately excluded and follows rolling nixpkgs.
+    #
+    # Cadence's emulated x86_64 tree additionally requires this rev's
+    # toolchain: cross gcc 16.2.0 fails building libgomp
     # (-Werror=format-truncation), and the cross gtk+3 gtkdoc scanner
-    # segfaults under qemu-user. The rev is the last one whose whole x86 tree
-    # is already in the store / was proven working. Bump deliberately, then
-    # re-test a cadence-env session (virtuoso start + a Spectre run).
+    # segfaults under qemu-user. Bump deliberately, then re-test a cadence-env
+    # session (virtuoso start + a Spectre run).
     nixpkgs-cadence.url = "github:NixOS/nixpkgs/8ce4ef6cb6f871616146b9fe26d2a5ae594e94fe";
+    nixpkgs-matlab.url = "github:NixOS/nixpkgs/8ce4ef6cb6f871616146b9fe26d2a5ae594e94fe";
+    nixpkgs-synopsys.url = "github:NixOS/nixpkgs/8ce4ef6cb6f871616146b9fe26d2a5ae594e94fe";
+    nixpkgs-box64.url = "github:NixOS/nixpkgs/8ce4ef6cb6f871616146b9fe26d2a5ae594e94fe";
+    nixpkgs-xilinx.url = "github:NixOS/nixpkgs/8ce4ef6cb6f871616146b9fe26d2a5ae594e94fe";
 
     lanzaboote = {
       url = "github:nix-community/lanzaboote";

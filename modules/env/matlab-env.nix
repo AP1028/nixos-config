@@ -5,16 +5,18 @@
   inputs,
   ...
 }: let
-  # MATLAB's bundled libraries want the older ABI (and glibc 2.42 from the
-  # frozen pin is the same as unstable), so route every FHS dependency through
-  # nixpkgs-cadence instead of the rolling nixpkgs.
-  legacyPkgs = inputs.nixpkgs-cadence.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+  # MATLAB's bundled libraries want the older ABI, so route every FHS
+  # dependency through the matlabPkgs pin instead of the rolling nixpkgs.
+  matlabPkgs = inputs.nixpkgs-matlab.legacyPackages.${pkgs.stdenv.hostPlatform.system};
 
-  # FHS environment for MATLAB (Wayland + glibc compatibility)
-  matlab-env-raw = pkgs.buildFHSEnv {
+  # FHS environment for MATLAB (Wayland + glibc compatibility). The env must
+  # be built with matlabPkgs as well: buildFHSEnv injects its base packages
+  # (glibc, bash, coreutils, ...) from the pkgs set it is called on, and a
+  # rolling glibc 2.44 base does not match the pinned 2.42 libraries.
+  matlab-env-raw = matlabPkgs.buildFHSEnv {
     name = "matlab-env";
     targetPkgs = _:
-      with legacyPkgs; [
+      with matlabPkgs; [
         bash
         coreutils
         zlib
@@ -104,7 +106,7 @@
       export SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt
       export _JAVA_AWT_WM_NONREPARENTING=1
       export MATLAB_WEBSERVER_USE_SYSTEM_NSS=1
-      export PATH="/tools/matlab/bin:${legacyPkgs.gcc}/bin:''${PATH}"
+      export PATH="/tools/matlab/bin:${matlabPkgs.gcc}/bin:''${PATH}"
     '';
     runScript = "zsh";
   };

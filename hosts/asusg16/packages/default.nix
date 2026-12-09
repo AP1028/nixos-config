@@ -9,6 +9,14 @@
   ...
 }: let
   docSkillsNode = pkgs.callPackage ../../../packages/document-skills-node { };
+  dsh = pkgs.callPackage ../../../packages/deepseek-harness { };
+  # `dsh-tui` is the same CLI on the dedicated dsh-tui profile; the
+  # @deepseek-harness-tui/dsh-tui bundle layer installed there supplies the
+  # terminal front door. A standalone wrapper package, not a bin/ file baked
+  # into the harness build, so changing the alias never recompiles dsh.
+  dshTui = pkgs.writeShellScriptBin "dsh-tui" ''
+    exec ${dsh}/bin/dsh --profile dsh-tui "$@"
+  '';
 in {
   imports = [
     ../../../modules/packages/common
@@ -34,7 +42,8 @@ in {
 
   environment.systemPackages = with pkgs; [
     (pkgs.callPackage ../../../packages/ysm-java { })
-    (pkgs.callPackage ../../../packages/deepseek-harness { })
+    dsh
+    dshTui
     # Amulet pins numpy~=1.17 and unstable dropped numpy 1.x: keep the whole
     # Amulet Python stack on the stable track instead of mixing nixpkgs.
     ((import inputs.nixpkgs-stable {

@@ -8,7 +8,7 @@
   # The 2019/2020-era Cadence tools need the pre-2026 package set (libpng12,
   # old SONAMEs, ...), so every FHS dependency comes from the frozen
   # nixpkgs-cadence pin instead of the rolling nixpkgs.
-  legacyPkgs = inputs.nixpkgs-cadence.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+  cadencePkgs = inputs.nixpkgs-cadence.legacyPackages.${pkgs.stdenv.hostPlatform.system};
 
   # ── Helper derivations ──────────────────────────────────────────
   # Cadence's liblog4cxx (IC25.1) needs libapr-1.so.0. nixpkgs' apr has an
@@ -17,11 +17,11 @@
   # Adding libm.so.6 to NEEDED fixes the crash (no LD_PRELOAD required —
   # Cadence's saSecurity rejects preloads).
   cds-apr = pkg:
-    legacyPkgs.stdenv.mkDerivation {
+    cadencePkgs.stdenv.mkDerivation {
       pname = "cds-apr-libm";
       version = pkg.version;
       src = pkg;
-      nativeBuildInputs = [legacyPkgs.patchelf];
+      nativeBuildInputs = [cadencePkgs.patchelf];
       unpackPhase = "true";
       buildPhase = ''
         mkdir -p $out/lib
@@ -55,8 +55,9 @@
   # gcc 16.2.0 fails building libgomp (-Werror=format-truncation), and the
   # cross gtk+3 gtkdoc scanner segfaults under qemu-user. All outputs of
   # this rev are already in the store (the running generation uses them);
-  # see flake.nix input nixpkgs-cadence. Bump deliberately and re-test.
-  x86 = inputs.nixpkgs-cadence.legacyPackages.${pkgs.stdenv.hostPlatform.system}.pkgsCross.gnu64;
+  # see the cadencePkgs pin (flake.nix input nixpkgs-cadence). Bump
+  # deliberately and re-test.
+  x86 = cadencePkgs.pkgsCross.gnu64;
 
   # x86_64 counterparts of the libraries the Cadence tools need (subset;
   # extend after checking `readelf -d` / ldd of the actual install).
@@ -434,10 +435,16 @@
   # aarch64 (FEX guest): the x86_64 binaries need the install-tree libs on
   # LD_LIBRARY_PATH and cds_root must find the real binary via the reordered
   # PATH; an exiting session reaps the daemons when it is the last one.
+  #
+  # These scripts run *inside* the env, where the profile prepends the pinned
+  # /usr/lib64 to LD_LIBRARY_PATH. Build them with cadencePkgs: a rolling
+  # bash (linked against glibc 2.44) loading the pinned glibc 2.42 aborts with
+  # "*** stack smashing detected ***". Same for any Nix-generated script that
+  # executes in the env.
   cadence-virtuoso =
     if isAarch64
     then
-      pkgs.writeShellScriptBin "virtuoso" ''
+      cadencePkgs.writeShellScriptBin "virtuoso" ''
         IC="$CDSBASE/IC251"
         export LD_LIBRARY_PATH="$IC/share/oa/lib/lnx86/opt:$IC/tools.lnx86/lib/64bit:$IC/tools.lnx86/lib:$IC/tools.lnx86/sev/lib/64bit:$IC/tools.lnx86/hdf5/lib/64bit:$IC/tools.lnx86/lz4/lib/64bit:$IC/tools.lnx86/python/64bit/lib:$IC/tools.lnx86/TPtools/grpc/lib64:$IC/tools.lnx86/TPtools/boost/lib/64bit:$IC/tools.lnx86/extraction/lib/64bit:$IC/tools.lnx86/leveldb/lib/64bit:$IC/tools.lnx86/Qt/v5/64bit/lib''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
         export PATH="$IC/bin:$IC/tools/bin/64bit:$IC/tools/bin:$IC/tools/dfII/bin:$PATH"
@@ -448,7 +455,7 @@
         exit $rc
       ''
     else
-      pkgs.writeShellScriptBin "virtuoso" ''
+      cadencePkgs.writeShellScriptBin "virtuoso" ''
         cd "$HOME/work_gpdk045" || exit 1
         exec "$CDSBASE/IC251/tools/dfII/bin/virtuoso" "$@"
       '';
@@ -458,7 +465,7 @@
   # the LD_LIBRARY_PATH + LD_PRELOAD fix the native-lib lookup (the 2016-built
   # libnativemethods has no PT_GNU_STACK and must be mapped at process startup
   # under glibc >= 2.41).
-  cadence-iscape = pkgs.writeShellScriptBin "iscape" ''
+  cadence-iscape = cadencePkgs.writeShellScriptBin "iscape" ''
     ISCAPE_ROOT="$CDSBASE/iscape"
     ISLIB="$(ls -d "$ISCAPE_ROOT"/iscape.*/lib 2>/dev/null | sort -V | tail -1)"
     if [ -n "$ISLIB" ] && [ -f "$ISLIB/libnativemethods_lnx_64.so" ]; then
@@ -470,9 +477,15 @@
 
   # ── FHS environment ─────────────────────────────────────────────
 
-  cadence-env-raw = pkgs.buildFHSEnv {
+  # buildFHSEnv always injects its own base packages (glibc, coreutils, bash,
+  # ...) from the pkgs set it is called on — NOT from targetPkgs. Call it on
+  # cadencePkgs so that base matches the pinned glibc 2.42 the rest of the env
+  # uses; calling rolling pkgs.buildFHSEnv here mixes a glibc 2.44 base with
+  # the pinned glibc 2.42 copied over /usr/lib64/libc.so.6 (coreutils then
+  # fails with "version GLIBC_2.43 not found").
+  cadence-env-raw = cadencePkgs.buildFHSEnv {
     name = "cadence-env";
-    targetPkgs = _: (with legacyPkgs;
+    targetPkgs = _: (with cadencePkgs;
       [
         glibc
         zlib
@@ -583,7 +596,7 @@
         pkgs.openblas # libblas.so / liblapack.so
         pkgs.lapack
       ]);
-    multiPkgs = _: (with legacyPkgs; [
+    multiPkgs = _: (with cadencePkgs; [
       libxml2
       zlib
       glibc
@@ -605,28 +618,28 @@
         # paths are treated as tampering). Place a real libc file at the
         # standard path so the kernel records /usr/lib64/libc.so.6 in the maps.
         rm -f $out/usr/lib64/libc.so.6
-        cp ${legacyPkgs.glibc.out}/lib/libc.so.6 $out/usr/lib64/libc.so.6
+        cp ${cadencePkgs.glibc.out}/lib/libc.so.6 $out/usr/lib64/libc.so.6
         chmod 755 $out/usr/lib64/libc.so.6
         mkdir -p $out/usr/lib64
         # ccpDFIIChecker dlopen()s the unversioned libcrypto.so, while the
         # Nix openssl output ships the versioned libcrypto.so.3/libssl.so.3.
         # Provide the unversioned names in the FHS environment's lib dir.
-        ln -sf ${legacyPkgs.openssl.out}/lib/libcrypto.so.3 $out/usr/lib64/libcrypto.so
-        ln -sf ${legacyPkgs.openssl.out}/lib/libssl.so.3 $out/usr/lib64/libssl.so
+        ln -sf ${cadencePkgs.openssl.out}/lib/libcrypto.so.3 $out/usr/lib64/libcrypto.so
+        ln -sf ${cadencePkgs.openssl.out}/lib/libssl.so.3 $out/usr/lib64/libssl.so
         # patched apr under the name Cadence's SuSE/SLES12 symlink expects
-        ln -sf ${cds-apr legacyPkgs.apr}/lib/libapr-1.so.0.7.6 $out/usr/lib64/libapr-1.so.0.5.1
-        ln -sf ${cds-apr legacyPkgs.apr}/lib/libapr-1.so.0.7.6 $out/usr/lib64/libapr-1.so.0
+        ln -sf ${cds-apr cadencePkgs.apr}/lib/libapr-1.so.0.7.6 $out/usr/lib64/libapr-1.so.0.5.1
+        ln -sf ${cds-apr cadencePkgs.apr}/lib/libapr-1.so.0.7.6 $out/usr/lib64/libapr-1.so.0
         # old-SONAME OpenLDAP compat for Cadence's liblog4cxx
-        ln -sf ${legacyPkgs.openldap}/lib/libldap.so.2 $out/usr/lib64/libldap_r-2.4.so.2
-        ln -sf ${legacyPkgs.openldap}/lib/liblber.so.2 $out/usr/lib64/liblber-2.4.so.2
+        ln -sf ${cadencePkgs.openldap}/lib/libldap.so.2 $out/usr/lib64/libldap_r-2.4.so.2
+        ln -sf ${cadencePkgs.openldap}/lib/liblber.so.2 $out/usr/lib64/liblber-2.4.so.2
         # Virtuoso ADE simulation looks for Xvfb at /usr/bin (EXPLORER-9512).
         # xvfb is already in targetPkgs; pin the exact path so the check can
         # never regress.
-        ln -sf ${legacyPkgs.xvfb}/bin/Xvfb $out/usr/bin/Xvfb
+        ln -sf ${cadencePkgs.xvfb}/bin/Xvfb $out/usr/bin/Xvfb
         # Cadence launcher wrappers (.cdnWrapperIndep) run cds_plat, a csh
         # script with a #!/bin/csh shebang. tcsh is csh-compatible; provide the
         # name in the env's bin dir (in the FHS sandbox /bin -> /usr/bin).
-        ln -sf ${legacyPkgs.tcsh}/bin/tcsh $out/usr/bin/csh
+        ln -sf ${cadencePkgs.tcsh}/bin/tcsh $out/usr/bin/csh
       ''
       + lib.optionalString isAarch64 ''
         # x86_64 multiarch lib tree for box64 (Cadence tools are x86_64).
