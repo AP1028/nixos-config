@@ -13,6 +13,10 @@
       sed -i "s|^Exec=.*|Exec=$out/bin/wechat-uos %U|" $out/share/applications/*.desktop
     '';
   };
+
+  # Pinned so LibreOffice comes from the binary cache instead of a multi-hour
+  # aarch64 source build; see the nixpkgs-libreoffice comment in flake.nix.
+  libreoffice = inputs.nixpkgs-libreoffice.legacyPackages.${pkgs.stdenv.hostPlatform.system}.libreoffice-qt-stable;
 in {
   imports = [
     ../../../modules/packages/opencode.nix
@@ -71,7 +75,7 @@ in {
 
     wechat-uos-wrapped
     go-musicfox
-    libreoffice-qt-stable
+    libreoffice
     kdePackages.okular
     gimp3-with-plugins
     krita
@@ -108,17 +112,5 @@ in {
     muvm
     gamescope
     gdb
-
-    # Xwayland with the composite restore blit NOPed — workaround for the
-    # Cadence-close DE freeze (docs/cadence-freeze.md). hiPrio shadows the real
-    # xwayland's bin/Xwayland in /run/current-system/sw/bin, the path kwin
-    # launches. Active after the next login.
-    (pkgs.lib.hiPrio (pkgs.callPackage ../../../packages/patched-xwayland.nix {
-      # Follow the rolling nixpkgs xwayland. The nixpkgs-cadence pin was only
-      # needed while the damage-walk patch was active; that patch is now
-      # commented out because xwayland 24.1.15 has the upstream root-cause fix.
-      # xwayland =
-      #   inputs.nixpkgs-cadence.legacyPackages.${pkgs.stdenv.hostPlatform.system}.xwayland;
-    }))
   ];
 }

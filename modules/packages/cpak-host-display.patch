@@ -1,14 +1,13 @@
 diff --git a/pkg/cpak/container.go b/pkg/cpak/container.go
-index 3b8b842..2165a0f 100644
 --- a/pkg/cpak/container.go
 +++ b/pkg/cpak/container.go
-@@ -391,7 +391,7 @@ func (c *Cpak) prepareContainer(app types.Application, policy launchPolicy, scop
+@@ -395,7 +395,7 @@
  		c.CleanupContainer(container)
  		return types.Container{}, fmt.Errorf("identify container process: %w", err)
  	}
 -	if container.X11SocketPath != "" {
 +	if container.X11SocketPath != "" && os.Getenv("CPAK_X11_HOST_DISPLAY") != "1" {
- 		container, err = startX11Broker(container, override, &x11Runtime)
+ 		container, err = startX11Broker(container, override, &x11Runtime, app.Name)
  		if err != nil {
  			terminateContainerProcess(container)
 diff --git a/pkg/cpak/x11_bridge.go b/pkg/cpak/x11_bridge.go

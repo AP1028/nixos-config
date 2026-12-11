@@ -21,6 +21,14 @@
     # rolling churn. Eval-verified against all VM configs (2026-08).
     nixpkgs-stable.url = "github:NixOS/nixpkgs/nixos-26.05";
 
+    # LibreOffice pin for aarch64 hosts. Recent nixos-unstable revisions have
+    # no cache.nixos.org entry for libreoffice-qt on aarch64-linux (Hydra lags
+    # or fails the huge Qt build; x86_64 is unaffected), so following rolling
+    # nixpkgs compiles LibreOffice from source for hours. This revision is the
+    # last one whose LibreOffice (26.8.0.3) is cached and already in the local
+    # store. Bump deliberately once Hydra publishes a newer aarch64 build.
+    nixpkgs-libreoffice.url = "github:NixOS/nixpkgs/65fe9eae2b57c9cb7bfbe5f352944d01b5c5be0b";
+
     # Frozen pre-flake-update package set for the *-env sandboxes, one pin per
     # env so each can be bumped independently later (e.g. if a tool starts
     # needing a newer libc). They currently all point at the same proven rev.
