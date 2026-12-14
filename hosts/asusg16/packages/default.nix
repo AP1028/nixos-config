@@ -66,6 +66,7 @@ in {
     brave
     firefox
     mpv
+    vlc
     ffmpeg
     kdePackages.okular
     marktext
