@@ -19,14 +19,31 @@ if [ -z "$IFACE" ]; then
   exit 1
 fi
 
+# On hosts using systemd-resolved, writing /etc/resolv.conf is ineffective:
+# NSS resolves through the resolved stub, which keeps its own per-link DNS.
+RESOLVED=0
+if command -v resolvectl >/dev/null 2>&1 && systemctl is-active --quiet systemd-resolved; then
+  RESOLVED=1
+fi
+
 # Save current DNS
-cp /etc/resolv.conf "$STATE_FILE.dns"
+if [ "$RESOLVED" -eq 1 ]; then
+  printf '%s\n' "$IFACE" > "$STATE_FILE.resolved"
+else
+  cp /etc/resolv.conf "$STATE_FILE.dns"
+  rm -f "$STATE_FILE.resolved"
+fi
 
 # Save current default route
 ip route show default > "$STATE_FILE.route" 2>/dev/null || true
 
 # Apply overrides
-echo "nameserver $GW" > /etc/resolv.conf
+if [ "$RESOLVED" -eq 1 ]; then
+  resolvectl dns "$IFACE" "$GW"
+  resolvectl flush-caches
+else
+  echo "nameserver $GW" > /etc/resolv.conf
+fi
 if ip route show default &>/dev/null; then
   ip route replace default via "$GW" dev "$IFACE"
 else

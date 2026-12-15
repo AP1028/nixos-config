@@ -8,7 +8,16 @@ fi
 STATE_FILE="/tmp/route-gateway-state"
 
 # Restore DNS
-if [ -f "$STATE_FILE.dns" ]; then
+if [ -f "$STATE_FILE.resolved" ]; then
+  IFACE=$(cat "$STATE_FILE.resolved")
+  resolvectl revert "$IFACE" 2>/dev/null || true
+  resolvectl flush-caches 2>/dev/null || true
+  rm -f "$STATE_FILE.resolved"
+  if [ -f "$STATE_FILE.dns" ]; then
+    cp "$STATE_FILE.dns" /etc/resolv.conf
+    rm "$STATE_FILE.dns"
+  fi
+elif [ -f "$STATE_FILE.dns" ]; then
   cp "$STATE_FILE.dns" /etc/resolv.conf
   rm "$STATE_FILE.dns"
 else
