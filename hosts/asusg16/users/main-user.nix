@@ -51,6 +51,10 @@
       exclude folders[$e]=$HOME/Projects
     '';
   in {
+    # DSH's superagent profile is a desktop-only addition; server hosts import
+    # modules/home without pulling in the DSH package graph.
+    imports = [../../../modules/home/dsh.nix];
+
     home.activation.balooTuning = lib.hm.dag.entryAfter ["writeBoundary"] ''
       install -Dm600 ${baloofilerc} "$HOME/.config/baloofilerc"
     '';

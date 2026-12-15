@@ -46,7 +46,7 @@
 
   home-manager.backupFileExtension = "hm-backup";
   home-manager.users.${config.local.username} = {
-    imports = [../../modules/home];
+    imports = [../../modules/home ../../modules/home/dsh.nix];
     local.home.fastfetch.enable = false;
   };
 }
