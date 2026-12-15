@@ -1,8 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+HOST="${1:-}"
+if [ "$#" -gt 1 ]; then
+  echo "usage: $0 [nixos-host]" >&2
+  exit 2
+fi
+
 CONFIG_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$CONFIG_DIR"
+
+export PATH="/run/wrappers/bin:/nix/var/nix/profiles/default/bin:/run/current-system/sw/bin:$PATH"
+export GIT_CONFIG_COUNT=1
+export GIT_CONFIG_KEY_0=safe.directory
+export GIT_CONFIG_VALUE_0="$CONFIG_DIR"
 
 if [ ! -d .git ]; then
   echo "error: $CONFIG_DIR is not a git checkout" >&2
@@ -34,7 +45,12 @@ if [ "${#shell_files[@]}" -gt 0 ]; then
   shellcheck -S warning "${shell_files[@]}"
 fi
 
-echo "==> Flake evaluation (nix flake check --no-build --impure)"
-nix flake check --no-build --impure "$CONFIG_DIR"
+if [ -n "$HOST" ]; then
+  echo "==> Flake evaluation (nixosConfigurations.$HOST)"
+  nix eval --impure --raw "$CONFIG_DIR#nixosConfigurations.$HOST.config.system.build.toplevel.drvPath" >/dev/null
+else
+  echo "==> Flake evaluation (nix flake check --no-build --impure)"
+  nix flake check --no-build --impure "$CONFIG_DIR"
+fi
 
 echo "==> All checks passed."

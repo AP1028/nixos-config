@@ -51,7 +51,7 @@ in {
       echo "Staging files..."
       as_user git add --all
       echo "Checking repository..."
-      as_user bash "$CONFIG_DIR/scripts/check.sh"
+      run_root bash "$CONFIG_DIR/scripts/check.sh" "${host}"
       if as_user git diff --cached --quiet; then
         echo "No changes to commit."
       else
