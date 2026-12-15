@@ -26,16 +26,18 @@ if command -v resolvectl >/dev/null 2>&1 && systemctl is-active --quiet systemd-
   RESOLVED=1
 fi
 
-# Save current DNS
+# Save current DNS (keep the first saved state so reset restores the original)
 if [ "$RESOLVED" -eq 1 ]; then
-  printf '%s\n' "$IFACE" > "$STATE_FILE.resolved"
-else
-  cp /etc/resolv.conf "$STATE_FILE.dns"
+  [ -f "$STATE_FILE.resolved" ] || printf '%s\n' "$IFACE" > "$STATE_FILE.resolved"
+elif [ ! -f "$STATE_FILE.dns" ]; then
   rm -f "$STATE_FILE.resolved"
+  cp /etc/resolv.conf "$STATE_FILE.dns"
 fi
 
-# Save current default route
-ip route show default > "$STATE_FILE.route" 2>/dev/null || true
+# Save current default route (keep the first saved state so reset restores the original)
+if [ ! -f "$STATE_FILE.route" ]; then
+  ip route show default > "$STATE_FILE.route" 2>/dev/null || true
+fi
 
 # Apply overrides
 if [ "$RESOLVED" -eq 1 ]; then
