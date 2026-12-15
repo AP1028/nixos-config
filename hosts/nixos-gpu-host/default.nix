@@ -20,6 +20,9 @@
     ../../modules/services/openssh.nix
     ../../modules/services/firewall-open.nix
     (import ../../modules/services/iptables-clash-openwrt.nix {interface = "eno1";})
+
+    ./gpu-unlock
+    ./vllm
   ];
 
   # Passwordless sudo for the wheel group: this host is administered over SSH

@@ -155,6 +155,18 @@
     };
 
     nixos-gpu-host-nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    # Pinned source trees used by the gpu-host deployment:
+    #   gpu-unlock: pre-driver tensor-core unlock kernel module.
+    #   vLLM-2080Ti-Definitive: SM75 vLLM runtime, launcher and profiles.
+    # Both are pinned to exact revisions for reproducible rebuilds.
+    nixos-gpu-host-gpu-unlock-src = {
+      url = "github:zagitta/gpu-unlock/7eb51bccae0a0b7e599e084d971170e9a1e82d0c";
+      flake = false;
+    };
+    nixos-gpu-host-vllm-2080ti-src = {
+      url = "github:weicj/vLLM-2080Ti-Definitive/e6846ccd6cb7f1527a555e278054cd3c3d7b9b39";
+      flake = false;
+    };
 
     nixos-webapp-vm-nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
     nixos-webapp-vm-home-manager = {
@@ -294,6 +306,8 @@
         pinnedInputs
         // {
           nixpkgs = inputs.nixos-gpu-host-nixpkgs;
+          gpu-unlock-src = inputs.nixos-gpu-host-gpu-unlock-src;
+          vllm-2080ti-src = inputs.nixos-gpu-host-vllm-2080ti-src;
         };
       nixos-webapp-vm =
         pinnedInputs

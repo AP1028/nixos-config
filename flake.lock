@@ -774,6 +774,23 @@
         "type": "github"
       }
     },
+    "nixos-gpu-host-gpu-unlock-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1793226676,
+        "narHash": "sha256-1KD/J1S1uyI5GGoTwQ1cU/sXeEKlG54exSvi6U+j73M=",
+        "owner": "zagitta",
+        "repo": "gpu-unlock",
+        "rev": "7eb51bccae0a0b7e599e084d971170e9a1e82d0c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "zagitta",
+        "repo": "gpu-unlock",
+        "rev": "7eb51bccae0a0b7e599e084d971170e9a1e82d0c",
+        "type": "github"
+      }
+    },
     "nixos-gpu-host-nixpkgs": {
       "locked": {
         "lastModified": 1797130576,
@@ -787,6 +804,23 @@
         "owner": "NixOS",
         "ref": "nixos-26.05",
         "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixos-gpu-host-vllm-2080ti-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797237820,
+        "narHash": "sha256-YYLv8OsJLpZdw9cdrRQ7zQ+aPi6lxbIOXT8zOKNvhKI=",
+        "owner": "weicj",
+        "repo": "vLLM-2080Ti-Definitive",
+        "rev": "e6846ccd6cb7f1527a555e278054cd3c3d7b9b39",
+        "type": "github"
+      },
+      "original": {
+        "owner": "weicj",
+        "repo": "vLLM-2080Ti-Definitive",
+        "rev": "e6846ccd6cb7f1527a555e278054cd3c3d7b9b39",
         "type": "github"
       }
     },
@@ -1141,7 +1175,9 @@
         "nixos-git-vm-home-manager": "nixos-git-vm-home-manager",
         "nixos-git-vm-nixpkgs": "nixos-git-vm-nixpkgs",
         "nixos-git-vm-vscode-server": "nixos-git-vm-vscode-server",
+        "nixos-gpu-host-gpu-unlock-src": "nixos-gpu-host-gpu-unlock-src",
         "nixos-gpu-host-nixpkgs": "nixos-gpu-host-nixpkgs",
+        "nixos-gpu-host-vllm-2080ti-src": "nixos-gpu-host-vllm-2080ti-src",
         "nixos-service-vm-home-manager": "nixos-service-vm-home-manager",
         "nixos-service-vm-nixpkgs": "nixos-service-vm-nixpkgs",
         "nixos-service-vm-vscode-server": "nixos-service-vm-vscode-server",
