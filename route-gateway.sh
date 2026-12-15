@@ -28,7 +28,10 @@ fi
 
 # Save current DNS (keep the first saved state so reset restores the original)
 if [ "$RESOLVED" -eq 1 ]; then
-  [ -f "$STATE_FILE.resolved" ] || printf '%s\n' "$IFACE" > "$STATE_FILE.resolved"
+  if [ ! -f "$STATE_FILE.resolved" ]; then
+    OLD_DNS=$(resolvectl dns "$IFACE" 2>/dev/null | sed -n 's/^Link [0-9]* ([^)]*): *//p')
+    printf '%s\n%s\n' "$IFACE" "$OLD_DNS" > "$STATE_FILE.resolved"
+  fi
 elif [ ! -f "$STATE_FILE.dns" ]; then
   rm -f "$STATE_FILE.resolved"
   cp /etc/resolv.conf "$STATE_FILE.dns"

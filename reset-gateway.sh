@@ -9,8 +9,14 @@ STATE_FILE="/tmp/route-gateway-state"
 
 # Restore DNS
 if [ -f "$STATE_FILE.resolved" ]; then
-  IFACE=$(cat "$STATE_FILE.resolved")
-  resolvectl revert "$IFACE" 2>/dev/null || true
+  IFACE=$(sed -n '1p' "$STATE_FILE.resolved")
+  OLD_DNS=$(sed -n '2p' "$STATE_FILE.resolved")
+  if [ -n "$OLD_DNS" ]; then
+    # shellcheck disable=SC2086
+    resolvectl dns "$IFACE" $OLD_DNS 2>/dev/null || true
+  else
+    resolvectl revert "$IFACE" 2>/dev/null || true
+  fi
   resolvectl flush-caches 2>/dev/null || true
   rm -f "$STATE_FILE.resolved"
   if [ -f "$STATE_FILE.dns" ]; then
