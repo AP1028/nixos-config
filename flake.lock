@@ -202,6 +202,26 @@
         "type": "github"
       }
     },
+    "asusg16-nomm": {
+      "inputs": {
+        "nixpkgs": [
+          "asusg16-nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797340742,
+        "narHash": "sha256-YLECWOpqBvBr7xuiQAcDMN+J9JbKsFsk6oiBtTNhIiQ=",
+        "owner": "AP1028",
+        "repo": "NOMM",
+        "rev": "17442fbc29776026144ee17565c6cc65b8e40ed5",
+        "type": "github"
+      },
+      "original": {
+        "owner": "AP1028",
+        "repo": "NOMM",
+        "type": "github"
+      }
+    },
     "asusg16-pwsp": {
       "inputs": {
         "nixpkgs": [
@@ -1172,6 +1192,7 @@
         "asusg16-nixpkgs-master": "asusg16-nixpkgs-master",
         "asusg16-nixpkgs-stable": "asusg16-nixpkgs-stable",
         "asusg16-nixvirt": "asusg16-nixvirt",
+        "asusg16-nomm": "asusg16-nomm",
         "asusg16-pwsp": "asusg16-pwsp",
         "asusg16-vscode-server": "asusg16-vscode-server",
         "asusg16-winapps": "asusg16-winapps",

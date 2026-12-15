@@ -271,6 +271,8 @@ in {
     package = pkgs.zulu21;
   };
 
+  programs.nomm.enable = true;
+
   programs.nix-ld.enable = true;
   programs.nix-ld.libraries = with pkgs; [stdenv.cc.cc.lib];
 

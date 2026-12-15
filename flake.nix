@@ -86,6 +86,13 @@
       inputs.nixpkgs.follows = "asusg16-nixpkgs";
     };
 
+    # Nuclear Option Mod Manager (NOMM), consumed as a flake input through
+    # its NixOS module.
+    asusg16-nomm = {
+      url = "github:AP1028/NOMM";
+      inputs.nixpkgs.follows = "asusg16-nixpkgs";
+    };
+
     # ------------------------------------------------------------------
     # macbook inputs (rolling nixos-unstable track)
     # ------------------------------------------------------------------
@@ -333,6 +340,7 @@
           inputs.asusg16-nixvirt.nixosModules.default
           inputs.asusg16-pwsp.nixosModules.default
           inputs.asusg16-nix-craftapps.nixosModules.default
+          inputs.asusg16-nomm.nixosModules.default
         ];
       };
 
