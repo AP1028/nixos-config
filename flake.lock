@@ -209,11 +209,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797340742,
-        "narHash": "sha256-YLECWOpqBvBr7xuiQAcDMN+J9JbKsFsk6oiBtTNhIiQ=",
+        "lastModified": 1797342630,
+        "narHash": "sha256-wAokmkudf9JaLWS8lpMYU+nGQMlITU9bQRIk70xwyHk=",
         "owner": "AP1028",
         "repo": "NOMM",
-        "rev": "17442fbc29776026144ee17565c6cc65b8e40ed5",
+        "rev": "bc81d42f697b471d52c74bebc6cc6f28715e7af5",
         "type": "github"
       },
       "original": {
