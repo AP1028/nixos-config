@@ -45,28 +45,28 @@
           plain="''${f%.gz}"
           zcat "$f" > "$plain"
 
-          if ! grep -q 'history:RK(Nt.baseURL)' "$plain"; then
+          if ! grep -q 'history:Tj(Mt.baseURL)' "$plain"; then
             echo "file-web: quantum router history pattern not found; update the patch" >&2
             exit 1
           fi
-          if ! grep -q '`''${Nt.baseURL}files/' "$plain"; then
+          if ! grep -q '`''${Mt.baseURL}files/' "$plain"; then
             echo "file-web: quantum item-href pattern not found; update the patch" >&2
             exit 1
           fi
-          if ! grep -q '`''${window.location.origin}''${Nt.baseURL}''${o.startsWith("/")?o.slice(1):o}`' "$plain"; then
+          if ! grep -q '`''${window.location.origin}''${Mt.baseURL}''${o.startsWith("/")?o.slice(1):o}`' "$plain"; then
             echo "file-web: quantum new-tab pattern not found; update the patch" >&2
             exit 1
           fi
 
           # vue-router history base: browser URLs are /files/Public, not
-          # /files/files/Public. API/static keep using Nt.baseURL (/files/).
-          sed -i 's/history:RK(Nt.baseURL)/history:RK("\/")/' "$plain"
+          # /files/files/Public. API/static keep using Mt.baseURL (/files/).
+          sed -i 's#history:Tj(Mt.baseURL)#history:Tj("/")#' "$plain"
 
           # Folder item hrefs: one /files/ prefix.
-          sed -i 's#`''${Nt.baseURL}files/#`/files/#g' "$plain"
+          sed -i 's#`''${Mt.baseURL}files/#`/files/#g' "$plain"
 
           # "Open in new tab": fullPath already carries /files/.
-          sed -i 's#`''${window.location.origin}''${Nt.baseURL}''${o.startsWith("/")?o.slice(1):o}`#`''${window.location.origin}''${o}`#g' "$plain"
+          sed -i 's#`''${window.location.origin}''${Mt.baseURL}''${o.startsWith("/")?o.slice(1):o}`#`''${window.location.origin}''${o}`#g' "$plain"
 
           gzip -9 -n -c "$plain" > "$f.new"
           mv "$f.new" "$f"
@@ -77,12 +77,14 @@
         # the content without changing the name. Browsers cache the asset for
         # 24h, so publish the patched bundle under a new name and point the
         # SPA template at it.
-        if ! grep -q 'index-RkHXvfmg.js' http/embed/public/index.html; then
+        main_asset="$(grep -oE 'assets/index-[A-Za-z0-9_-]+\.js' http/embed/public/index.html | head -n 1 | sed 's#.*/##')"
+        if [ -z "$main_asset" ] || [ ! -f "http/embed/assets/$main_asset.gz" ]; then
           echo "file-web: quantum index template asset pattern not found; update the patch" >&2
           exit 1
         fi
-        mv http/embed/assets/index-RkHXvfmg.js.gz http/embed/assets/index-RkHXvfmg-patched.js.gz
-        sed -i 's/index-RkHXvfmg\.js/index-RkHXvfmg-patched.js/g' http/embed/public/index.html
+        patched_asset="$(printf '%s' "$main_asset" | sed 's/\.js$/-patched.js/')"
+        mv "http/embed/assets/$main_asset.gz" "http/embed/assets/$patched_asset.gz"
+        sed -i "s/$main_asset/$patched_asset/g" http/embed/public/index.html
       '';
   });
 
