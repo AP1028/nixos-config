@@ -177,15 +177,6 @@
       url = "github:nix-community/nixos-vscode-server";
     };
 
-    nixos-internal-vm-nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-    nixos-internal-vm-home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
-      inputs.nixpkgs.follows = "nixos-internal-vm-nixpkgs";
-    };
-    nixos-internal-vm-vscode-server = {
-      url = "github:nix-community/nixos-vscode-server";
-    };
-
     # ------------------------------------------------------------------
     # Shared frozen inputs
     # ------------------------------------------------------------------
@@ -319,11 +310,6 @@
         // {
           nixpkgs = inputs.nixos-file-vm-nixpkgs;
         };
-      nixos-internal-vm =
-        pinnedInputs
-        // {
-          nixpkgs = inputs.nixos-internal-vm-nixpkgs;
-        };
     };
   in {
     nixosConfigurations = {
@@ -415,18 +401,6 @@
           ./hosts/nixos-file-vm/default.nix
 
           inputs.nixos-file-vm-vscode-server.nixosModules.default
-        ];
-      };
-
-      nixos-internal-vm = inputs.nixos-internal-vm-nixpkgs.lib.nixosSystem {
-        specialArgs = {inputs = hostInputs.nixos-internal-vm;};
-        modules = [
-          {nixpkgs.hostPlatform = "x86_64-linux";}
-          inputs.nixos-internal-vm-home-manager.nixosModules.home-manager
-          ./hosts/nixos-internal-vm/hardware-configuration.nix
-          ./hosts/nixos-internal-vm/default.nix
-
-          inputs.nixos-internal-vm-vscode-server.nixosModules.default
         ];
       };
 

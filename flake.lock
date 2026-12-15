@@ -451,24 +451,6 @@
         "type": "github"
       }
     },
-    "flake-parts_7": {
-      "inputs": {
-        "nixpkgs-lib": "nixpkgs-lib_7"
-      },
-      "locked": {
-        "lastModified": 1772408722,
-        "narHash": "sha256-rHuJtdcOjK7rAHpHphUb1iCvgkU3GpfvicLMwwnfMT0=",
-        "owner": "hercules-ci",
-        "repo": "flake-parts",
-        "rev": "f20dc5d9b8027381c474144ecabc9034d6a839a3",
-        "type": "github"
-      },
-      "original": {
-        "owner": "hercules-ci",
-        "repo": "flake-parts",
-        "type": "github"
-      }
-    },
     "flake-utils": {
       "inputs": {
         "systems": "systems"
@@ -845,61 +827,6 @@
         "type": "github"
       }
     },
-    "nixos-internal-vm-home-manager": {
-      "inputs": {
-        "nixpkgs": [
-          "nixos-internal-vm-nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1796054176,
-        "narHash": "sha256-x/SIRUpSU0EhjeubHPUexVVUCHiPXn2sgLF+W106x8M=",
-        "owner": "nix-community",
-        "repo": "home-manager",
-        "rev": "8427ce843886296bcba163ed3c6ed4368a676362",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nix-community",
-        "ref": "release-26.05",
-        "repo": "home-manager",
-        "type": "github"
-      }
-    },
-    "nixos-internal-vm-nixpkgs": {
-      "locked": {
-        "lastModified": 1797130576,
-        "narHash": "sha256-VF1GXjoHL7E8uEAtH7E1kifVnG+5x0iG4a144mY6tYk=",
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "5a607ee6fd01420237a0a0158d684219b2244c5f",
-        "type": "github"
-      },
-      "original": {
-        "owner": "NixOS",
-        "ref": "nixos-26.05",
-        "repo": "nixpkgs",
-        "type": "github"
-      }
-    },
-    "nixos-internal-vm-vscode-server": {
-      "inputs": {
-        "flake-parts": "flake-parts_6"
-      },
-      "locked": {
-        "lastModified": 1794081290,
-        "narHash": "sha256-vJCjuYXp06XZ9rufttvv/W3mkzQzefYxEvmmsZfUmvw=",
-        "owner": "nix-community",
-        "repo": "nixos-vscode-server",
-        "rev": "e8aac40ed8d76486859741b1608badeca3475943",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nix-community",
-        "repo": "nixos-vscode-server",
-        "type": "github"
-      }
-    },
     "nixos-service-vm-home-manager": {
       "inputs": {
         "nixpkgs": [
@@ -939,7 +866,7 @@
     },
     "nixos-service-vm-vscode-server": {
       "inputs": {
-        "flake-parts": "flake-parts_7"
+        "flake-parts": "flake-parts_6"
       },
       "locked": {
         "lastModified": 1794081290,
@@ -1146,21 +1073,6 @@
         "type": "github"
       }
     },
-    "nixpkgs-lib_7": {
-      "locked": {
-        "lastModified": 1772328832,
-        "narHash": "sha256-e+/T/pmEkLP6BHhYjx6GmwP5ivonQQn0bJdH9YrRB+Q=",
-        "owner": "nix-community",
-        "repo": "nixpkgs.lib",
-        "rev": "c185c7a5e5dd8f9add5b2f8ebeff00888b070742",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nix-community",
-        "repo": "nixpkgs.lib",
-        "type": "github"
-      }
-    },
     "nixpkgs-libreoffice": {
       "locked": {
         "lastModified": 1790699715,
@@ -1283,9 +1195,6 @@
         "nixos-gpu-host-home-manager": "nixos-gpu-host-home-manager",
         "nixos-gpu-host-nixpkgs": "nixos-gpu-host-nixpkgs",
         "nixos-gpu-host-vscode-server": "nixos-gpu-host-vscode-server",
-        "nixos-internal-vm-home-manager": "nixos-internal-vm-home-manager",
-        "nixos-internal-vm-nixpkgs": "nixos-internal-vm-nixpkgs",
-        "nixos-internal-vm-vscode-server": "nixos-internal-vm-vscode-server",
         "nixos-service-vm-home-manager": "nixos-service-vm-home-manager",
         "nixos-service-vm-nixpkgs": "nixos-service-vm-nixpkgs",
         "nixos-service-vm-vscode-server": "nixos-service-vm-vscode-server",

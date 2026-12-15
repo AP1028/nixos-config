@@ -1,7 +1,7 @@
 # NixOS Configuration
 
 Unified NixOS flake for a small home lab: two personal laptops, a bare-metal
-GPU host, and six service VMs. All machines are built from this repository and
+GPU host, and five service VMs. All machines are built from this repository and
 share host-agnostic modules under `modules/`.
 
 ## Hosts
@@ -16,7 +16,6 @@ share host-agnostic modules under `modules/`.
 | `nixos-webapp-vm` | x86_64 VM | Public-facing nginx reverse proxy with TLS |
 | `nixos-essential-vm` | x86_64 VM | OpenVPN/WireGuard, noip-duc, fastapi-dls license server |
 | `nixos-file-vm` | x86_64 VM | ZFS storage, Samba, FileBrowser |
-| `nixos-internal-vm` | x86_64 VM | Internal dev VM; VS Code Server, OpenSSH |
 
 The VM host hardware (Proxmox setup, bridges, storage) is outside this
 repository.

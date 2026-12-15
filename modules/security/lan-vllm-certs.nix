@@ -9,8 +9,8 @@
 #
 # These are public certificates only - no private keys. Node-based tools
 # (DSH, SillyTavern) additionally need NODE_EXTRA_CA_CERTS because Node
-# ignores the system store; see modules/home/zsh and the internal-vm
-# services for those.
+# ignores the system store; see modules/home/zsh and the host service
+# definitions for those.
 {config, ...}: {
   security.pki.certificates = [
     (builtins.readFile ./certs/webapp-vm.crt)

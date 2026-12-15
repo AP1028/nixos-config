@@ -5,8 +5,7 @@
   ...
 }: {
   # SillyTavern serves on localhost only (no nginx on this host); data and
-  # config are ported from nixos-internal-vm (192.168.3.105:/var/lib/SillyTavern)
-  # and keep the same StateDirectory layout as there.
+  # config are kept under the persistent StateDirectory.
   services.sillytavern = {
     enable = true;
     port = 8001;
@@ -19,8 +18,7 @@
   # Turn it on with `sudo systemctl start sillytavern`.
   systemd.services.sillytavern.wantedBy = lib.mkForce [];
 
-  # Chats in the ported data call the LAN vLLM endpoint, whose TLS cert is
-  # self-signed; trust the same bundle the source host used (copied with the
-  # data directory).
+  # Chats call the LAN vLLM endpoint, whose TLS cert is self-signed; trust the
+  # bundle copied with the data directory.
   systemd.services.sillytavern.environment.NODE_EXTRA_CA_CERTS = "/var/lib/SillyTavern/vllm-ca-bundle.crt";
 }
