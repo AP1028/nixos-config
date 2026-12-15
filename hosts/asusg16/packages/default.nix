@@ -9,7 +9,11 @@
   ...
 }: let
   docSkillsNode = pkgs.callPackage ../../../packages/document-skills-node { };
-  dsh = pkgs.callPackage ../../../packages/deepseek-harness { };
+  dsh = pkgs.callPackage ../../../packages/deepseek-harness {
+    deepseek-harness-master =
+      inputs.nixpkgs-master.legacyPackages.${pkgs.stdenv.hostPlatform.system}.deepseek-harness;
+    deepseek-harness-src = inputs.deepseek-harness-src;
+  };
   # `dsh-tui` is the same CLI on the dedicated dsh-tui profile; the
   # @deepseek-harness-tui/dsh-tui bundle layer installed there supplies the
   # terminal front door. A standalone wrapper package, not a bin/ file baked

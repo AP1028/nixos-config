@@ -19,6 +19,13 @@
 # resolve internal modules, so dsh itself no longer needs an official Node
 # runtime.
 #
+# Version selection picks the newest of the nixpkgs input (nixos-unstable),
+# the nixpkgs-master input, and the official upstream source flake input
+# (deepseek-harness-src, bumped by `nixos-update-flake`). Nixpkgs candidates
+# use their nixpkgs source/pnpm hashes; a newer upstream source reuses the
+# winning nixpkgs packaging with upstream's source and the matching pnpm hash
+# from `upstreamPnpmHashes`.
+#
 # Hosts whose nixpkgs predates this package (the stable VM fleet) should pass
 # the whole nixpkgs-unstable package set at the call site:
 #   inputs.nixpkgs.legacyPackages.${system}.callPackage ./deepseek-harness {}
@@ -28,6 +35,7 @@
   bashInteractive,
   binutils,
   electron_44,
+  fetchPnpmDeps,
   fetchurl,
   glib,
   glibc,
@@ -37,13 +45,74 @@
   patchelf,
   pkg-config,
   pkgsStatic,
+  pnpm_11,
   python3,
   vips,
   zlib,
   deepseek-harness,
+  deepseek-harness-master ? deepseek-harness,
+  deepseek-harness-src ? null,
 }:
 
-deepseek-harness.overrideAttrs (old: let
+let
+  # Choose the newest of three candidates:
+  #   1. nixpkgs unstable (`deepseek-harness`, from the flake's nixpkgs input)
+  #   2. nixpkgs master (`deepseek-harness-master`, from nixpkgs-master)
+  #   3. upstream source (`deepseek-harness-src`, a non-flake flake input
+  #      pointing at github:deepseek-ai/deepseek-harness; nixos-update-flake
+  #      bumps it together with the rest of the flake).
+  # The nixpkgs candidates keep their own nixpkgs source + pnpm hashes.  Only
+  # when the upstream source is strictly newer do we reuse the newer nixpkgs
+  # derivation's packaging with upstream's source/version and its pnpm hash.
+  nixpkgsPackage =
+    if lib.versionOlder deepseek-harness.version deepseek-harness-master.version
+    then deepseek-harness-master
+    else deepseek-harness;
+
+  upstreamVersion =
+    if deepseek-harness-src == null
+    then null
+    else (builtins.fromJSON (builtins.readFile "${deepseek-harness-src}/package.json")).version;
+
+  # pnpm dependency hashes keyed by upstream package.json version.  Add the
+  # new hash here when bumping to an upstream version whose pnpm-lock.yaml
+  # differs; nixpkgs selections use nixpkgs' own hash instead.
+  upstreamPnpmHashes = {
+    "0.3.0-rc.2" = "sha256-h0Ipp85XrMOEnlwlKv5cbPQlGf2p3ynqgkB4MpwZio0=";
+  };
+
+  # Source revision for the client build stamp (upstream source has no .git).
+  flakeLock = builtins.fromJSON (builtins.readFile ../../flake.lock);
+  rootNode = flakeLock.nodes.${flakeLock.root};
+  upstreamRev = flakeLock.nodes.${rootNode.inputs.deepseek-harness-src}.locked.rev;
+
+  useUpstream =
+    upstreamVersion != null
+    && lib.versionOlder nixpkgsPackage.version upstreamVersion;
+
+  selectedPackage =
+    if !useUpstream
+    then nixpkgsPackage
+    else nixpkgsPackage.overrideAttrs (old: {
+      version = upstreamVersion;
+      src = deepseek-harness-src;
+      pnpmDeps = fetchPnpmDeps {
+        pname = old.pname or "deepseek-harness";
+        version = upstreamVersion;
+        src = deepseek-harness-src;
+        pnpm = pnpm_11;
+        fetcherVersion = 4;
+        hash =
+          upstreamPnpmHashes.${upstreamVersion}
+            or (throw "deepseek-harness: add a pnpmDeps hash for upstream ${upstreamVersion} to packages/deepseek-harness/default.nix");
+      };
+      preBuild = ''
+        export DSH_CLIENT_COMMIT_HASH=${upstreamRev}
+        export DSH_CLIENT_BUILD_PROFILE="official";
+      '';
+    });
+in
+selectedPackage.overrideAttrs (old: let
   runtimeTarget =
     if stdenv.hostPlatform.isAarch64
     then "linux-arm64"
@@ -73,7 +142,16 @@ deepseek-harness.overrideAttrs (old: let
   }) (primaryLock.wheels ++ lock.wheels);
 
   runtimeLibPath = lib.makeLibraryPath [glibc stdenv.cc.cc.lib zlib];
-  desktopProtocolVersion = 4;
+
+  # Read the desktop host protocol generation from the selected source tree
+  # (4 for 0.2.x, 5 for 0.3.0-rc.2).
+  hostProtocolLine =
+    lib.findFirst (line: lib.hasPrefix "export const DESKTOP_HOST_PROTOCOL_VERSION" line) null
+    (lib.splitString "\n" (builtins.readFile "${old.src}/apps/desktop/src/host-protocol.ts"));
+  desktopProtocolVersion =
+    if hostProtocolLine == null
+    then throw "deepseek-harness: cannot find DESKTOP_HOST_PROTOCOL_VERSION in apps/desktop/src/host-protocol.ts"
+    else lib.toInt (builtins.head (builtins.match ".*= ([0-9]+) as const.*" hostProtocolLine));
 in {
   nativeBuildInputs = (old.nativeBuildInputs or []) ++ [makeWrapper patchelf binutils node-gyp pkg-config python3];
 

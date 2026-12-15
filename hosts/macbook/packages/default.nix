@@ -17,6 +17,14 @@
   # Pinned so LibreOffice comes from the binary cache instead of a multi-hour
   # aarch64 source build; see the nixpkgs-libreoffice comment in flake.nix.
   libreoffice = inputs.nixpkgs-libreoffice.legacyPackages.${pkgs.stdenv.hostPlatform.system}.libreoffice-qt-stable;
+
+  # DeepSeek Harness (dsh CLI + Electron desktop). Native aarch64 build:
+  # upstream ships linux-arm64 runtime and native-addon assets.
+  dsh = pkgs.callPackage ../../../packages/deepseek-harness {
+    deepseek-harness-master =
+      inputs.nixpkgs-master.legacyPackages.${pkgs.stdenv.hostPlatform.system}.deepseek-harness;
+    deepseek-harness-src = inputs.deepseek-harness-src;
+  };
 in {
   imports = [
     ../../../modules/packages/opencode.nix
@@ -102,9 +110,7 @@ in {
     killall
     mpv
 
-    # DeepSeek Harness (dsh CLI + Electron desktop). Native aarch64 build:
-    # upstream ships linux-arm64 runtime and native-addon assets.
-    (pkgs.callPackage ../../../packages/deepseek-harness {})
+    dsh
 
     openvpn
     tigervnc

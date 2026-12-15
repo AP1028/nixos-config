@@ -75,6 +75,22 @@
         "type": "github"
       }
     },
+    "deepseek-harness-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797234481,
+        "narHash": "sha256-MuLwqAMeSRbBlBQIQTCNTvq6Rin5DWBN0x9vp47sp5Y=",
+        "owner": "deepseek-ai",
+        "repo": "deepseek-harness",
+        "rev": "5cbf6b8d614020bb10f4c1343b0f26c61a40767f",
+        "type": "github"
+      },
+      "original": {
+        "owner": "deepseek-ai",
+        "repo": "deepseek-harness",
+        "type": "github"
+      }
+    },
     "flake-compat": {
       "locked": {
         "lastModified": 1761640442,
@@ -454,6 +470,22 @@
         "type": "github"
       }
     },
+    "nixpkgs-master": {
+      "locked": {
+        "lastModified": 1797314405,
+        "narHash": "sha256-2VVwU8LVi3pCaTKz7EF8w75z/H5ATOS0bn8xeiRgv70=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "082643466abda56ec087bdb1279e1e1777d9c5ca",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "master",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
     "nixpkgs-matlab": {
       "locked": {
         "lastModified": 1789006805,
@@ -617,6 +649,7 @@
         "apple-silicon": "apple-silicon",
         "comfyui-nix": "comfyui-nix",
         "cpak": "cpak",
+        "deepseek-harness-src": "deepseek-harness-src",
         "home-manager": "home-manager",
         "home-manager-stable": "home-manager-stable",
         "i915-sriov-dkms": "i915-sriov-dkms",
@@ -630,6 +663,7 @@
         "nixpkgs-cadence": "nixpkgs-cadence",
         "nixpkgs-cardwire": "nixpkgs-cardwire",
         "nixpkgs-libreoffice": "nixpkgs-libreoffice",
+        "nixpkgs-master": "nixpkgs-master",
         "nixpkgs-matlab": "nixpkgs-matlab",
         "nixpkgs-stable": "nixpkgs-stable",
         "nixpkgs-synopsys": "nixpkgs-synopsys",

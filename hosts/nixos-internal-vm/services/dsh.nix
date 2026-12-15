@@ -9,7 +9,11 @@
   # dependencies) from the unstable input while the rest of the VM stays stable.
   dsh =
     inputs.nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system}.callPackage
-    ../../../packages/deepseek-harness {};
+    ../../../packages/deepseek-harness {
+      deepseek-harness-master =
+        inputs.nixpkgs-master.legacyPackages.${pkgs.stdenv.hostPlatform.system}.deepseek-harness;
+      deepseek-harness-src = inputs.deepseek-harness-src;
+    };
 in {
   environment.systemPackages = [dsh];
 

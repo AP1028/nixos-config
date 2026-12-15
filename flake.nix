@@ -9,6 +9,20 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
+    # Bleeding-edge nixpkgs branch, compared by packages/deepseek-harness
+    # against the nixos-unstable `nixpkgs` input so the newer deepseek-harness
+    # wins automatically.
+    nixpkgs-master.url = "github:NixOS/nixpkgs/master";
+
+    # Official DeepSeek Harness source. packages/deepseek-harness reads its
+    # package.json version and uses this tree when it is newer than both
+    # nixpkgs packages. `nixos-update-flake` bumps it with the rest of the
+    # flake; upstream has no flake.nix, so flake = false exposes the source.
+    deepseek-harness-src = {
+      url = "github:deepseek-ai/deepseek-harness";
+      flake = false;
+    };
+
     # Frozen snapshot of nixpkgs for cardwire only — the package and its whole
     # build environment (rustPlatform, bpf-linker, aya from the pinned
     # Cargo.lock) come from this revision, so `nix flake update` cannot move
