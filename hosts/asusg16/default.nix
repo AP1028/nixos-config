@@ -17,6 +17,7 @@
     ./system
 
     ../../modules/system/local.nix
+    (import ../../modules/system/generation-limit.nix {keep = 10;})
     (import ../../modules/system/rebuild-scripts.nix {host = "asusg16";})
 
     ./hardware/nvme-vfio.nix

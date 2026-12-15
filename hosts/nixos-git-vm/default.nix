@@ -10,7 +10,7 @@
     ./networking
 
     ../../modules/system/vm-base.nix
-    ../../modules/system/vm-generation-limit.nix
+    (import ../../modules/system/generation-limit.nix {keep = 5;})
     (import ../../modules/system/i18n.nix {})
     ../../modules/system/substituters.nix
 

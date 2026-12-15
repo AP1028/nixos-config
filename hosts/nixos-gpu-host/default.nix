@@ -14,6 +14,7 @@
     ../../modules/system/substituters.nix
 
     ../../modules/system/local.nix
+    (import ../../modules/system/generation-limit.nix {keep = 25;})
     (import ../../modules/system/rebuild-scripts.nix {host = "nixos-gpu-host";})
 
     ../../modules/users/main-user.nix
