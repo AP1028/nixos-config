@@ -25,5 +25,6 @@
     ../../modules/services/vscode-server.nix
     ../../modules/services/openssh.nix
     ../../modules/services/firewall-open.nix
+    (import ../../modules/services/iptables-clash-openwrt.nix {interface = "ens18";})
   ];
 }
