@@ -1,0 +1,80 @@
+{
+  "url": "http://127.0.0.1:8000",
+  "model": "qwen38-27b-fp8-fast-mtp3",
+  "max_tokens": 128,
+  "runs": [
+    {
+      "prompt_tokens": 117,
+      "completion_tokens": 128,
+      "ttft_s": 0.10552860000461806,
+      "total_s": 2.1067338830034714,
+      "prefill_tps": 1108.7041806190923,
+      "decode_tps": 63.96145417335146,
+      "ms_per_token": 15.634416273428542
+    },
+    {
+      "prompt_tokens": 117,
+      "completion_tokens": 128,
+      "ttft_s": 0.1069967879957403,
+      "total_s": 2.106493754996336,
+      "prefill_tps": 1093.4907691309195,
+      "decode_tps": 64.01610110567468,
+      "ms_per_token": 15.621070054692154
+    },
+    {
+      "prompt_tokens": 117,
+      "completion_tokens": 128,
+      "ttft_s": 0.10668154199811397,
+      "total_s": 2.107256215000234,
+      "prefill_tps": 1096.7220552742708,
+      "decode_tps": 63.981615746399264,
+      "ms_per_token": 15.629489632829063
+    },
+    {
+      "prompt_tokens": 117,
+      "completion_tokens": 128,
+      "ttft_s": 0.10717966399533907,
+      "total_s": 2.1091593979945173,
+      "prefill_tps": 1091.62499338576,
+      "decode_tps": 63.936711159560886,
+      "ms_per_token": 15.64046667186858
+    },
+    {
+      "prompt_tokens": 117,
+      "completion_tokens": 128,
+      "ttft_s": 0.10717902299802518,
+      "total_s": 2.109498457997688,
+      "prefill_tps": 1091.6315219831383,
+      "decode_tps": 63.925864056761526,
+      "ms_per_token": 15.643120585934867
+    }
+  ],
+  "medians": {
+    "prompt_tokens": 117,
+    "completion_tokens": 128,
+    "ttft_s": 0.1069967879957403,
+    "prefill_tps": 1093.4907691309195,
+    "decode_tps": 63.96145417335146,
+    "ms_per_token": 15.634416273428542,
+    "total_s": 2.107256215000234
+  },
+  "gpu_memory_mib": [
+    [
+      "0",
+      "NVIDIA GeForce RTX 2080 Ti",
+      "21726",
+      "22528",
+      "46",
+      "97.94"
+    ],
+    [
+      "1",
+      "NVIDIA GeForce RTX 2080 Ti",
+      "21726",
+      "22528",
+      "31",
+      "118.02"
+    ]
+  ],
+  "host_used_gib": 9.326541900634766
+}
