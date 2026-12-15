@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-HOST="${1:-}"
 if [ "$#" -gt 1 ]; then
-  echo "usage: $0 [nixos-host]" >&2
+  echo "usage: $0 [--all|nixos-host]" >&2
   exit 2
+fi
+
+if [ "${1:-}" = "--all" ]; then
+  HOST=""
+elif [ -n "${1:-}" ]; then
+  HOST="$1"
+else
+  HOST="$(hostname)"
 fi
 
 CONFIG_DIR="$(cd "$(dirname "$0")/.." && pwd)"

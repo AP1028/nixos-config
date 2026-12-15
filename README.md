@@ -81,17 +81,18 @@ Run the same checks locally before committing:
 ./scripts/check.sh
 ```
 
-Pass a host name (e.g. `./scripts/check.sh nixos-webapp-vm`) to evaluate only
-that host's configuration; without an argument the script evaluates every
-configured host.
+Without an argument the script evaluates the current host's configuration.
+Pass a host name (e.g. `./scripts/check.sh nixos-webapp-vm`) to check a
+different host, or `--all` to evaluate every configured host.
 
 The script runs:
 
 1. `alejandra --check` over the repository.
 2. `bash -n` syntax checks for every shell script.
 3. `shellcheck -S warning` for every shell script.
-4. `nix flake check --no-build --impure` for every configured host (or
-   `nix eval` for the single host argument).
+4. `nix eval` for the current or specified host, or
+   `nix flake check --no-build --impure` for every configured host when
+   `--all` is given.
 
 `rebuild.sh` calls this script before building; `nixos-switch` runs it through
 sudo with the target host name, so host-local root-only runtime files (such as
