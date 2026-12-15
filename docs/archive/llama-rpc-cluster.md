@@ -208,3 +208,5 @@ dispatch/barrier overheads, small attention GEMMs and the sequential DSV4
 compressor. The ~10-20% CPU duty cycle is consistent with this.
 => ~1 tok/s is the kernel-limited result for this topology; nothing is
    misbehaving at the CPU/RAM/hypervisor level.
+
+> **Archived:** historical early llama.cpp RPC cluster report; this setup is retired.

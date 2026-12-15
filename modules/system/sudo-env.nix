@@ -25,7 +25,8 @@
   setsidBin = "${pkgs.util-linux}/bin/setsid";
   timeoutBin = "${pkgs.coreutils}/bin/timeout";
 
-  fallbackFn = if cfg.headless
+  fallbackFn =
+    if cfg.headless
     then ''
       fallback() {
         [ -n "''${CATPID:-}" ] && kill "$CATPID" 2>/dev/null || true

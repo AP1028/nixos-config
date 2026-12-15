@@ -1,4 +1,8 @@
-{lib, pkgs, ...}: {
+{
+  lib,
+  pkgs,
+  ...
+}: {
   networking.hostName = "asusg16";
   networking.domain = "local";
   networking.networkmanager.enable = true;

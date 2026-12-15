@@ -23,7 +23,6 @@
   # - Add more x86_64 packages to x86LibPkgs as needed (match the binary's
   #   dependency list, check with `readelf -d` / ldd-style analysis).
   # ────────────────────────────────────────────────────────────────────────────
-
   # Same frozen x86_64 tree as cadence-env (modules/env/cadence-env.nix and the
   # nixpkgs-box64 input in flake.nix): newer nixpkgs' emulated cross
   # toolchain no longer builds (gcc 16.2 libgomp -Werror=format-truncation).

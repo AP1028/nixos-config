@@ -1,13 +1,23 @@
-{ lib, stdenv, fetchurl, writeShellScriptBin, patchelf, pkgs, gtk3, glib, cairo, zenity, fontconfig }:
-
-let
+{
+  lib,
+  stdenv,
+  fetchurl,
+  writeShellScriptBin,
+  patchelf,
+  pkgs,
+  gtk3,
+  glib,
+  cairo,
+  zenity,
+  fontconfig,
+}: let
   temurinJre = stdenv.mkDerivation {
     name = "temurin-jre-21.0.11";
     src = fetchurl {
       url = "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.11%2B10/OpenJDK21U-jre_x64_linux_hotspot_21.0.11_10.tar.gz";
       hash = "sha256-5QOKrjyp/2cLxpZJawco29I9KAAmutMCkcuRkiHs/cs=";
     };
-    nativeBuildInputs = [ patchelf ];
+    nativeBuildInputs = [patchelf];
     installPhase = ''
       mkdir -p $out
       cp -r * $out/
@@ -27,7 +37,7 @@ let
     name = "libysm-fix";
     src = ./ysm-fix.c;
     dontUnpack = true;
-    nativeBuildInputs = with pkgs; [ gcc ];
+    nativeBuildInputs = with pkgs; [gcc];
     buildPhase = ''
       JNI_INC="${jniInc}"
       JNI_MD_INC="${jniMdInc}"
@@ -49,21 +59,21 @@ let
     export LD_PRELOAD="${ysmFixLib}/lib/libysm-fix.so"
     exec "${temurinJre}/bin/java" "$@"
   '';
-
-in stdenv.mkDerivation {
-  name = "ysm-java";
-  buildInputs = [ temurinJre ysmFixLib ysmJavaWrapper gtk3 glib cairo ];
-  dontUnpack = true;
-  installPhase = ''
-    mkdir -p $out/bin $out/lib
-    cp -r ${temurinJre}/* $out/
-    cp ${ysmFixLib}/lib/libysm-fix.so $out/lib/
-    cp ${ysmJavaWrapper}/bin/ysm-java $out/bin/ysm-java
-    chmod +x $out/bin/ysm-java
-  '';
-  meta = {
-    description = "Temurin 21 JRE + libysm-fix for YSM mod on NixOS";
-    license = lib.licenses.asl20;
-    platforms = lib.platforms.linux;
-  };
-}
+in
+  stdenv.mkDerivation {
+    name = "ysm-java";
+    buildInputs = [temurinJre ysmFixLib ysmJavaWrapper gtk3 glib cairo];
+    dontUnpack = true;
+    installPhase = ''
+      mkdir -p $out/bin $out/lib
+      cp -r ${temurinJre}/* $out/
+      cp ${ysmFixLib}/lib/libysm-fix.so $out/lib/
+      cp ${ysmJavaWrapper}/bin/ysm-java $out/bin/ysm-java
+      chmod +x $out/bin/ysm-java
+    '';
+    meta = {
+      description = "Temurin 21 JRE + libysm-fix for YSM mod on NixOS";
+      license = lib.licenses.asl20;
+      platforms = lib.platforms.linux;
+    };
+  }

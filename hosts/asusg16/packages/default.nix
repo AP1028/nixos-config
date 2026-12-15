@@ -1,14 +1,13 @@
 # Pins (due to dependency breakage on nixos-unstable):
 #   clash-verge — unpinned as of 2.5.2 (2.5.1 blank proxy regression); flake
 #   input old-nixpkgs kept as fallback pin if a future version breaks again
-
 {
   pkgs,
   lib,
   inputs,
   ...
 }: let
-  docSkillsNode = pkgs.callPackage ../../../packages/document-skills-node { };
+  docSkillsNode = pkgs.callPackage ../../../packages/document-skills-node {};
   dsh = pkgs.callPackage ../../../packages/deepseek-harness {
     deepseek-harness-master =
       inputs.nixpkgs-master.legacyPackages.${pkgs.stdenv.hostPlatform.system}.deepseek-harness;
@@ -45,7 +44,7 @@ in {
   ];
 
   environment.systemPackages = with pkgs; [
-    (pkgs.callPackage ../../../packages/ysm-java { })
+    (pkgs.callPackage ../../../packages/ysm-java {})
     dsh
     dshTui
     # Amulet pins numpy~=1.17 and unstable dropped numpy 1.x: keep the whole
@@ -54,10 +53,11 @@ in {
         system = pkgs.stdenv.hostPlatform.system;
         config.allowUnfree = true;
       })
-      .callPackage ../../../packages/amulet-map-editor { })
-    (pkgs.callPackage ../../../packages/virtuoso-cli { })
+      .callPackage
+      ../../../packages/amulet-map-editor {})
+    (pkgs.callPackage ../../../packages/virtuoso-cli {})
     # The Reims vGPU QEMU fork and its macOS guest were dropped (see
-    # docs/reims-vgpu.md); packages/reims-vgpu is left in the tree unreferenced
+    # docs/archive/reims-vgpu.md); packages/reims-vgpu is left in the tree unreferenced
     # rather than wired into any host.
     llvm
     spirv-tools
@@ -81,7 +81,7 @@ in {
     peazip
     audacity
     easyeffects
-    (whisper-cpp.override { cudaSupport = true; }) # local speech-to-text, CUDA-accelerated for lecture transcription
+    (whisper-cpp.override {cudaSupport = true;}) # local speech-to-text, CUDA-accelerated for lecture transcription
     poppler-utils
 
     discord
@@ -89,7 +89,7 @@ in {
     zoom-us
 
     (hmcl.overrideAttrs (old: {
-      runtimeDeps = old.runtimeDeps ++ [ pkgs.stdenv.cc.cc.lib ];
+      runtimeDeps = old.runtimeDeps ++ [pkgs.stdenv.cc.cc.lib];
     }))
     owmods-cli
     owmods-gui
@@ -125,6 +125,7 @@ in {
     blender
 
     alejandra
+    shellcheck
     clang
     gcc
     gdb
@@ -158,12 +159,29 @@ in {
     # python-pptx/defusedxml = office editing, openpyxl/xlsxwriter/pandas =
     # spreadsheets, matplotlib = charts, markitdown = text extraction,
     # pyhanko = pdf signatures, pypdfium2 = pdf rendering, playwright = HTML→PDF
-    (python3.withPackages (ps: with ps; [
-      dbus-python pdftotext pygobject3 tkinter
-      reportlab pypdf pymupdf pikepdf pdfplumber
-      defusedxml python-docx python-pptx openpyxl xlsxwriter pandas
-      matplotlib markitdown pyhanko pypdfium2 playwright
-    ]))
+    (python3.withPackages (ps:
+      with ps; [
+        dbus-python
+        pdftotext
+        pygobject3
+        tkinter
+        reportlab
+        pypdf
+        pymupdf
+        pikepdf
+        pdfplumber
+        defusedxml
+        python-docx
+        python-pptx
+        openpyxl
+        xlsxwriter
+        pandas
+        matplotlib
+        markitdown
+        pyhanko
+        pypdfium2
+        playwright
+      ]))
 
     # Node modules for the document skills (docx-js/pptxgenjs/playwright/pdf-lib/
     # sharp) - see packages/document-skills-node; NODE_PATH/PLAYWRIGHT_BROWSERS_PATH
@@ -172,7 +190,8 @@ in {
     docSkillsNode
     # dsh-superagent prerequisites: pnpm builds/installs the bundle (`dsh plugin`
     # forwards to pnpm in the profile directory) and gh >= 2.48 is the GitHub CLI
-    # the agent's `gh-agent` wrapper drives. See docs/superagent-install.md.
+    # the agent's `gh-agent` wrapper drives. See packages/dsh-superagent and
+    # modules/home/dsh.nix for the bundled profile.
     pnpm
     gh
     # pdf skill extras: ghostscript (compress), ocrmypdf (OCR), diff-pdf
@@ -207,57 +226,13 @@ in {
     distrobox
     nvitop
 
-    # nixpkgs postInstall copies bin/rpc-server, but llama.cpp b10000+ installs
-    # it as ggml-rpc-server; point the rename at the installed path instead.
-    # ((llama-cpp.override {
-    #   cudaSupport = true;
-    #   rpcSupport = true;
-    # }).overrideAttrs (old: {
-    #   # b10331: adds DeepSeek V4 DSpark speculative decoding (PR #25784),
-    #   # which the MXFP4 cluster uses to batch-verify 5 tokens per pass.
-    #   version = "10331";
-    #   src = fetchFromGitHub {
-    #     owner = "ggml-org";
-    #     repo = "llama.cpp";
-    #     tag = "b10331";
-    #     hash = "sha256-0uquzGXrLbuFFUauNl0R9tjfxLt5UBEC4cqNHnmdux4=";
-    #     leaveDotGit = true;
-    #     postFetch = old.src.postFetch;
-    #   };
-    #   # stable split-graph uids so the RPC graph cache (GRAPH_RECOMPUTE) engages
-    #   patches = (old.patches or [ ]) ++ [ ../../../packages/patches/rpc-graph-cache.patch ../../../packages/patches/rpc-dspark-draft-path.patch ../../../packages/patches/rpc-debug-tensor-name.patch ../../../packages/patches/rpc-dsv4-compressed-cpu.patch ../../../packages/patches/rpc-server-repack.patch ];
-    #   # b10331 moved the rpc-server to tools/rpc (target ggml-rpc-server) and
-    #   # only installs it with LLAMA_TOOLS_INSTALL=ON
-    #   cmakeFlags = old.cmakeFlags ++ [ "-DLLAMA_TOOLS_INSTALL=ON" ];
-    #   npmDeps = fetchNpmDeps {
-    #     name = "llama-cpp-10331-npm-deps";
-    #     src = fetchFromGitHub {
-    #       owner = "ggml-org";
-    #       repo = "llama.cpp";
-    #       tag = "b10331";
-    #       hash = "sha256-0uquzGXrLbuFFUauNl0R9tjfxLt5UBEC4cqNHnmdux4=";
-    #       leaveDotGit = true;
-    #       postFetch = old.src.postFetch;
-    #     };
-    #     patches = [ ../../../packages/patches/rpc-graph-cache.patch ];
-    #     preBuild = ''
-    #       pushd tools/ui
-    #     '';
-    #     hash = "sha256-FHvd2bMvBc9EXrJEzu8EN78oUVSLcOKYCc0232V+L4A=";
-    #   };
-    #   postInstall = builtins.replaceStrings
-    #     ["cp bin/rpc-server $out/bin/llama-rpc-server"]
-    #     ["cp $out/bin/ggml-rpc-server $out/bin/llama-rpc-server"]
-    #     old.postInstall;
-    # }))
-
     # Kirikiri2 runtime (reAAAq/KrKr2-Next): Flutter front end over a native
     # engine, packaged in packages/krkr2-next. The engine carries local patches
     # (dependency fixes, Kirikiri scrambled scripts, node-flipped/shifted frame
     # readback); libunrar is unfree, covered by allowUnfree.
     (pkgs.callPackage ../../../packages/krkr2-next/app.nix {
       flutter347 = pkgs.flutter347;
-      engine = pkgs.callPackage ../../../packages/krkr2-next/engine.nix { };
+      engine = pkgs.callPackage ../../../packages/krkr2-next/engine.nix {};
     })
 
     texliveFull
@@ -297,7 +272,7 @@ in {
   };
 
   programs.nix-ld.enable = true;
-  programs.nix-ld.libraries = with pkgs; [ stdenv.cc.cc.lib ];
+  programs.nix-ld.libraries = with pkgs; [stdenv.cc.cc.lib];
 
   # AI desktop pet: overlay window pinned over the desktop, screen awareness,
   # plugins. Needs an OpenAI-compatible endpoint + a character pack, both

@@ -1,4 +1,8 @@
-{ pkgs, inputs, ... }: {
+{
+  pkgs,
+  inputs,
+  ...
+}: {
   systemd.services.factorio = {
     description = "Factorio Headless Server (2.0.77) in Screen";
     after = ["network.target"];

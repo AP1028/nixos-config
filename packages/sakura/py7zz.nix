@@ -14,9 +14,7 @@
   autoPatchelfHook,
   stdenv,
   python,
-}:
-
-let
+}: let
   wheels = {
     x86_64-linux = {
       url = "https://files.pythonhosted.org/packages/da/b8/8288eb0c8e465a4cd717614bcd2a5b5872560724aad2a0724ede8596aaed/py7zz-1.4.0-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl";
@@ -31,40 +29,40 @@ let
     wheels.${stdenv.hostPlatform.system}
       or (throw "py7zz: unsupported platform ${stdenv.hostPlatform.system}");
 in
-python.pkgs.buildPythonPackage {
-  pname = "py7zz";
-  version = "1.4.0";
-  format = "wheel";
+  python.pkgs.buildPythonPackage {
+    pname = "py7zz";
+    version = "1.4.0";
+    format = "wheel";
 
-  src = fetchurl {
-    inherit (wheel) url hash;
-  };
+    src = fetchurl {
+      inherit (wheel) url hash;
+    };
 
-  nativeBuildInputs = [autoPatchelfHook];
+    nativeBuildInputs = [autoPatchelfHook];
 
-  # 7zz links libstdc++/libgcc_s/libpthread; the interpreter comes from stdenv.
-  buildInputs = [stdenv.cc.cc.lib];
+    # 7zz links libstdc++/libgcc_s/libpthread; the interpreter comes from stdenv.
+    buildInputs = [stdenv.cc.cc.lib];
 
-  # Declared by the wheel's METADATA (the CLI/auto-download extras also show up
-  # in upstream's requirements lock).
-  dependencies = [
-    python.pkgs.requests
-    python.pkgs.rich
-    python.pkgs.typer
-  ];
+    # Declared by the wheel's METADATA (the CLI/auto-download extras also show up
+    # in upstream's requirements lock).
+    dependencies = [
+      python.pkgs.requests
+      python.pkgs.rich
+      python.pkgs.typer
+    ];
 
-  # The wheel stores the binary without its executable bit after unpacking.
-  postInstall = ''
-    chmod +x "$out/${python.sitePackages}/py7zz/bin/7zz"
-  '';
+    # The wheel stores the binary without its executable bit after unpacking.
+    postInstall = ''
+      chmod +x "$out/${python.sitePackages}/py7zz/bin/7zz"
+    '';
 
-  doCheck = false;
-  pythonImportsCheck = ["py7zz"];
+    doCheck = false;
+    pythonImportsCheck = ["py7zz"];
 
-  meta = {
-    description = "Python wrapper around the 7zz CLI with a bundled 7-Zip binary";
-    homepage = "https://github.com/py7zz/py7zz";
-    license = lib.licenses.mit;
-    platforms = lib.attrNames wheels;
-  };
-}
+    meta = {
+      description = "Python wrapper around the 7zz CLI with a bundled 7-Zip binary";
+      homepage = "https://github.com/py7zz/py7zz";
+      license = lib.licenses.mit;
+      platforms = lib.attrNames wheels;
+    };
+  }

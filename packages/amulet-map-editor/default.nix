@@ -1,9 +1,20 @@
 # Amulet pins numpy~=1.17 (PyMCTranslate/amulet-core metadata). nixpkgs
 # unstable removed numpy 1.x, so this package must be instantiated with the
 # nixpkgs-stable package set (see the host's packages/default.nix).
-{ lib, stdenv, fetchurl, fetchgit, wrapGAppsHook3, libGLU, zlib, cmake, ninja, python312, rocksdb, makeWrapper }:
-
-let
+{
+  lib,
+  stdenv,
+  fetchurl,
+  fetchgit,
+  wrapGAppsHook3,
+  libGLU,
+  zlib,
+  cmake,
+  ninja,
+  python312,
+  rocksdb,
+  makeWrapper,
+}: let
   py = python312.pkgs;
   np = py.numpy_1;
 
@@ -16,11 +27,11 @@ let
       rev = "542b6a04bd240eb5c197fca710f5569b52d0c1d7";
       hash = "sha256-oVtcEONgCsPKq2elQAgjqMReZwenY/lt4Yf2m48kuPg=";
     };
-    build-system = with py; [ setuptools wheel versioneer pybind11 ];
-    nativeBuildInputs = [ cmake ninja ];
+    build-system = with py; [setuptools wheel versioneer pybind11];
+    nativeBuildInputs = [cmake ninja];
     dontUseCmakeConfigure = true;
     dontCheckPythonMetadata = true; # versioneer needs .git (stripped by fetchgit) -> 0+unknown
-    pythonImportsCheck = [ "amulet_faulthandler" ];
+    pythonImportsCheck = ["amulet_faulthandler"];
     meta = {
       description = "Python fault handler for Amulet applications";
       homepage = "https://github.com/Amulet-Team/Amulet-Fault-Handler";
@@ -38,11 +49,11 @@ let
       rev = "faeb8f8b7d8cf32a01d5bf1284fe96fac858f06c";
       hash = "sha256-+6Ed3zgXl8Hav7NN+TLisFLuE9+Rr8HhgL3b+P3qMWM=";
     };
-    build-system = with py; [ setuptools wheel cython versioneer np ];
-    dependencies = with py; [ mutf8 ];
+    build-system = with py; [setuptools wheel cython versioneer np];
+    dependencies = with py; [mutf8];
     dontCheckRuntimeDeps = true;
     dontCheckPythonMetadata = true; # versioneer needs .git (stripped by fetchgit) -> 0+unknown
-    pythonImportsCheck = [ "amulet_nbt" ];
+    pythonImportsCheck = ["amulet_nbt"];
     meta = {
       description = "Python library for reading and writing binary NBT and stringified NBT";
       homepage = "https://github.com/Amulet-Team/Amulet-NBT";
@@ -68,10 +79,10 @@ let
       substituteInPlace setup.py \
         --replace-fail "versioneer.get_version()" "'${version}'"
     '';
-    build-system = with py; [ setuptools wheel cython versioneer ];
-    buildInputs = [ zlib ];
+    build-system = with py; [setuptools wheel cython versioneer];
+    buildInputs = [zlib];
     dontCheckPythonMetadata = true; # versioneer needs .git (stripped by fetchgit) -> 0+unknown
-    pythonImportsCheck = [ "leveldb" ];
+    pythonImportsCheck = ["leveldb"];
     meta = {
       description = "Cython wrapper for Mojang's custom LevelDB";
       homepage = "https://github.com/Amulet-Team/Amulet-LevelDB";
@@ -88,9 +99,9 @@ let
       url = "https://files.pythonhosted.org/packages/e0/e5/b98691942aea88b8c22ecd8d916392ec65af43dbc81a4a23ab4d5eaab76f/amulet_pybind11_extensions-1.2.0a2.tar.gz";
       hash = "sha256-LQXwqdNq7u9fNhZhe7os8TgCh+rj1/AhNpcaq1dTciU=";
     };
-    nativeBuildInputs = with py; [ setuptools versioneer pybind11 cmake ninja ];
+    nativeBuildInputs = with py; [setuptools versioneer pybind11 cmake ninja];
     dontUseCmakeConfigure = true;
-    pythonImportsCheck = [ "amulet.pybind11_extensions" ];
+    pythonImportsCheck = ["amulet.pybind11_extensions"];
     meta = {
       description = "Amulet's pybind11 extensions CMake package";
       homepage = "https://github.com/Amulet-Team/Amulet-pybind11-extensions";
@@ -126,12 +137,17 @@ let
     '';
 
     nativeBuildInputs = with py; [
-      setuptools versioneer pybind11 cmake ninja amulet-pybind11-extensions
+      setuptools
+      versioneer
+      pybind11
+      cmake
+      ninja
+      amulet-pybind11-extensions
     ];
-    buildInputs = [ rocksdb ];
+    buildInputs = [rocksdb];
     dontUseCmakeConfigure = true;
     dontCheckPythonMetadata = true; # versioneer needs .git (stripped by fetchgit) -> 0+unknown
-    pythonImportsCheck = [ "rocksdb" ];
+    pythonImportsCheck = ["rocksdb"];
     meta = {
       description = "Pybind11 wrapper for Facebook's RocksDB";
       homepage = "https://github.com/Amulet-Team/Amulet-RocksDB";
@@ -152,11 +168,11 @@ let
       rev = "4711f3de25a1df436345ecb206c85e658c2a8ecf";
       hash = "sha256-lASBQuwuy1fhLjL/OovaKr/3rYg84RHeMpC32boFJ6Y=";
     };
-    build-system = with py; [ setuptools wheel versioneer ];
-    dependencies = with py; [ np amulet-nbt ];
+    build-system = with py; [setuptools wheel versioneer];
+    dependencies = with py; [np amulet-nbt];
     dontCheckPythonMetadata = true; # versioneer needs .git (stripped by fetchgit) -> 0+unknown
     dontCheckRuntimeDeps = true; # amulet-nbt reports 0+unknown from versioneer
-    pythonImportsCheck = [ "PyMCTranslate" ];
+    pythonImportsCheck = ["PyMCTranslate"];
     meta = {
       description = "Minecraft data translation system";
       homepage = "https://github.com/gentlegiantJGC/PyMCTranslate";
@@ -174,12 +190,12 @@ let
       rev = "45a3461916b3f54e7823b76afa6724b56075ce7e";
       hash = "sha256-rmvfanjt6Z4SBGnBH5Ldp1T8QJCfdqVZKxSeD8LFivA=";
     };
-    build-system = with py; [ setuptools wheel versioneer ];
-    dependencies = with py; [ pillow np amulet-nbt platformdirs ];
-    pythonRelaxDeps = [ "platformdirs" ];
+    build-system = with py; [setuptools wheel versioneer];
+    dependencies = with py; [pillow np amulet-nbt platformdirs];
+    pythonRelaxDeps = ["platformdirs"];
     dontCheckPythonMetadata = true; # versioneer needs .git (stripped by fetchgit) -> 0+unknown
     dontCheckRuntimeDeps = true; # deps report 0+unknown from versioneer
-    pythonImportsCheck = [ "minecraft_model_reader" ];
+    pythonImportsCheck = ["minecraft_model_reader"];
     doCheck = false;
     meta = {
       description = "Load block models from Minecraft resource packs";
@@ -197,15 +213,20 @@ let
       url = "https://files.pythonhosted.org/packages/e7/2a/1d71910f341651793937c2bdf65c77c39643d9eccac6fe971a252914baf9/amulet_core-1.9.43.tar.gz";
       hash = "sha256-3Yq7SAfRZ00pV/NBfjGvGtWbjcwuFG7x606zscYXueM=";
     };
-    build-system = with py; [ setuptools wheel cython versioneer np ];
+    build-system = with py; [setuptools wheel cython versioneer np];
     dependencies = with py; [
-      amulet-nbt amulet-leveldb pymctranslate amulet-rocksdb
-      lz4 portalocker platformdirs
+      amulet-nbt
+      amulet-leveldb
+      pymctranslate
+      amulet-rocksdb
+      lz4
+      portalocker
+      platformdirs
     ];
-    pythonRelaxDeps = [ "portalocker" "platformdirs" ];
+    pythonRelaxDeps = ["portalocker" "platformdirs"];
     dontCheckRuntimeDeps = true;
     dontCheckPythonMetadata = true; # versioneer needs .git (stripped by fetchgit) -> 0+unknown
-    pythonImportsCheck = [ "amulet" ];
+    pythonImportsCheck = ["amulet"];
     meta = {
       description = "Python library for reading and writing Minecraft save formats";
       homepage = "https://github.com/Amulet-Team/Amulet-Core";
@@ -213,94 +234,98 @@ let
       platforms = lib.platforms.linux;
     };
   };
+in
+  py.buildPythonApplication rec {
+    pname = "amulet-map-editor";
+    version = "0.10.60";
+    pyproject = true;
 
-in py.buildPythonApplication rec {
-  pname = "amulet-map-editor";
-  version = "0.10.60";
-  pyproject = true;
+    src = fetchgit {
+      url = "https://github.com/Amulet-Team/Amulet-Map-Editor";
+      rev = "436da0a0149332e9dbb772c8364d2c55dc9a2730";
+      hash = "sha256-1aZM9yd2NOWNmwbCfuEXCDg4JkcumrF0NlhZSU+PfZ8=";
+    };
 
-  src = fetchgit {
-    url = "https://github.com/Amulet-Team/Amulet-Map-Editor";
-    rev = "436da0a0149332e9dbb772c8364d2c55dc9a2730";
-    hash = "sha256-1aZM9yd2NOWNmwbCfuEXCDg4JkcumrF0NlhZSU+PfZ8=";
-  };
+    postPatch = ''
+      substituteInPlace setup.cfg \
+        --replace-fail "wayland-lock-pointer;platform_system=='Linux'" ""
+      # Remove the 30-day nag licence dialog
+      substituteInPlace amulet_map_editor/api/framework/app.py \
+        --replace-fail "if licence_dialog_show_time < time.time() - 3600 * 24 * 30:" \
+        "if False and licence_dialog_show_time < time.time() - 3600 * 24 * 30:"
+    '';
 
-  postPatch = ''
-    substituteInPlace setup.cfg \
-      --replace-fail "wayland-lock-pointer;platform_system=='Linux'" ""
-    # Remove the 30-day nag licence dialog
-    substituteInPlace amulet_map_editor/api/framework/app.py \
-      --replace-fail "if licence_dialog_show_time < time.time() - 3600 * 24 * 30:" \
-      "if False and licence_dialog_show_time < time.time() - 3600 * 24 * 30:"
-  '';
+    build-system = with py; [
+      setuptools
+      wheel
+      cython
+      versioneer
+      np
+    ];
 
-  build-system = with py; [
-    setuptools wheel cython versioneer np
-  ];
+    dependencies = with py; [
+      pillow
+      (wxpython.overridePythonAttrs (_: {
+        propagatedBuildInputs = [
+          np
+          pillow
+          six
+        ];
+      }))
+      pyopengl
+      pymctranslate
+      minecraft-resource-pack
+      amulet-core
+      amulet-nbt
+      amulet-faulthandler
+      platformdirs
+      packaging
+    ];
 
-  dependencies = with py; [
-    pillow
-    (wxpython.overridePythonAttrs (_: {
-      propagatedBuildInputs = [
-        np
-        pillow
-        six
-      ];
-    }))
-    pyopengl
-    pymctranslate
-    minecraft-resource-pack
-    amulet-core
-    amulet-nbt
-    amulet-faulthandler
-    platformdirs
-    packaging
-  ];
+    pythonRelaxDeps = ["platformdirs"];
+    dontCheckRuntimeDeps = true; # deps report 0+unknown from versioneer
 
-  pythonRelaxDeps = [ "platformdirs" ];
-  dontCheckRuntimeDeps = true; # deps report 0+unknown from versioneer
+    nativeBuildInputs = with py; [
+      wrapGAppsHook3
+      libGLU
+    ];
+    dontWrapGApps = true;
 
-  nativeBuildInputs = with py; [
-    wrapGAppsHook3
-    libGLU
-  ];
-  dontWrapGApps = true;
+    postFixup = ''
+          buildPythonPath "$out $propagatedBuildInputs"
+          rm -f "$out/bin/".* "$out/bin/"*
+          cat > "$out/bin/amulet_map_editor" << WRAPPER
+      #!${stdenv.shell}
+      export PYTHONPATH="$program_PYTHONPATH"
+      export PYTHONNOUSERSITE="true"
+      exec "${py.python.interpreter}" -m amulet_map_editor "\$@"
+      WRAPPER
+          chmod +x "$out/bin/amulet_map_editor"
+          ln -sf amulet_map_editor "$out/bin/amulet_map_editor_no_console"
+          mkdir -p "$out/share/applications" "$out/share/icons/hicolor/scalable/apps"
+          cp "${src}/resource/img/cover.jpg" "$out/share/icons/hicolor/scalable/apps/amulet_map_editor.jpg"
+          cat > "$out/share/applications/amulet_map_editor.desktop" << DESKTOP
+      [Desktop Entry]
+      Type=Application
+      Name=Amulet Map Editor
+      Comment=Minecraft world editor and converter
+      Exec=$out/bin/amulet_map_editor
+      Icon=amulet_map_editor
+      Categories=Game;Utility;
+      Terminal=false
+      StartupNotify=true
+      DESKTOP
+    '';
 
-  postFixup = ''
-    buildPythonPath "$out $propagatedBuildInputs"
-    rm -f "$out/bin/".* "$out/bin/"*
-    cat > "$out/bin/amulet_map_editor" << WRAPPER
-#!${stdenv.shell}
-export PYTHONPATH="$program_PYTHONPATH"
-export PYTHONNOUSERSITE="true"
-exec "${py.python.interpreter}" -m amulet_map_editor "\$@"
-WRAPPER
-    chmod +x "$out/bin/amulet_map_editor"
-    ln -sf amulet_map_editor "$out/bin/amulet_map_editor_no_console"
-    mkdir -p "$out/share/applications" "$out/share/icons/hicolor/scalable/apps"
-    cp "${src}/resource/img/cover.jpg" "$out/share/icons/hicolor/scalable/apps/amulet_map_editor.jpg"
-    cat > "$out/share/applications/amulet_map_editor.desktop" << DESKTOP
-[Desktop Entry]
-Type=Application
-Name=Amulet Map Editor
-Comment=Minecraft world editor and converter
-Exec=$out/bin/amulet_map_editor
-Icon=amulet_map_editor
-Categories=Game;Utility;
-Terminal=false
-StartupNotify=true
-DESKTOP
-  '';
+    pythonImportsCheck = ["amulet_map_editor"];
+    dontCheckPythonMetadata = true; # versioneer needs .git (stripped by fetchgit) -> 0+unknown
 
-  pythonImportsCheck = [ "amulet_map_editor" ];
-  dontCheckPythonMetadata = true; # versioneer needs .git (stripped by fetchgit) -> 0+unknown
-
-  meta = {
-    description = "Minecraft world editor and converter supporting all versions since Java 1.12 and Bedrock 1.7";
-    homepage = "https://www.amuletmc.com";
-    changelog = "https://github.com/Amulet-Team/Amulet-Map-Editor/releases/tag/${version}";
-    license = lib.licenses.unfree;
-    platforms = lib.platforms.linux;
-    mainProgram = "amulet_map_editor";
-  };
-}
+    meta = {
+      description = "Minecraft world editor and converter supporting all versions since Java 1.12 and Bedrock 1.7";
+      homepage = "https://www.amuletmc.com";
+      changelog = "https://github.com/Amulet-Team/Amulet-Map-Editor/releases/tag/${version}";
+      license = lib.licenses.unfree;
+      platforms = lib.platforms.linux;
+      mainProgram = "amulet_map_editor";
+    };
+  }

@@ -205,3 +205,5 @@ topology. Nothing is misbehaving at the CPU/RAM/VM level.**
 - The kernel: `ggml/src/ggml-cpu/arch/x86/quants.c` (vec_dot_mxfp4_q8_0),
   `ggml/src/ggml-cpu/repack.cpp` (8x8 repack + gemv), and the scheduler
   uid logic in `ggml/src/ggml-backend.cpp`.
+
+> **Archived:** historical handoff; this setup is retired.

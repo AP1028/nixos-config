@@ -11,9 +11,7 @@
   lib,
   fetchurl,
   python,
-}:
-
-let
+}: let
   inherit (python.pkgs) buildPythonPackage;
 
   httpcore2 = buildPythonPackage {

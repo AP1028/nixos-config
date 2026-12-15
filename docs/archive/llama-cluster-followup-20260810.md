@@ -267,3 +267,5 @@ server) are added, not overlapped.
 | GPU layers | ~20 | 5080/P40/1060 |
 
 Network + slack together = ~75-80% of the token; both die with 40GbE.
+
+> **Archived:** historical follow-up; this setup is retired.

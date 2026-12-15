@@ -10,7 +10,6 @@
     ./networking
     ./services/nginx.nix
     ./services/files.nix
-    ./services/files-gpu.nix
     ./services/uptime-kuma.nix
     ./services/private.nix
 

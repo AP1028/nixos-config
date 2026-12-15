@@ -1,7 +1,4 @@
-{
-  pkgs,
-  ...
-}: let
+{pkgs, ...}: let
   upnp = pkgs.callPackage ../../packages/upnp-port-forward.nix {};
 in {
   environment.systemPackages = [upnp];

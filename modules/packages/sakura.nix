@@ -16,19 +16,22 @@
   # The whole package must come from the one snapshot: the shell links GTK3/GLib/WebKitGTK
   # directly, and mixing WebKitGTK from a different nixpkgs instance would load two GTK3
   # copies into the same process.
-  pinned = (inputs.nixpkgs-cardwire.legacyPackages.${pkgs.stdenv.hostPlatform.system}).extend
+  pinned =
+    (inputs.nixpkgs-cardwire.legacyPackages.${pkgs.stdenv.hostPlatform.system}).extend
     (final: prev: {
       # inline-snapshot 0.34.2's doc-snapshot tests fail deterministically (3/1402), which
       # takes down every python package that lists it in checkInputs -- here the MCP stack
       # (mcp -> starlette/fastapi) and openai. Same workaround as
       # modules/packages/inline-snapshot-fix.nix applies to nixpkgs-unstable.
-      pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
-        (pyFinal: pyPrev: {
-          inline-snapshot = pyPrev.inline-snapshot.overridePythonAttrs (_: {
-            doCheck = false;
-          });
-        })
-      ];
+      pythonPackagesExtensions =
+        prev.pythonPackagesExtensions
+        ++ [
+          (pyFinal: pyPrev: {
+            inline-snapshot = pyPrev.inline-snapshot.overridePythonAttrs (_: {
+              doCheck = false;
+            });
+          })
+        ];
     });
 
   cfg = config.programs.sakura;
@@ -194,9 +197,11 @@ in {
         ExecStart = lib.concatStringsSep " " [
           "${cfg.sakuratts.package}/bin/sakuratts"
           "serve"
-          (lib.escapeShellArg (if cfg.sakuratts.modelDirectory != null
+          (lib.escapeShellArg (
+            if cfg.sakuratts.modelDirectory != null
             then cfg.sakuratts.modelDirectory
-            else "${config.users.users.${cfg.voiceUser}.home}/.local/share/sakuratts/models/voice-cpu"))
+            else "${config.users.users.${cfg.voiceUser}.home}/.local/share/sakuratts/models/voice-cpu"
+          ))
           "--backend cpu"
           "--host 127.0.0.1"
           "--port ${toString cfg.sakuratts.port}"

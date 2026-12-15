@@ -4,7 +4,7 @@
   pciutils,
 }: {
   # Bind NVIDIA dGPU to vfio-pci for VM passthrough
-    "gpu-to-vfio" = writeScriptBin "gpu-to-vfio" ''
+  "gpu-to-vfio" = writeScriptBin "gpu-to-vfio" ''
     #!/usr/bin/env bash
     set -euo pipefail
 
@@ -527,7 +527,7 @@
   '';
 
   # Return NVIDIA dGPU from vfio-pci back to nvidia host driver
-    "gpu-to-host" = writeScriptBin "gpu-to-host" ''
+  "gpu-to-host" = writeScriptBin "gpu-to-host" ''
     #!/usr/bin/env bash
     set -euo pipefail
 

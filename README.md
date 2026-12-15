@@ -1,0 +1,157 @@
+# NixOS Configuration
+
+Unified NixOS flake for a small home lab: two personal laptops, a bare-metal
+GPU host, and six service VMs. All machines are built from this repository and
+share host-agnostic modules under `modules/`.
+
+## Hosts
+
+| Host | Platform | Role |
+| --- | --- | --- |
+| `asusg16` | x86_64, RTX 5080 Mobile | Daily-driver workstation; gaming, creative apps, iGPU SR-IOV, and the ASUS ROG hardware setup |
+| `macbook` | aarch64, Apple Silicon (Asahi) | NixOS-on-Apple-Silicon laptop; Cadence/FEX, Waydroid, Steam, Bottles |
+| `nixos-gpu-host` | x86_64, 2× RTX 2080 Ti | GPU workloads: vLLM serving via `vllm-manager`, ComfyUI |
+| `nixos-service-vm` | x86_64 VM | Game servers (Factorio, JZMF, HelloNeo) |
+| `nixos-git-vm` | x86_64 VM | Gitea |
+| `nixos-webapp-vm` | x86_64 VM | Public-facing nginx reverse proxy with TLS |
+| `nixos-essential-vm` | x86_64 VM | OpenVPN/WireGuard, noip-duc, fastapi-dls license server |
+| `nixos-file-vm` | x86_64 VM | ZFS storage, Samba, FileBrowser |
+| `nixos-internal-vm` | x86_64 VM | Internal dev VM; VS Code Server, OpenSSH |
+
+The VM host hardware (Proxmox setup, bridges, storage) is outside this
+repository.
+
+## Repository layout
+
+- `flake.nix` — pinned inputs, per-host input views, and `nixosConfigurations`.
+- `hosts/<host>/` — host-specific configuration, hardware facts, and packages.
+- `modules/` — reusable NixOS, Home Manager, desktop, service, and system code.
+- `packages/` — local package derivations and patches.
+- `scripts/` — repository checks and maintenance scripts; `scripts/attic/`
+  holds retired experiments.
+- `docs/` — runbooks and reports (see [docs/README.md](docs/README.md)).
+- `vms/macos/` — experimental macOS VM notes under Apple Silicon.
+
+## Quick start
+
+The normal path is to build from the repository itself as root:
+
+```bash
+./rebuild.sh asusg16
+./rebuild.sh nixos-gpu-host
+```
+
+`rebuild.sh` is host-agnostic. It accepts `--host=HOST` as well as the
+positional form, and supports `--replace-hardware` and `--abort-hardware` for
+first-time installs or hardware-configuration replacement. On a first run it:
+
+1. Creates `local.nix` from `local.nix.template` if it does not exist.
+2. Symlinks `/etc/nixos` to this checkout if it is not already a symlink to it.
+3. Runs `scripts/check.sh`.
+4. Runs `nixos-rebuild switch --impure --flake "$CONFIG_DIR#$HOST"`.
+
+`local.nix` is deliberately untracked and contains the primary username,
+display name, and checkout path:
+
+```nix
+{ username = "main-user"; description = "Main User"; configDir = "/home/main-user/nixos-config"; }
+```
+
+`--impure` is required because `local.nix` is read from the working tree at
+evaluation time. Never commit `local.nix`.
+
+### Local assets and prerequisites
+
+- **MacBook firmware:** `hosts/macbook/firmware/` contains ~52 MB of Apple
+  firmware extracted from the macOS installer. It is not tracked; restore it
+  from a backup before evaluating or building `macbook`. The path is configured
+  in `hosts/macbook/hardware/default.nix`.
+- **Optional local assets:** `git-excluded/fonts/ms-fonts.zip` (optional
+  Microsoft fonts) and `git-excluded/certs/` (the homeserver public
+  certificate) are read through `/etc/nixos` when present. The certificate
+  module warns at evaluation time instead of failing if the cert is absent.
+- **Tools:** each host includes `alejandra`, `shellcheck`, and the Nix
+  tooling needed by the scripts. On a fresh machine, install them before
+  running checks manually.
+
+## Checks
+
+Run the same checks locally before committing:
+
+```bash
+./scripts/check.sh
+```
+
+The script runs:
+
+1. `alejandra --check` over the repository.
+2. `bash -n` syntax checks for every shell script.
+3. `shellcheck -S warning` for every shell script.
+4. `nix flake check --no-build --impure` for every configured host.
+
+`rebuild.sh` and `nixos-switch` call this script before building. The checkout
+must be clean enough for the checks to cover the files being built; untracked
+files are included in the formatting check.
+
+Format with:
+
+```bash
+alejandra .
+```
+
+## Updating flake inputs
+
+Inputs are namespaced by host (`<host>-nixpkgs`, `<host>-home-manager`, …).
+From a host, run:
+
+```bash
+nixos-update-flake          # update only this host's inputs
+nixos-update-flake --all    # update inputs for every host
+```
+
+The command pulls the repository, runs `nix flake update` for the selected
+host-prefixed inputs, then rebuilds through `nixos-switch`.
+
+Unprefixed shared inputs are intentionally frozen and are never touched by
+`nixos-update-flake`:
+
+`nixpkgs-cardwire`, `nixpkgs-libreoffice`, `nixpkgs-cadence`,
+`nixpkgs-matlab`, `nixpkgs-synopsys`, `nixpkgs-box64`, `nixpkgs-xilinx`,
+`nixos-23-11`, and `comfyui-nix`.
+
+To move one of those, edit its URL/revision in `flake.nix`, update it
+deliberately with `nix flake lock`, and re-test the affected package.
+
+`nixos-switch` currently pulls, stages **all** working-tree changes, runs
+`scripts/check.sh`, auto-commits and pushes anything staged, then switches.
+Keep unrelated edits out of the checkout when rebuilding a machine.
+
+## Adding or changing a host
+
+1. Create or update `hosts/<name>/`.
+2. Add `<name>-`-prefixed inputs and a `nixosConfigurations.<name>` entry in
+   `flake.nix`.
+3. Add `<name>` to `hostInputs` if the host uses host-specific aliases.
+
+`nixos-update-flake` discovers host-prefixed inputs from the top-level
+`flake.lock` using the host directories present in `hosts/`.
+
+## Security notes
+
+- No private keys, tokens, or generated certificates belong in the repository.
+  Public CA certificates only are tracked under `modules/security/certs/` and
+  `hosts/`.
+- `nixos-gpu-host` sudo is passwordless for members of the `wheel` group by
+  design; treat that host as trusted-network equipment and restrict access
+  accordingly.
+
+## Documentation
+
+- [Documentation index](docs/README.md) — current runbooks, technical reports,
+  and archived experiments.
+- Component manuals:
+  [vllm-manager](hosts/nixos-gpu-host/vllm-manager/README.md),
+  [vllm-qwen](hosts/nixos-gpu-host/vllm-qwen/README.md),
+  [YSM Java](packages/ysm-java/README.md),
+  [archived scripts](scripts/attic/README.md),
+  [macOS VM notes](vms/macos/README.md).

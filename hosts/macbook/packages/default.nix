@@ -56,6 +56,7 @@ in {
     neovim
     nixd
     alejandra
+    shellcheck
 
     tmux
     gcc

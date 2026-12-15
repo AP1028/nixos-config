@@ -12,7 +12,6 @@
 
 L="${1:-unlabelled}"
 SECS="${2:-20}"
-NVRM=$(sysctl -n kern.boottime >/dev/null 2>&1; echo)
 
 # The GUI session must be LIVE or the load runs against the login window and the
 # numbers are meaningless (a WS restart drops to `console user: root` until the

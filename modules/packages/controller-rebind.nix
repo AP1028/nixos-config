@@ -2,7 +2,7 @@
   environment.systemPackages = with pkgs; [
     (writeShellApplication {
       name = "controller-rebind";
-      runtimeInputs = [ findutils gnugrep ];
+      runtimeInputs = [findutils gnugrep];
       text = ''
         set -euo pipefail
         FLYDIGI_DEV="0003:04B4:2412.000C"

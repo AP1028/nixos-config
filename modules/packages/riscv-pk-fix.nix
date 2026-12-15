@@ -7,18 +7,22 @@
   # configure.ac because autoreconfHook regenerates configure from it.
   nixpkgs.overlays = [
     (final: prev: {
-      pkgsCross = prev.pkgsCross // {
-        riscv64-embedded = prev.pkgsCross.riscv64-embedded // {
-          riscv-pk = prev.pkgsCross.riscv64-embedded.riscv-pk.overrideAttrs (old: {
-            postPatch =
-              (old.postPatch or "")
-              + ''
-                substituteInPlace configure.ac \
-                  --replace-fail '-Wall -Werror' '-Wall'
-              '';
-          });
+      pkgsCross =
+        prev.pkgsCross
+        // {
+          riscv64-embedded =
+            prev.pkgsCross.riscv64-embedded
+            // {
+              riscv-pk = prev.pkgsCross.riscv64-embedded.riscv-pk.overrideAttrs (old: {
+                postPatch =
+                  (old.postPatch or "")
+                  + ''
+                    substituteInPlace configure.ac \
+                      --replace-fail '-Wall -Werror' '-Wall'
+                  '';
+              });
+            };
         };
-      };
     })
   ];
 }

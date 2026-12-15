@@ -7,33 +7,200 @@
   };
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    # ------------------------------------------------------------------
+    # asusg16 inputs (rolling nixos-unstable track)
+    # ------------------------------------------------------------------
+    asusg16-nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+
+    # Stable packages used on asusg16 alongside the unstable base.
+    asusg16-nixpkgs-stable.url = "github:NixOS/nixpkgs/nixos-26.05";
 
     # Bleeding-edge nixpkgs branch, compared by packages/deepseek-harness
-    # against the nixos-unstable `nixpkgs` input so the newer deepseek-harness
+    # against the nixos-unstable input so the newer deepseek-harness
     # wins automatically.
-    nixpkgs-master.url = "github:NixOS/nixpkgs/master";
+    asusg16-nixpkgs-master.url = "github:NixOS/nixpkgs/master";
 
     # Official DeepSeek Harness source. packages/deepseek-harness reads its
     # package.json version and uses this tree when it is newer than both
-    # nixpkgs packages. `nixos-update-flake` bumps it with the rest of the
-    # flake; upstream has no flake.nix, so flake = false exposes the source.
-    deepseek-harness-src = {
+    # nixpkgs packages. `nixos-update-flake` bumps it with the rest of this
+    # host's inputs; upstream has no flake.nix, so flake = false exposes the
+    # source.
+    asusg16-deepseek-harness-src = {
       url = "github:deepseek-ai/deepseek-harness";
       flake = false;
     };
 
+    asusg16-home-manager = {
+      url = "github:nix-community/home-manager";
+      inputs.nixpkgs.follows = "asusg16-nixpkgs";
+    };
+
+    asusg16-vscode-server = {
+      url = "github:nix-community/nixos-vscode-server";
+    };
+
+    asusg16-nix-flatpak.url = "github:gmodena/nix-flatpak";
+
+    asusg16-lanzaboote = {
+      url = "github:nix-community/lanzaboote";
+      inputs.nixpkgs.follows = "asusg16-nixpkgs";
+    };
+
+    # strongtz master tracks the current kernel series (kernel-v7.3 as of
+    # 2026-12). Keep boot.kernelPackages in hosts/asusg16/kernel in sync with
+    # the kernel series this supports.
+    asusg16-i915-sriov-dkms = {
+      url = "github:strongtz/i915-sriov-dkms";
+      inputs.nixpkgs.follows = "asusg16-nixpkgs";
+    };
+
+    asusg16-winapps = {
+      url = "github:winapps-org/winapps";
+      inputs.nixpkgs.follows = "asusg16-nixpkgs";
+    };
+
+    # ArtCraft Crafting Apps (storytold): 12 prebuilt pure-Rust creative apps
+    # (photocraft, filmcraft, soundcraft, ...), packaged with autoPatchelf.
+    # NixOS module provides programs.craftapps + the /usr/share/fonts link the
+    # apps' text tools require (they ignore fontconfig).
+    asusg16-nix-craftapps = {
+      url = "github:olafkfreund/nix-craftapps";
+      inputs.nixpkgs.follows = "asusg16-nixpkgs";
+    };
+
+    asusg16-nixvirt = {
+      url = "github:AshleyYakeley/NixVirt";
+      inputs.nixpkgs.follows = "asusg16-nixpkgs";
+    };
+
+    asusg16-nix-gaming-edge = {
+      url = "github:powerofthe69/nix-gaming-edge";
+      inputs.nixpkgs.follows = "asusg16-nixpkgs";
+    };
+
+    # PipeWire Soundpad (pwsp): open-source Linux-native Soundpad alternative.
+    # Flake with a NixOS module (per-user daemon + GUI + CLI); follows our
+    # nixpkgs so the Rust build stays on our toolchain.
+    asusg16-pwsp = {
+      url = "git+https://codeberg.org/melvi/pipewire-soundpad-nix";
+      inputs.nixpkgs.follows = "asusg16-nixpkgs";
+    };
+
+    # ------------------------------------------------------------------
+    # macbook inputs (rolling nixos-unstable track)
+    # ------------------------------------------------------------------
+    macbook-nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+
+    # Bleeding-edge nixpkgs branch, compared by packages/deepseek-harness.
+    macbook-nixpkgs-master.url = "github:NixOS/nixpkgs/master";
+
+    # Official DeepSeek Harness source.
+    macbook-deepseek-harness-src = {
+      url = "github:deepseek-ai/deepseek-harness";
+      flake = false;
+    };
+
+    macbook-home-manager = {
+      url = "github:nix-community/home-manager";
+      inputs.nixpkgs.follows = "macbook-nixpkgs";
+    };
+
+    macbook-nix-flatpak.url = "github:gmodena/nix-flatpak";
+
+    macbook-apple-silicon = {
+      url = "github:nix-community/nixos-apple-silicon";
+      inputs.nixpkgs.follows = "macbook-nixpkgs";
+    };
+
+    # cpak (https://cpak.it): OCI-image application format. Used on the macbook
+    # for Bottles, whose only ARM64 packaging is the cpak release — Flathub's
+    # com.usebottles.bottles is x86_64-only, and nixpkgs' `bottles` cannot even
+    # evaluate on aarch64-linux (buildFHSEnv with multiArch = true needs the
+    # i686 package set). The flake ships a NixOS module providing
+    # services.cpak: the it.cpak.SystemAuthority1 D-Bus/polkit service and its
+    # systemd units. See docs/bottles-asahi.md.
+    macbook-cpak = {
+      url = "github:Containerpak/cpak/v2";
+      inputs.nixpkgs.follows = "macbook-nixpkgs";
+    };
+
+    # ------------------------------------------------------------------
+    # VM fleet inputs (stable nixos-26.05 track)
+    # ------------------------------------------------------------------
+    # Stable track prefers stability over rolling churn. Each VM has its own
+    # nixpkgs lock entry; `nixos-update-flake` only moves the host it runs on.
+    nixos-service-vm-nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixos-service-vm-home-manager = {
+      url = "github:nix-community/home-manager/release-26.05";
+      inputs.nixpkgs.follows = "nixos-service-vm-nixpkgs";
+    };
+    nixos-service-vm-vscode-server = {
+      url = "github:nix-community/nixos-vscode-server";
+    };
+
+    nixos-git-vm-nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixos-git-vm-home-manager = {
+      url = "github:nix-community/home-manager/release-26.05";
+      inputs.nixpkgs.follows = "nixos-git-vm-nixpkgs";
+    };
+    nixos-git-vm-vscode-server = {
+      url = "github:nix-community/nixos-vscode-server";
+    };
+
+    nixos-gpu-host-nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixos-gpu-host-home-manager = {
+      url = "github:nix-community/home-manager/release-26.05";
+      inputs.nixpkgs.follows = "nixos-gpu-host-nixpkgs";
+    };
+    nixos-gpu-host-vscode-server = {
+      url = "github:nix-community/nixos-vscode-server";
+    };
+
+    nixos-webapp-vm-nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixos-webapp-vm-home-manager = {
+      url = "github:nix-community/home-manager/release-26.05";
+      inputs.nixpkgs.follows = "nixos-webapp-vm-nixpkgs";
+    };
+
+    nixos-essential-vm-nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixos-essential-vm-home-manager = {
+      url = "github:nix-community/home-manager/release-26.05";
+      inputs.nixpkgs.follows = "nixos-essential-vm-nixpkgs";
+    };
+
+    nixos-file-vm-nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixos-file-vm-home-manager = {
+      url = "github:nix-community/home-manager/release-26.05";
+      inputs.nixpkgs.follows = "nixos-file-vm-nixpkgs";
+    };
+    nixos-file-vm-vscode-server = {
+      url = "github:nix-community/nixos-vscode-server";
+    };
+
+    nixos-internal-vm-nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixos-internal-vm-home-manager = {
+      url = "github:nix-community/home-manager/release-26.05";
+      inputs.nixpkgs.follows = "nixos-internal-vm-nixpkgs";
+    };
+    nixos-internal-vm-vscode-server = {
+      url = "github:nix-community/nixos-vscode-server";
+    };
+
+    # ------------------------------------------------------------------
+    # Shared frozen inputs
+    # ------------------------------------------------------------------
+    # These stay unprefixed on purpose: nixos-update-flake only updates
+    # host-prefixed inputs, so the legacy toolchains and pinned package
+    # snapshots below never move automatically. Bump them deliberately, then
+    # re-test the affected packages.
+
     # Frozen snapshot of nixpkgs for cardwire only — the package and its whole
     # build environment (rustPlatform, bpf-linker, aya from the pinned
-    # Cargo.lock) come from this revision, so `nix flake update` cannot move
-    # cardwire underneath a working GPU setup. Bump it deliberately, then
-    # re-test: Steam client (blocked, UI up), a desktop-entry launch, and a game
-    # on the dGPU. See modules/hardware/cardwire.nix "ROBUSTNESS NOTES".
+    # Cargo.lock) come from this revision, so updates cannot move cardwire
+    # underneath a working GPU setup. Bump it deliberately, then re-test: Steam
+    # client (blocked, UI up), a desktop-entry launch, and a game on the dGPU.
+    # See modules/hardware/cardwire.nix "ROBUSTNESS NOTES".
     nixpkgs-cardwire.url = "github:NixOS/nixpkgs/d6524aaca2ff07876657ae2b323f24be4874944b";
-
-    # Stable track for the VM fleet: infrastructure wants stability, not
-    # rolling churn. Eval-verified against all VM configs (2026-08).
-    nixpkgs-stable.url = "github:NixOS/nixpkgs/nixos-26.05";
 
     # LibreOffice pin for aarch64 hosts. Recent nixos-unstable revisions have
     # no cache.nixos.org entry for libreoffice-qt on aarch64-linux (Hydra lags
@@ -59,77 +226,9 @@
     nixpkgs-box64.url = "github:NixOS/nixpkgs/8ce4ef6cb6f871616146b9fe26d2a5ae594e94fe";
     nixpkgs-xilinx.url = "github:NixOS/nixpkgs/8ce4ef6cb6f871616146b9fe26d2a5ae594e94fe";
 
-    lanzaboote = {
-      url = "github:nix-community/lanzaboote";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    # strongtz master tracks the current kernel series (kernel-v7.3 as of
-    # 2026-12). Keep boot.kernelPackages in hosts/asusg16/kernel in sync with
-    # the kernel series this supports.
-    i915-sriov-dkms = {
-      url = "github:strongtz/i915-sriov-dkms";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    winapps = {
-      url = "github:winapps-org/winapps";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    # ArtCraft Crafting Apps (storytold): 12 prebuilt pure-Rust creative apps
-    # (photocraft, filmcraft, soundcraft, ...), packaged with autoPatchelf.
-    # NixOS module provides programs.craftapps + the /usr/share/fonts link the
-    # apps' text tools require (they ignore fontconfig).
-    nix-craftapps = {
-      url = "github:olafkfreund/nix-craftapps";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    nixos-23-11.url = "github:nixos/nixpkgs/nixos-23.11";
-
-    vscode-server = {
-      url = "github:nix-community/nixos-vscode-server";
-    };
-
-    nix-flatpak.url = "github:gmodena/nix-flatpak";
-
-    # cpak (https://cpak.it): OCI-image application format. Used on the macbook
-    # for Bottles, whose only ARM64 packaging is the cpak release — Flathub's
-    # com.usebottles.bottles is x86_64-only, and nixpkgs' `bottles` cannot even
-    # evaluate on aarch64-linux (buildFHSEnv with multiArch = true needs the
-    # i686 package set). The flake ships a NixOS module providing
-    # services.cpak: the it.cpak.SystemAuthority1 D-Bus/polkit service and its
-    # systemd units. See docs/bottles-asahi.md.
-    cpak = {
-      url = "github:Containerpak/cpak/v2";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    apple-silicon.url = "github:nix-community/nixos-apple-silicon";
-
-    home-manager = {
-      url = "github:nix-community/home-manager";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    # Home Manager matching the stable track: the VM fleet builds from
-    # nixpkgs-stable (26.05), so its home-manager must be release-26.05
-    # (mismatch check would otherwise fire).
-    home-manager-stable = {
-      url = "github:nix-community/home-manager/release-26.05";
-      inputs.nixpkgs.follows = "nixpkgs-stable";
-    };
-
-    nixvirt = {
-      url = "github:AshleyYakeley/NixVirt";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    nix-gaming-edge = {
-      url = "github:powerofthe69/nix-gaming-edge";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
+    # Legacy GraalVM toolchain for asusg16. Pinned so legacy packages do not
+    # move when a host's inputs are updated.
+    nixos-23-11.url = "github:nixos/nixpkgs/205fd4226592cc83fd4c0885a3e4c9c400efabb5";
 
     # ComfyUI flake with NixOS service module + bundled comfy-kitchen
     # (NVFP4 / int8 ConvRot kernels) and pre-built PyTorch CUDA wheels.
@@ -138,169 +237,210 @@
     # so we download instead of building (and their test suites pass there).
     #
     # AI STACK PIN (2026-08): frozen to the exact revs that built the
-    # working gpu-vm comfyui stack (torch/xformers/flash-attn CUDA kernel
-    # compiles take hours from source), so `nix flake update` can never
-    # drag them into a rebuild again. Bump deliberately by editing these
-    # two revs, re-running `nix flake lock`, and re-applying the comfyui
-    # test-skip overrides from modules/services/comfyui.nix git history
-    # (2026-08-25/26: astropy IERS/hugemem skips, xformers MAX_JOBS).
-    # PipeWire Soundpad (pwsp): open-source Linux-native Soundpad alternative.
-    # Flake with a NixOS module (per-user daemon + GUI + CLI); follows our
-    # nixpkgs so the Rust build stays on our toolchain.
-    pwsp = {
-      url = "git+https://codeberg.org/melvi/pipewire-soundpad-nix";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
+    # working gpu-host comfyui stack (torch/xformers/flash-attn CUDA kernel
+    # compiles take hours from source), so updates can never drag them into a
+    # rebuild again. Bump deliberately by editing these two revs, re-running
+    # `nix flake lock`, and re-applying the comfyui test-skip overrides from
+    # modules/services/comfyui.nix git history (2026-08-25/26: astropy
+    # IERS/hugemem skips, xformers MAX_JOBS).
     comfyui-nix = {
       url = "github:utensils/comfyui-nix/60cf396864c09e954f23b31c4637c2bb65ebe085";
       inputs.nixpkgs.url = "github:NixOS/nixpkgs/f13ff45afd1bb73e640eaa08a7066dbed07e3238";
     };
   };
 
-  outputs = inputs @ {
-    self,
-    nixpkgs,
-    nixpkgs-stable,
-    lanzaboote,
-    i915-sriov-dkms,
-    vscode-server,
-    nix-flatpak,
-    apple-silicon,
-    cpak,
-    home-manager,
-    home-manager-stable,
-    nixvirt,
-    comfyui-nix,
-    ...
-  }: {
+  outputs = inputs @ {self, ...}: let
+    # Inputs intentionally frozen and shared across hosts. They are excluded
+    # from nixos-update-flake by name (only host-prefixed inputs are updated).
+    pinnedInputs = {
+      inherit
+        (inputs)
+        nixpkgs-cardwire
+        nixpkgs-libreoffice
+        nixpkgs-cadence
+        nixpkgs-matlab
+        nixpkgs-synopsys
+        nixpkgs-box64
+        nixpkgs-xilinx
+        nixos-23-11
+        comfyui-nix
+        ;
+    };
+
+    # Host modules expect the legacy names (`nixpkgs`, `nixpkgs-master`, ...).
+    # Give every host a private view of only the inputs that belong to it.
+    hostInputs = {
+      asusg16 =
+        pinnedInputs
+        // {
+          nixpkgs = inputs.asusg16-nixpkgs;
+          nixpkgs-stable = inputs.asusg16-nixpkgs-stable;
+          nixpkgs-master = inputs.asusg16-nixpkgs-master;
+          deepseek-harness-src = inputs.asusg16-deepseek-harness-src;
+          winapps = inputs.asusg16-winapps;
+          nix-craftapps = inputs.asusg16-nix-craftapps;
+          nix-gaming-edge = inputs.asusg16-nix-gaming-edge;
+          pwsp = inputs.asusg16-pwsp;
+        };
+      macbook =
+        pinnedInputs
+        // {
+          nixpkgs = inputs.macbook-nixpkgs;
+          nixpkgs-master = inputs.macbook-nixpkgs-master;
+          deepseek-harness-src = inputs.macbook-deepseek-harness-src;
+        };
+      nixos-service-vm =
+        pinnedInputs
+        // {
+          nixpkgs = inputs.nixos-service-vm-nixpkgs;
+        };
+      nixos-git-vm =
+        pinnedInputs
+        // {
+          nixpkgs = inputs.nixos-git-vm-nixpkgs;
+        };
+      nixos-gpu-host =
+        pinnedInputs
+        // {
+          nixpkgs = inputs.nixos-gpu-host-nixpkgs;
+        };
+      nixos-webapp-vm =
+        pinnedInputs
+        // {
+          nixpkgs = inputs.nixos-webapp-vm-nixpkgs;
+        };
+      nixos-essential-vm =
+        pinnedInputs
+        // {
+          nixpkgs = inputs.nixos-essential-vm-nixpkgs;
+        };
+      nixos-file-vm =
+        pinnedInputs
+        // {
+          nixpkgs = inputs.nixos-file-vm-nixpkgs;
+        };
+      nixos-internal-vm =
+        pinnedInputs
+        // {
+          nixpkgs = inputs.nixos-internal-vm-nixpkgs;
+        };
+    };
+  in {
     nixosConfigurations = {
-      asusg16 = nixpkgs.lib.nixosSystem {
-        specialArgs = {inherit inputs;};
+      asusg16 = inputs.asusg16-nixpkgs.lib.nixosSystem {
+        specialArgs = {inputs = hostInputs.asusg16;};
         modules = [
-          { nixpkgs.hostPlatform = "x86_64-linux"; }
+          {nixpkgs.hostPlatform = "x86_64-linux";}
           ./hosts/asusg16/hardware-configuration.nix
           ./hosts/asusg16/default.nix
           ./modules/security/lan-vllm-certs.nix
           ./modules/security/homeserver-cert.nix
 
-          lanzaboote.nixosModules.lanzaboote
-          vscode-server.nixosModules.default
-          i915-sriov-dkms.nixosModules.default
-          nix-flatpak.nixosModules.nix-flatpak
+          inputs.asusg16-lanzaboote.nixosModules.lanzaboote
+          inputs.asusg16-vscode-server.nixosModules.default
+          inputs.asusg16-i915-sriov-dkms.nixosModules.default
+          inputs.asusg16-nix-flatpak.nixosModules.nix-flatpak
 
           ./modules/packages/winapps.nix
 
-          home-manager.nixosModules.home-manager
-          nixvirt.nixosModules.default
-          inputs.pwsp.nixosModules.default
-          inputs.nix-craftapps.nixosModules.default
+          inputs.asusg16-home-manager.nixosModules.home-manager
+          inputs.asusg16-nixvirt.nixosModules.default
+          inputs.asusg16-pwsp.nixosModules.default
+          inputs.asusg16-nix-craftapps.nixosModules.default
         ];
       };
 
-      nixos-service-vm = nixpkgs-stable.lib.nixosSystem {
-        specialArgs = {inherit inputs;};
+      nixos-service-vm = inputs.nixos-service-vm-nixpkgs.lib.nixosSystem {
+        specialArgs = {inputs = hostInputs.nixos-service-vm;};
         modules = [
-          { nixpkgs.hostPlatform = "x86_64-linux"; }
-          home-manager-stable.nixosModules.home-manager
+          {nixpkgs.hostPlatform = "x86_64-linux";}
+          inputs.nixos-service-vm-home-manager.nixosModules.home-manager
           ./hosts/nixos-service-vm/hardware-configuration.nix
           ./hosts/nixos-service-vm/default.nix
 
-          vscode-server.nixosModules.default
+          inputs.nixos-service-vm-vscode-server.nixosModules.default
         ];
       };
 
-      nixos-git-vm = nixpkgs-stable.lib.nixosSystem {
-        specialArgs = {inherit inputs;};
+      nixos-git-vm = inputs.nixos-git-vm-nixpkgs.lib.nixosSystem {
+        specialArgs = {inputs = hostInputs.nixos-git-vm;};
         modules = [
-          { nixpkgs.hostPlatform = "x86_64-linux"; }
-          home-manager-stable.nixosModules.home-manager
+          {nixpkgs.hostPlatform = "x86_64-linux";}
+          inputs.nixos-git-vm-home-manager.nixosModules.home-manager
           ./hosts/nixos-git-vm/hardware-configuration.nix
           ./hosts/nixos-git-vm/default.nix
 
-          vscode-server.nixosModules.default
+          inputs.nixos-git-vm-vscode-server.nixosModules.default
         ];
       };
 
-      nixos-gpu-vm = nixpkgs-stable.lib.nixosSystem {
-        specialArgs = {inherit inputs;};
+      nixos-gpu-host = inputs.nixos-gpu-host-nixpkgs.lib.nixosSystem {
+        specialArgs = {inputs = hostInputs.nixos-gpu-host;};
         modules = [
-          { nixpkgs.hostPlatform = "x86_64-linux"; }
-          home-manager-stable.nixosModules.home-manager
-          ./hosts/nixos-gpu-vm/hardware-configuration.nix
-          ./hosts/nixos-gpu-vm/default.nix
-
-          vscode-server.nixosModules.default
-        ];
-      };
-
-      nixos-gpu-host = nixpkgs-stable.lib.nixosSystem {
-        specialArgs = {inherit inputs;};
-        modules = [
-          { nixpkgs.hostPlatform = "x86_64-linux"; }
-          home-manager-stable.nixosModules.home-manager
+          {nixpkgs.hostPlatform = "x86_64-linux";}
+          inputs.nixos-gpu-host-home-manager.nixosModules.home-manager
           ./hosts/nixos-gpu-host/hardware-configuration.nix
           ./hosts/nixos-gpu-host/default.nix
 
-          vscode-server.nixosModules.default
+          inputs.nixos-gpu-host-vscode-server.nixosModules.default
         ];
       };
 
-      nixos-webapp-vm = nixpkgs-stable.lib.nixosSystem {
-        specialArgs = {inherit inputs;};
+      nixos-webapp-vm = inputs.nixos-webapp-vm-nixpkgs.lib.nixosSystem {
+        specialArgs = {inputs = hostInputs.nixos-webapp-vm;};
         modules = [
-          { nixpkgs.hostPlatform = "x86_64-linux"; }
-          home-manager-stable.nixosModules.home-manager
+          {nixpkgs.hostPlatform = "x86_64-linux";}
+          inputs.nixos-webapp-vm-home-manager.nixosModules.home-manager
           ./hosts/nixos-webapp-vm/hardware-configuration.nix
           ./hosts/nixos-webapp-vm/default.nix
         ];
       };
 
-      nixos-essential-vm = nixpkgs-stable.lib.nixosSystem {
-        specialArgs = {inherit inputs;};
+      nixos-essential-vm = inputs.nixos-essential-vm-nixpkgs.lib.nixosSystem {
+        specialArgs = {inputs = hostInputs.nixos-essential-vm;};
         modules = [
-          { nixpkgs.hostPlatform = "x86_64-linux"; }
-          home-manager-stable.nixosModules.home-manager
+          {nixpkgs.hostPlatform = "x86_64-linux";}
+          inputs.nixos-essential-vm-home-manager.nixosModules.home-manager
           ./hosts/nixos-essential-vm/hardware-configuration.nix
           ./hosts/nixos-essential-vm/default.nix
         ];
       };
 
-      nixos-file-vm = nixpkgs-stable.lib.nixosSystem {
-        specialArgs = {inherit inputs;};
+      nixos-file-vm = inputs.nixos-file-vm-nixpkgs.lib.nixosSystem {
+        specialArgs = {inputs = hostInputs.nixos-file-vm;};
         modules = [
-          { nixpkgs.hostPlatform = "x86_64-linux"; }
-          home-manager-stable.nixosModules.home-manager
+          {nixpkgs.hostPlatform = "x86_64-linux";}
+          inputs.nixos-file-vm-home-manager.nixosModules.home-manager
           ./hosts/nixos-file-vm/hardware-configuration.nix
           ./hosts/nixos-file-vm/default.nix
 
-          vscode-server.nixosModules.default
+          inputs.nixos-file-vm-vscode-server.nixosModules.default
         ];
       };
 
-      nixos-internal-vm = nixpkgs-stable.lib.nixosSystem {
-        specialArgs = {inherit inputs;};
+      nixos-internal-vm = inputs.nixos-internal-vm-nixpkgs.lib.nixosSystem {
+        specialArgs = {inputs = hostInputs.nixos-internal-vm;};
         modules = [
-          { nixpkgs.hostPlatform = "x86_64-linux"; }
-          home-manager-stable.nixosModules.home-manager
+          {nixpkgs.hostPlatform = "x86_64-linux";}
+          inputs.nixos-internal-vm-home-manager.nixosModules.home-manager
           ./hosts/nixos-internal-vm/hardware-configuration.nix
           ./hosts/nixos-internal-vm/default.nix
 
-          vscode-server.nixosModules.default
+          inputs.nixos-internal-vm-vscode-server.nixosModules.default
         ];
       };
 
-      macbook = nixpkgs.lib.nixosSystem {
-        specialArgs = {inherit inputs;};
+      macbook = inputs.macbook-nixpkgs.lib.nixosSystem {
+        specialArgs = {inputs = hostInputs.macbook;};
         modules = [
-          { nixpkgs.hostPlatform = "aarch64-linux"; }
+          {nixpkgs.hostPlatform = "aarch64-linux";}
           ./hosts/macbook/hardware-configuration.nix
           ./hosts/macbook/default.nix
 
-          apple-silicon.nixosModules.default
-          cpak.nixosModules.default
-          nix-flatpak.nixosModules.nix-flatpak
-          home-manager.nixosModules.home-manager
+          inputs.macbook-apple-silicon.nixosModules.default
+          inputs.macbook-cpak.nixosModules.default
+          inputs.macbook-nix-flatpak.nixosModules.nix-flatpak
+          inputs.macbook-home-manager.nixosModules.home-manager
         ];
       };
     };

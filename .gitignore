@@ -13,3 +13,11 @@ __pycache__/
 
 # DSH harness cache (contains VPN certificates / private keys — never commit)
 .dsh-cache/
+
+# Local scratch directories used by ad-hoc checks and nginx experiments.
+.nix-cache/
+.test-nginx/
+
+# Editor backups and stale build links.
+*.bak-*
+result-*

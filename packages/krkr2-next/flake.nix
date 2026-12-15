@@ -6,22 +6,19 @@
     flake-utils.url = "github:numtide/flake-utils";
   };
 
-  outputs =
-    {
-      self,
-      nixpkgs,
-      flake-utils,
-    }:
+  outputs = {
+    self,
+    nixpkgs,
+    flake-utils,
+  }:
     flake-utils.lib.eachDefaultSystem (
-      system:
-      let
+      system: let
         pkgs = import nixpkgs {
           inherit system;
           config.allowUnfree = true; # libunrar (RAR decompression)
         };
-        engine = pkgs.callPackage ./engine.nix { };
-      in
-      {
+        engine = pkgs.callPackage ./engine.nix {};
+      in {
         packages = {
           engine = engine;
           default = pkgs.callPackage ./app.nix {

@@ -4,8 +4,8 @@
 # NOT USED. No host configuration references this package any more, and the
 # flake inputs it was built from (`reims-vgpu`, `qemu-reims-vgpu`,
 # `rust-overlay`) are gone from flake.nix; the macOS guest disks it booted have
-# been deleted. It is kept as the record of the attempt (docs/reims-vgpu.md and
-# docs/reims-vgpu-code-assessment.md), and calling it now needs those inputs
+# been deleted. It is kept as the record of the attempt (docs/archive/reims-vgpu.md and
+# docs/archive/reims-vgpu-code-assessment.md), and calling it now needs those inputs
 # restored by hand.
 #
 # Upstream ships no packaging: `vm/boot-x86.sh` is meant to be run from a git
@@ -13,7 +13,7 @@
 # every boot. This package turns those two *build* steps into pinned Nix
 # derivations and leaves everything that is genuinely VM state (guest disk,
 # OpenCore, OVMF vars, snapshot rails, logs) in a writable directory outside
-# the store. See docs/reims-vgpu.md for the whole picture.
+# the store. See docs/archive/reims-vgpu.md for the whole picture.
 #
 # What is here:
 #   qemu        — the vendored QEMU fork with the `reims-vgpu-pci` device. The
@@ -34,15 +34,14 @@
   src,
   qemuSrc,
   rustOverlay,
-}:
-let
+}: let
   version = "0.1.0-unstable-2026-09-03";
 
   # rust-overlay exists for exactly one thing nixpkgs cannot provide: the
   # x86_64-unknown-uefi std the option ROM builds against.
   pkgsRust = pkgs.extend (import rustOverlay);
   rustToolchain = pkgsRust.rust-bin.stable.latest.default.override {
-    targets = [ "x86_64-unknown-uefi" ];
+    targets = ["x86_64-unknown-uefi"];
   };
 
   # QEMU's configure creates a venv and installs its vendored meson wheel into
@@ -429,7 +428,7 @@ let
       # depth rails no longer need reading.
       patch -p1 -d reims-vgpu < ${./pr-diag-sampled-depth.patch}
 
-      # Assessment fixes (see docs/reims-vgpu-code-assessment.md): the five
+      # Assessment fixes (see docs/archive/reims-vgpu-code-assessment.md): the five
       # `resolve_sampled_source` test call sites `pr-depth-resident-latest`
       # left behind (the crate's test target did not compile), the dead
       # `page_entries` comparison in the linear-sample mapping latch, the
@@ -575,14 +574,14 @@ let
       # of those are DT_NEEDED, so autoPatchelf cannot reach them.
       wrapProgram "$out/bin/qemu-system-x86_64" \
         --prefix PATH : "${lib.makeBinPath [
-          pkgs.llvm
-          pkgs.spirv-tools
-        ]}" \
+        pkgs.llvm
+        pkgs.spirv-tools
+      ]}" \
         --prefix LD_LIBRARY_PATH : "${lib.makeLibraryPath [
-          pkgs.vulkan-loader
-          pkgs.wayland
-          pkgs.libxkbcommon
-        ]}" \
+        pkgs.vulkan-loader
+        pkgs.wayland
+        pkgs.libxkbcommon
+      ]}" \
         --prefix XDG_DATA_DIRS : "${pkgs.gtk3}/share/gsettings-schemas/${pkgs.gtk3.name}"
       runHook postInstall
     '';
@@ -591,8 +590,8 @@ let
       description = "QEMU fork with the Reims vGPU paravirtual GPU device (Vulkan backend)";
       homepage = "https://github.com/steelbrain/reims-vgpu";
       license = lib.licenses.gpl2Plus;
-      platforms = [ "x86_64-linux" ];
-      maintainers = [ ];
+      platforms = ["x86_64-linux"];
+      maintainers = [];
     };
   };
 
@@ -638,8 +637,8 @@ let
       description = "UEFI GOP option ROM for the Reims vGPU PCI device";
       homepage = "https://github.com/steelbrain/reims-vgpu";
       license = lib.licenses.lgpl3Plus;
-      platforms = [ "x86_64-linux" ];
-      maintainers = [ ];
+      platforms = ["x86_64-linux"];
+      maintainers = [];
     };
   };
 
@@ -649,57 +648,57 @@ let
     dontUnpack = true;
 
     installPhase = ''
-      runHook preInstall
-      install -Dm755 ${src}/vm/boot-x86.sh "$out/libexec/reims-vgpu/boot-x86.sh"
+            runHook preInstall
+            install -Dm755 ${src}/vm/boot-x86.sh "$out/libexec/reims-vgpu/boot-x86.sh"
 
-      substituteInPlace "$out/libexec/reims-vgpu/boot-x86.sh" \
-        --replace-fail 'QEMU_BIN_DEFAULT="$REPO_ROOT/vendor/qemu/build/qemu-system-x86_64"' \
-          "QEMU_BIN_DEFAULT=\"${qemu}/bin/qemu-system-x86_64\"" \
-        --replace-fail 'if [ "$QEMU_BIN" = "$QEMU_BIN_DEFAULT" ]; then' \
-          'if false; then' \
-        --replace-fail '_reims_vgpu_gop_default="$REPO_ROOT/crates/reims-vgpu-efi/out/reims-vgpu-gop.rom"' \
-          "_reims_vgpu_gop_default=\"${rom}/share/reims-vgpu/reims-vgpu-gop.rom\""
+            substituteInPlace "$out/libexec/reims-vgpu/boot-x86.sh" \
+              --replace-fail 'QEMU_BIN_DEFAULT="$REPO_ROOT/vendor/qemu/build/qemu-system-x86_64"' \
+                "QEMU_BIN_DEFAULT=\"${qemu}/bin/qemu-system-x86_64\"" \
+              --replace-fail 'if [ "$QEMU_BIN" = "$QEMU_BIN_DEFAULT" ]; then' \
+                'if false; then' \
+              --replace-fail '_reims_vgpu_gop_default="$REPO_ROOT/crates/reims-vgpu-efi/out/reims-vgpu-gop.rom"' \
+                "_reims_vgpu_gop_default=\"${rom}/share/reims-vgpu/reims-vgpu-gop.rom\""
 
-      # Skip the two unconditional in-tree build steps (QEMU is pinned above,
-      # the ROM is a store path). Anchored so the function definitions, which
-      # carry `() {`, stay intact.
-      sed -i -e 's/^ensure_rust_tools$/:/' -e 's/^build_reims_vgpu_efi$/:/' \
-        "$out/libexec/reims-vgpu/boot-x86.sh"
+            # Skip the two unconditional in-tree build steps (QEMU is pinned above,
+            # the ROM is a store path). Anchored so the function definitions, which
+            # carry `() {`, stay intact.
+            sed -i -e 's/^ensure_rust_tools$/:/' -e 's/^build_reims_vgpu_efi$/:/' \
+              "$out/libexec/reims-vgpu/boot-x86.sh"
 
-      # Local addition: `--persistent`. The harness is snapshot-revert by
-      # design (--testing/--interactive discard their clone, --capture only
-      # persists on a clean shutdown), which loses a session when the guest
-      # crashes on the way out. --persistent boots the provisioned masters in
-      # vm/disks + vm/ovmf write-through instead: every change lands on the
-      # disk as it happens, nothing is promoted or discarded.
-      substituteInPlace "$out/libexec/reims-vgpu/boot-x86.sh" \
-        --replace-fail '    --capture) BOOT_CLASS="capture"; shift ;;' \
-          '    --capture) BOOT_CLASS="capture"; shift ;;
-    --persistent) BOOT_CLASS="persistent"; shift ;;' \
-        --replace-fail '  [ "$BOOT_CLASS" = "capture" ] || die \' \
-          '  [ "$BOOT_CLASS" = "capture" ] || [ "$BOOT_CLASS" = "persistent" ] || die \' \
-        --replace-fail '  HAVE_SNAPSHOT=1
-fi' '  HAVE_SNAPSHOT=1
-fi
-# --persistent ignores rails and snapshots entirely: the masters ARE the disk.
-if [ "$BOOT_CLASS" = "persistent" ]; then
-  HAVE_SNAPSHOT=0
-fi' \
-        --replace-fail 'if [ "$BOOT_CLASS" = "interactive" ] || [ "$BOOT_CLASS" = "capture" ]; then' \
-          'if [ "$BOOT_CLASS" = "interactive" ] || [ "$BOOT_CLASS" = "capture" ] || [ "$BOOT_CLASS" = "persistent" ]; then' \
-        --replace-fail '    [ "$BOOT_CLASS" = "capture" ] && echo "boot-x86.sh: qemu exited rc=$rc (not clean) — snapshot NOT updated"' \
-          '    [ "$BOOT_CLASS" = "capture" ] && echo "boot-x86.sh: qemu exited rc=$rc (not clean) — snapshot NOT updated"
-    [ "$BOOT_CLASS" = "persistent" ] && echo "boot-x86.sh: persistent boot exited rc=$rc — masters left in place"'
+            # Local addition: `--persistent`. The harness is snapshot-revert by
+            # design (--testing/--interactive discard their clone, --capture only
+            # persists on a clean shutdown), which loses a session when the guest
+            # crashes on the way out. --persistent boots the provisioned masters in
+            # vm/disks + vm/ovmf write-through instead: every change lands on the
+            # disk as it happens, nothing is promoted or discarded.
+            substituteInPlace "$out/libexec/reims-vgpu/boot-x86.sh" \
+              --replace-fail '    --capture) BOOT_CLASS="capture"; shift ;;' \
+                '    --capture) BOOT_CLASS="capture"; shift ;;
+          --persistent) BOOT_CLASS="persistent"; shift ;;' \
+              --replace-fail '  [ "$BOOT_CLASS" = "capture" ] || die \' \
+                '  [ "$BOOT_CLASS" = "capture" ] || [ "$BOOT_CLASS" = "persistent" ] || die \' \
+              --replace-fail '  HAVE_SNAPSHOT=1
+      fi' '  HAVE_SNAPSHOT=1
+      fi
+      # --persistent ignores rails and snapshots entirely: the masters ARE the disk.
+      if [ "$BOOT_CLASS" = "persistent" ]; then
+        HAVE_SNAPSHOT=0
+      fi' \
+              --replace-fail 'if [ "$BOOT_CLASS" = "interactive" ] || [ "$BOOT_CLASS" = "capture" ]; then' \
+                'if [ "$BOOT_CLASS" = "interactive" ] || [ "$BOOT_CLASS" = "capture" ] || [ "$BOOT_CLASS" = "persistent" ]; then' \
+              --replace-fail '    [ "$BOOT_CLASS" = "capture" ] && echo "boot-x86.sh: qemu exited rc=$rc (not clean) — snapshot NOT updated"' \
+                '    [ "$BOOT_CLASS" = "capture" ] && echo "boot-x86.sh: qemu exited rc=$rc (not clean) — snapshot NOT updated"
+          [ "$BOOT_CLASS" = "persistent" ] && echo "boot-x86.sh: persistent boot exited rc=$rc — masters left in place"'
 
-      runHook postInstall
+            runHook postInstall
     '';
 
     meta = {
       description = "Reims vGPU boot-x86.sh, repointed at store QEMU/ROM";
       homepage = "https://github.com/steelbrain/reims-vgpu";
       license = lib.licenses.lgpl3Plus;
-      platforms = [ "x86_64-linux" ];
-      maintainers = [ ];
+      platforms = ["x86_64-linux"];
+      maintainers = [];
     };
   };
 
@@ -728,38 +727,38 @@ fi' \
     exec ${bootScript}/libexec/reims-vgpu/boot-x86.sh "$@"
   '';
 in
-pkgs.symlinkJoin {
-  name = "reims-vgpu-${version}";
-  paths = [
-    qemu
-    rom
-    bootScript
-    boot
-  ];
-  passthru = {
-    inherit
+  pkgs.symlinkJoin {
+    name = "reims-vgpu-${version}";
+    paths = [
       qemu
       rom
       bootScript
       boot
-      ;
-  };
-  meta = {
-    description = "Reims vGPU: experimental paravirtual GPU for macOS guests (QEMU fork + GOP ROM + boot wrapper)";
-    longDescription = ''
-      Packages the host side of steelbrain/reims-vgpu: a QEMU fork carrying the
-      reims-vgpu-pci device (Rust staticlib linked in, Vulkan backend) and the
-      UEFI GOP option ROM, plus a `reims-vgpu-boot` wrapper around the
-      project's vm/boot-x86.sh. Guest images are provisioned manually with
-      OSX-KVM and live in a writable directory outside the store; see
-      docs/reims-vgpu.md.
-    '';
-    homepage = "https://github.com/steelbrain/reims-vgpu";
-    license = [
-      lib.licenses.lgpl3Plus
-      lib.licenses.gpl2Plus
     ];
-    platforms = [ "x86_64-linux" ];
-    maintainers = [ ];
-  };
-}
+    passthru = {
+      inherit
+        qemu
+        rom
+        bootScript
+        boot
+        ;
+    };
+    meta = {
+      description = "Reims vGPU: experimental paravirtual GPU for macOS guests (QEMU fork + GOP ROM + boot wrapper)";
+      longDescription = ''
+        Packages the host side of steelbrain/reims-vgpu: a QEMU fork carrying the
+        reims-vgpu-pci device (Rust staticlib linked in, Vulkan backend) and the
+        UEFI GOP option ROM, plus a `reims-vgpu-boot` wrapper around the
+        project's vm/boot-x86.sh. Guest images are provisioned manually with
+        OSX-KVM and live in a writable directory outside the store; see
+        docs/archive/reims-vgpu.md.
+      '';
+      homepage = "https://github.com/steelbrain/reims-vgpu";
+      license = [
+        lib.licenses.lgpl3Plus
+        lib.licenses.gpl2Plus
+      ];
+      platforms = ["x86_64-linux"];
+      maintainers = [];
+    };
+  }

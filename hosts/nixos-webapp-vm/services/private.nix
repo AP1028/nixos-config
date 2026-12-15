@@ -65,79 +65,6 @@
     error_page 401 =302 $redirection_url;
   '';
 
-  # Generic same-origin path normalizer for the non-Proxmox private apps.
-  # SillyTavern and dsh both call absolute /api/... paths from JavaScript;
-  # this hook prefixes fetch/XHR/WebSocket/EventSource URLs at runtime. It
-  # also repoints dsh's __DSH_BOOT__ plugin entries, whose URLs come from an
-  # inline JSON blob rather than href/src attributes.
-  privatePathHook = prefix:
-    lib.removeSuffix "\n" ''
-      window.__PRIVATE_BASE__='${prefix}'; (function(){var P=window.__PRIVATE_BASE__; function N(u){if(typeof u!=='string'){return u;} if(/^[a-z][a-z0-9+.-]*:/i.test(u)||/^\/\//.test(u)){return u;} if(u.indexOf(P+'/')===0||u===P){return u;} if(u.charAt(0)==='/'){return P+u;} return u;} if(window.__DSH_BOOT__&&window.__DSH_BOOT__.entries){for(var i=0;i<window.__DSH_BOOT__.entries.length;i++){var e=window.__DSH_BOOT__.entries[i];if(e&&typeof e.url==='string'){e.url=N(e.url);}}} var F=window.fetch; window.fetch=function(){if(arguments.length){arguments[0]=N(arguments[0]);} return F.apply(this,arguments);}; var O=XMLHttpRequest.prototype.open; XMLHttpRequest.prototype.open=function(){if(arguments.length>1){arguments[1]=N(arguments[1]);} return O.apply(this,arguments);}; if(window.WebSocket){var W=window.WebSocket; window.WebSocket=new Proxy(W,{construct:function(t,a){if(a.length){a[0]=N(a[0]);} return Reflect.construct(t,a);}});} if(window.EventSource){var E=window.EventSource; window.EventSource=new Proxy(E,{construct:function(t,a){if(a.length){a[0]=N(a[0]);} return Reflect.construct(t,a);}});} if(window.URL){var U=window.URL; window.URL=new Proxy(U,{construct:function(t,a){if(a.length>1&&typeof a[0]==='string'&&a[0].charAt(0)==='/'){var b=a[1];var base=b&&typeof b==='object'&&typeof b.href==='string'?b.href:String(b);if(base===window.location.origin||base===window.location.origin+'/'){a[0]=P+a[0];}} return Reflect.construct(t,a);}});}})();
-    '';
-
-  # Static HTML/CSS rewrites shared by the non-Proxmox apps. The runtime path
-  # hook is injected by each app with a multi-line anchor that only exists in
-  # that app's index.html; a bare "</head>" would also match JS bundles that
-  # embed HTML template strings and corrupt them.
-  webSubFilters = prefix: ''
-    proxy_set_header Accept-Encoding "";
-    sub_filter_once off;
-    sub_filter_types *;
-
-    sub_filter 'href="/' 'href="${prefix}/';
-    sub_filter 'src="/' 'src="${prefix}/';
-    sub_filter 'action="/' 'action="${prefix}/';
-  '';
-
-  sillytavernSubFilters = prefix: ''
-    ${webSubFilters prefix}
-
-    # Only these CSS files reference root-absolute url(...) paths. Keep the
-    # rewrites exact: nginx sub_filter matching is case-insensitive, so a
-    # broad url('/ filter also corrupts `new URL('/...')` in JS modules.
-    sub_filter "url('/favicon.ico')" "url('${prefix}/favicon.ico')";
-    sub_filter "url('/img/down-arrow.svg')" "url('${prefix}/img/down-arrow.svg')";
-    sub_filter "url('/img/times-circle.svg')" "url('${prefix}/img/times-circle.svg')";
-
-    sub_filter '<!-- Scripts are loaded at the end of the body to improve page load speed -->\n</head>' "<script>${privatePathHook prefix}</script><!-- Scripts are loaded at the end of the body to improve page load speed --></head>";
-
-    # SillyTavern's relative asset URLs are all resolved through <base href>.
-    # Point it at the subpath and let the runtime hook handle absolute /api
-    # calls. This rule must come after the generic href="/" rewrite above so
-    # the freshly inserted prefix is not prefixed a second time.
-    sub_filter '<base href="/">' '<base href="${prefix}/">';
-
-    # script.js top-level-awaits the window load event before it registers its
-    # jQuery ready handler. Behind sub_filter some browsers never fire load
-    # (the page stays on the preloader), so resolve that promise immediately.
-    sub_filter "window.addEventListener('load', resolve);" "resolve();";
-
-    # A few SillyTavern modules use root-absolute static imports
-    # (`from '/script.js'`, `from '/scripts/utils.js'`, ...). Point them back
-    # under the subpath so the module graph finishes evaluating.
-    sub_filter "from '/" "from '${prefix}/";
-
-    # Image paths set from JS (`splashLogo.src = '/img/logo.png'`, template
-    # literals like `/img/<api>.svg`, etc.) bypass href/src attributes.
-    sub_filter "'/img/" "'${prefix}/img/";
-    sub_filter '"/img/' '"${prefix}/img/';
-    sub_filter '`/img/' '`${prefix}/img/';
-
-    # Character/persona avatars are requested as
-    # `/thumbnail?type=avatar&file=...`, built in a JS template literal.
-    sub_filter '`/thumbnail?' '`${prefix}/thumbnail?';
-  '';
-
-  dshSubFilters = prefix: ''
-    ${webSubFilters prefix}
-
-    # dsh's Vite CSS uses unquoted url(/assets/fonts/...); exact rewrite so it
-    # cannot touch JS `new URL(...)` (sub_filter matching is case-insensitive).
-    sub_filter 'url(/assets/' 'url(${prefix}/assets/';
-
-    sub_filter '</head>\n  <body><script>(() => {\n  const preference = "system"' "<script>${privatePathHook prefix}</script></head>\n  <body><script>(() => {\n  const preference = \"system\"";
-  '';
-
   # Authenticated landing page served at /private/main/. Relative links keep
   # whichever hostname/port the user came in on.
   privateServicesPage = pkgs.writeText "private-main.html" ''
@@ -230,16 +157,6 @@
             <div class="name">Proxmox VE 2</div>
             <div class="desc">Virtualization host 2.</div>
             <span class="badge private">Authelia + Proxmox login</span>
-          </a>
-          <a class="card" href="/private/sillytavern/">
-            <div class="name">SillyTavern</div>
-            <div class="desc">AI chat frontend.</div>
-            <span class="badge private">Authelia + basic auth</span>
-          </a>
-          <a class="card" href="/private/dsh/">
-            <div class="name">DSH</div>
-            <div class="desc">DeepSeek Harness.</div>
-            <span class="badge private">Authelia + basic auth</span>
           </a>
           <a class="card" href="/private/vllm/control/">
             <div class="name">vLLM Control Panel</div>
@@ -335,32 +252,6 @@
     proxy_read_timeout 3600s;
     proxy_send_timeout 3600s;
     ${pveSubFilters "/private/pve2"}
-  '';
-
-  sillytavernProxyConfig = ''
-    ${autheliaAuthRequest}
-
-    proxy_ssl_verify off;
-    proxy_redirect / /private/sillytavern/;
-    proxy_redirect https://192.168.3.105:8000/ /private/sillytavern/;
-    proxy_set_header Host $proxy_host;
-    client_max_body_size 0;
-    proxy_read_timeout 3600s;
-    proxy_send_timeout 3600s;
-    ${sillytavernSubFilters "/private/sillytavern"}
-  '';
-
-  dshProxyConfig = ''
-    ${autheliaAuthRequest}
-
-    proxy_ssl_verify off;
-    proxy_redirect / /private/dsh/;
-    proxy_redirect https://192.168.3.105:8080/ /private/dsh/;
-    proxy_set_header Host $proxy_host;
-    client_max_body_size 0;
-    proxy_read_timeout 3600s;
-    proxy_send_timeout 3600s;
-    ${dshSubFilters "/private/dsh"}
   '';
 
   # vLLM manager on nixos-gpu-host (self-signed TLS upstream). The control
@@ -496,7 +387,7 @@ in {
           map (domain: {
             inherit domain;
             policy = "one_factor";
-            resources = ["^/private/(pve1|pve2|sillytavern|dsh|main|vllm)(/.*)?$"];
+            resources = ["^/private/(pve1|pve2|main|vllm)(/.*)?$"];
           })
           privateDomains;
       };
@@ -605,16 +496,6 @@ in {
       '';
     };
 
-    "= /private/sillytavern" = {
-      return = "308 /private/sillytavern/";
-      extraConfig = privateHttpsOnly;
-    };
-
-    "= /private/dsh" = {
-      return = "308 /private/dsh/";
-      extraConfig = privateHttpsOnly;
-    };
-
     "/private/pve1/" = {
       proxyPass = "https://192.168.3.10:8006/";
       proxyWebsockets = true;
@@ -625,22 +506,6 @@ in {
       proxyPass = "https://192.168.3.100:8006/";
       proxyWebsockets = true;
       extraConfig = pve2ProxyConfig;
-    };
-
-    "/private/sillytavern/" = {
-      proxyPass = "https://192.168.3.105:8000/";
-      proxyWebsockets = true;
-      # Disable the global recommended proxy headers so our explicit
-      # proxy_set_header Host $proxy_host below is not overridden.
-      recommendedProxySettings = false;
-      extraConfig = sillytavernProxyConfig;
-    };
-
-    "/private/dsh/" = {
-      proxyPass = "https://192.168.3.105:8080/";
-      proxyWebsockets = true;
-      recommendedProxySettings = false;
-      extraConfig = dshProxyConfig;
     };
 
     "= /private/vllm/control" = {

@@ -14,7 +14,7 @@
 in {
   security.pki.certificates =
     if builtins.pathExists certPath
-    then [ (builtins.readFile certPath) ]
+    then [(builtins.readFile certPath)]
     else
       lib.warn
       "homeserver040322.ddns.net certificate missing at ${certPath}; not added to trust store"

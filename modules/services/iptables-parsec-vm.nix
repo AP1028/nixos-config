@@ -1,7 +1,4 @@
-{
-  pkgs,
-  ...
-}: {
+{pkgs, ...}: {
   environment.systemPackages = with pkgs; [
     (pkgs.writeShellScriptBin "parsec-iptables-on" ''
       iptables -t nat -I PREROUTING 1 -i wlan0 -p udp --dport 8000:8010 -j DNAT --to-destination 192.168.122.53

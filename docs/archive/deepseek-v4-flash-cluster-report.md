@@ -213,3 +213,5 @@ Expected duration: ~3 min load + ~1.5 min benchmark = **~5 min per run**.
    with `--model-draft`; the patch for the draft path is already applied.
 4. Re-test `-sm tensor` against a future llama.cpp release that implements it
    for `deepseek4`.
+
+> **Archived:** historical DeepSeek V4 cluster report; this setup is retired.

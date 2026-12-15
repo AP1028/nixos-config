@@ -24,35 +24,46 @@ in {
 
     (xilinxPkgs.buildFHSEnv {
       name = "xilinx-env";
-      targetPkgs = _: with xilinxPkgs; [
-        util-linux.lib
-        pixman
-        libpng
-        util-linux
-        ncurses5
-        pkgsi686Linux.ncurses5
-        ncurses
-        libxcrypt-legacy
+      targetPkgs = _:
+        with xilinxPkgs; [
+          util-linux.lib
+          pixman
+          libpng
+          util-linux
+          ncurses5
+          pkgsi686Linux.ncurses5
+          ncurses
+          libxcrypt-legacy
 
-        bash
-        coreutils
-        zlib
-        stdenv.cc.cc
-        nettools
-        procps
-        unzip
-        graphviz
+          bash
+          coreutils
+          zlib
+          stdenv.cc.cc
+          nettools
+          procps
+          unzip
+          graphviz
 
-        gcc
-        glibc
-        glibc.dev
-        glibc.static
-        binutils
-        gnumake
+          gcc
+          glibc
+          glibc.dev
+          glibc.static
+          binutils
+          gnumake
 
-        libXext libX11 libXrender libXtst libXi libXft libxcb
-        freetype fontconfig glib gtk2 gtk3
-      ];
+          libXext
+          libX11
+          libXrender
+          libXtst
+          libXi
+          libXft
+          libxcb
+          freetype
+          fontconfig
+          glib
+          gtk2
+          gtk3
+        ];
       profile = ''
         export IN_FHS_ENV="xilinx-env"
         if [ ! -f /lib/libtinfo.so.5 ]; then

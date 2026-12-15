@@ -286,6 +286,9 @@ fi
 
 cd "$CONFIG_DIR" || { echo "Error: Could not navigate to $CONFIG_DIR"; exit 1; }
 
+echo "Running repository checks..."
+as_user bash "$CONFIG_DIR/scripts/check.sh"
+
 echo "Starting NixOS rebuild for $HOST..."
 # --accept-flake-config: don't prompt to trust the flake-declared nixConfig
 # (nixos-apple-silicon.cachix.org substituter + public key) on first build.

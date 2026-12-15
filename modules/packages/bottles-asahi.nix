@@ -70,21 +70,24 @@
   # runners dir, and FEX gets wine's runtime trees symlinked next to the
   # interpreter: inside cpak's sandbox x86 Wine derives its prefix from the
   # FEX path, so it looks for lib/wine and share/wine there.
-  protonRunner = pkgs.runCommand "ge-proton11-11" {
-    nativeBuildInputs = [pkgs.gnutar pkgs.gzip];
-  } ''
-    mkdir -p $out
-    tar -xzf ${pkgs.fetchurl {
-      url = "https://github.com/GloriousEggroll/proton-ge-custom/releases/download/GE-Proton11-11/GE-Proton11-11-x86_64.tar.gz";
-      sha256 = "1hd35kzhilwqb2crh33i2nz5r4pv7dzxv2pspfl9lw55mmn9i1da";
-    }} -C $out --strip-components=1
-  '';
+  protonRunner =
+    pkgs.runCommand "ge-proton11-11" {
+      nativeBuildInputs = [pkgs.gnutar pkgs.gzip];
+    } ''
+      mkdir -p $out
+      tar -xzf ${pkgs.fetchurl {
+        url = "https://github.com/GloriousEggroll/proton-ge-custom/releases/download/GE-Proton11-11/GE-Proton11-11-x86_64.tar.gz";
+        sha256 = "1hd35kzhilwqb2crh33i2nz5r4pv7dzxv2pspfl9lw55mmn9i1da";
+      }} -C $out --strip-components=1
+    '';
 
   fexWine = cfg.fex.overrideAttrs (old: {
-    postInstall = (old.postInstall or "") + ''
-      ln -sfn ${protonRunner}/files/lib/wine $out/lib/wine
-      ln -sfn ${protonRunner}/files/share/wine $out/share/wine
-    '';
+    postInstall =
+      (old.postInstall or "")
+      + ''
+        ln -sfn ${protonRunner}/files/lib/wine $out/lib/wine
+        ln -sfn ${protonRunner}/files/share/wine $out/share/wine
+      '';
   });
 
   origin = "github.com/bottlesdevs/bottles";
@@ -117,11 +120,12 @@
 
   # muvm takes rootfs images as erofs (-f). Building one from the unpacked
   # tree avoids a second download and is a single deterministic step.
-  fexErofs = pkgs.runCommand "bottles-asahi-fex-rootfs.erofs" {
-    nativeBuildInputs = [pkgs.erofs-utils];
-  } ''
-    mkfs.erofs -zlz4hc --all-root "$out" ${fexRootfs}
-  '';
+  fexErofs =
+    pkgs.runCommand "bottles-asahi-fex-rootfs.erofs" {
+      nativeBuildInputs = [pkgs.erofs-utils];
+    } ''
+      mkfs.erofs -zlz4hc --all-root "$out" ${fexRootfs}
+    '';
 
   # The cpak image ships DejaVu only, so CJK text in the Bottles UI and in
   # Wine windows renders as boxes. Point fontconfig at the host's CJK fonts
@@ -176,7 +180,8 @@
         <test qual="any" name="family"><string>${from}</string></test>
         <edit name="family" mode="assign" binding="strong"><string>${to}</string></edit>
       </match>
-    '') cjkFontAliases
+    '')
+    cjkFontAliases
   );
 
   fontsConf = pkgs.writeText "bottles-asahi-fonts.conf" ''
@@ -214,15 +219,36 @@
   # manifest's two paths. cpak masks its own state inside the grant.
 
   cpakFilesystem = builtins.toJSON [
-    {path = "home"; access = "read-write";}
+    {
+      path = "home";
+      access = "read-write";
+    }
     # FEX redirects every x86 path through its merged rootfs. x86 Wine must be
     # able to write there (prefix, temp files) or wineserver cannot start.
-    {path = "/run/fex-emu"; access = "read-write";}
-    {path = "/run/user/1000"; access = "read-write";}
-    {path = "/run/media"; access = "read-write";}
-    {path = "/mnt"; access = "read-write";}
-    {path = "host"; access = "read-only";}
-    {path = "/nix/store"; access = "read-only";}
+    {
+      path = "/run/fex-emu";
+      access = "read-write";
+    }
+    {
+      path = "/run/user/1000";
+      access = "read-write";
+    }
+    {
+      path = "/run/media";
+      access = "read-write";
+    }
+    {
+      path = "/mnt";
+      access = "read-write";
+    }
+    {
+      path = "host";
+      access = "read-only";
+    }
+    {
+      path = "/nix/store";
+      access = "read-only";
+    }
   ];
 
   # Runs as root inside the freshly booted muvm guest (muvm -x), before the
@@ -491,13 +517,15 @@ in {
     cpak = lib.mkOption {
       type = lib.types.package;
       default = config.services.cpak.package.overrideAttrs (old: {
-        patches = (old.patches or []) ++ [
-          ./cpak-host-display.patch
-          # Wineserver keeps its socket in /tmp/.wine-<uid>; create it in the
-          # sandbox tmpfs so x86 Wine's server starts (FEX routes the client's
-          # mkdir through the merged rootfs, which wineserver does not see).
-          ./cpak-wine-tmp.patch
-        ];
+        patches =
+          (old.patches or [])
+          ++ [
+            ./cpak-host-display.patch
+            # Wineserver keeps its socket in /tmp/.wine-<uid>; create it in the
+            # sandbox tmpfs so x86 Wine's server starts (FEX routes the client's
+            # mkdir through the merged rootfs, which wineserver does not see).
+            ./cpak-wine-tmp.patch
+          ];
       });
       defaultText = lib.literalExpression "config.services.cpak.package + host-display patch";
       description = ''

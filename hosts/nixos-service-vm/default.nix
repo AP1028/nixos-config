@@ -17,7 +17,7 @@
     ../../modules/system/substituters.nix
 
     ../../modules/system/local.nix
-    (import ../../modules/system/rebuild-scripts.nix { host = "nixos-service-vm"; })
+    (import ../../modules/system/rebuild-scripts.nix {host = "nixos-service-vm";})
 
     ../../modules/users/main-user.nix
 
@@ -29,7 +29,7 @@
     ../../modules/services/vscode-server.nix
     ../../modules/services/openssh.nix
     ../../modules/services/firewall-open.nix
-    (import ../../modules/services/iptables-clash-openwrt.nix { interface = "ens18"; })
+    (import ../../modules/services/iptables-clash-openwrt.nix {interface = "ens18";})
 
     ./services/helloneojournautics.nix
     ./services/factorio.nix

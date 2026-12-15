@@ -2,7 +2,7 @@
 # host, via the nixpkgs gnu64 cross-toolchain.
 let
   flake = builtins.getFlake "path:/home/tianyixia/nixos-config";
-  pkgs = import flake.inputs.nixpkgs { };
+  pkgs = import flake.inputs.nixpkgs {};
   x86 = pkgs.pkgsCross.gnu64;
 in
   x86.stdenv.mkDerivation {

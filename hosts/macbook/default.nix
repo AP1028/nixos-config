@@ -25,7 +25,7 @@
     ../../modules/users/main-user.nix
 
     ../../modules/desktop
-    (import ../../modules/system/i18n.nix { timezone = null; })
+    (import ../../modules/system/i18n.nix {timezone = null;})
     ../../modules/system/substituters.nix
 
     ../../modules/services/audio.nix
@@ -46,7 +46,7 @@
 
   home-manager.backupFileExtension = "hm-backup";
   home-manager.users.${config.local.username} = {
-    imports = [ ../../modules/home ];
+    imports = [../../modules/home];
     local.home.fastfetch.enable = false;
   };
 }

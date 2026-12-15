@@ -12,7 +12,6 @@
       server = {
         HTTP_ADDR = "192.168.3.102"; # only the webapp VM nginx upstream should reach this
         HTTP_PORT = 3001;
-        DOMAIN = "homeserver040322.ddns.net";
         # Served through the webapp VM reverse proxy. nginx strips the /gitea
         # prefix before forwarding to HTTP_PORT below.
         ROOT_URL = "https://homeserver040322.ddns.net:18081/gitea/";

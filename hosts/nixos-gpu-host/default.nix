@@ -38,6 +38,11 @@
   # host's exact kernel; no manual install required.
   boot.extraModulePackages = [config.boot.kernelPackages.mstflint_access];
 
+  # Passwordless sudo for the wheel group on this host: it is administered
+  # over SSH for unattended GPU/vLLM/ComfyUI work, where interactive sudo
+  # prompts block automation.
+  security.sudo.wheelNeedsPassword = false;
+
   # nixpkgs added its own `services.comfyui` module (2026-08); the comfyui-nix
   # flake module declares the same option, so keep only comfyui-nix's.
   disabledModules = ["services/misc/comfyui.nix"];

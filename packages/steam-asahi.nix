@@ -53,14 +53,15 @@
     inherit lib pkgs stdenvNoCC fetchurl erofs-utils;
   };
 
-  launcherDir = runCommand "steam-asahi-launcher" {
-    meta.mainProgram = "bin_steam.sh";
-  } ''
-    mkdir -p $out
-    tar xzf ${steamLauncher} -C $out
-    chmod +x $out/steam-launcher/bin_steam.sh
-    test -f $out/steam-launcher/bootstraplinux_ubuntu12_32.tar.xz
-  '';
+  launcherDir =
+    runCommand "steam-asahi-launcher" {
+      meta.mainProgram = "bin_steam.sh";
+    } ''
+      mkdir -p $out
+      tar xzf ${steamLauncher} -C $out
+      chmod +x $out/steam-launcher/bin_steam.sh
+      test -f $out/steam-launcher/bootstraplinux_ubuntu12_32.tar.xz
+    '';
 
   # nixpkgs' fex 2608 only installs `FEX`; muvm's guest looks for the old
   # `FEXInterpreter` name when registering the binfmt handler.
@@ -177,7 +178,7 @@ in
   symlinkJoin {
     name = "steam-asahi";
     paths = [
-      (steam)
+      steam
       desktopItem
     ];
     meta = {

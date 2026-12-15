@@ -1,7 +1,4 @@
-{
-  lib,
-  ...
-}: let
+{lib, ...}: let
   # ────────────────────────────────────────────────────────────────────────────
   # USC VPN (vpn.usc.edu, AnyConnect SSO) fix for the KDE plasma-nm dialog.
   #
@@ -44,7 +41,6 @@
   # dependency closure changes. Bump the pins deliberately (below) and
   # re-verify the patches still apply and the connection still works.
   # ────────────────────────────────────────────────────────────────────────────
-
   # openconnect source pin: GitLab rev the no-strap patch applies to.
   openconnectRev = "0dcdff87db65daf692dc323732831391d595d98d";
   openconnectHash = "sha256-AvowUEDkXvR+QkhJbZU759fZjIqj/mO8HjP2Ka3lH1U=";
@@ -69,21 +65,24 @@ in {
         };
         patches = (old.patches or []) ++ [../../packages/openconnect-no-strap/openconnect-no-strap.patch];
       });
-      kdePackages = prev.kdePackages // {
-        plasma-nm = (prev.kdePackages.plasma-nm.override {
-          # must re-resolve against the patched openconnect so the worker
-          # sees openconnect_set_no_strap()
-          openconnect = final.openconnect;
-        }).overrideAttrs (old: {
-          # pinned source (see header comment); bump plasmaNmVersion/plasmaNmHash
-          version = plasmaNmVersion;
-          src = prev.fetchurl {
-            url = "mirror://kde/stable/plasma/${plasmaNmVersion}/plasma-nm-${plasmaNmVersion}.tar.xz";
-            sha256 = plasmaNmHash;
-          };
-          patches = (old.patches or []) ++ [../../packages/plasma-nm-openconnect-sso/plasma-nm-openconnect-sso.patch];
-        });
-      };
+      kdePackages =
+        prev.kdePackages
+        // {
+          plasma-nm =
+            (prev.kdePackages.plasma-nm.override {
+              # must re-resolve against the patched openconnect so the worker
+              # sees openconnect_set_no_strap()
+              openconnect = final.openconnect;
+            }).overrideAttrs (old: {
+              # pinned source (see header comment); bump plasmaNmVersion/plasmaNmHash
+              version = plasmaNmVersion;
+              src = prev.fetchurl {
+                url = "mirror://kde/stable/plasma/${plasmaNmVersion}/plasma-nm-${plasmaNmVersion}.tar.xz";
+                sha256 = plasmaNmHash;
+              };
+              patches = (old.patches or []) ++ [../../packages/plasma-nm-openconnect-sso/plasma-nm-openconnect-sso.patch];
+            });
+        };
     })
   ];
 }

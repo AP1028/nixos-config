@@ -1,4 +1,4 @@
-# Shared ComfyUI service setup, used by both nixos-gpu-vm (2x 2080 Ti) and
+# Shared ComfyUI service setup, used by nixos-gpu-host (2x 2080 Ti) and
 # asusg16 (RTX 5080 Mobile, Blackwell). Hosts pass enable/dataDir/listen/etc.
 {
   inputs,
@@ -61,23 +61,25 @@
   # - torch: the cu128 wheel's METADATA Requires-Dist lists nvidia-* and
   #   triton; upstream strips them in postInstall, but pythonRuntimeDepsCheck
   #   runs BEFORE install, so it always fails -> dontCheckRuntimeDeps.
-  pythonOverrides = final: prev:
-    let
-      base = basePythonOverrides final prev;
-    in
-    base // {
+  pythonOverrides = final: prev: let
+    base = basePythonOverrides final prev;
+  in
+    base
+    // {
       torch = base.torch.overridePythonAttrs (old: {
         dontCheckRuntimeDeps = true;
         # torch 2.10's METADATA also Requires-Dist cuda-bindings (a PyPI
         # wheel dep nix doesn't provide); upstream's sed only strips
         # nvidia-*/triton -> strip it here too.
-        postInstall = (old.postInstall or "") + ''
-          for metadata in "$out/${final.python.sitePackages}"/torch-*.dist-info/METADATA; do
-            if [[ -f "$metadata" ]]; then
-              sed -i '/^Requires-Dist: cuda-bindings/d' "$metadata"
-            fi
-          done
-        '';
+        postInstall =
+          (old.postInstall or "")
+          + ''
+            for metadata in "$out/${final.python.sitePackages}"/torch-*.dist-info/METADATA; do
+              if [[ -f "$metadata" ]]; then
+                sed -i '/^Requires-Dist: cuda-bindings/d' "$metadata"
+              fi
+            done
+          '';
       });
       # facexlib wheel METADATA names deps opencv-python/tqdm; nix provides
       # opencv4 -> name mismatch -> same pre-install check failure.

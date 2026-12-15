@@ -19,9 +19,10 @@
     enable = true;
 
     package = pkgs.steam.override {
-      extraPkgs = pkgs: with pkgs; [
-        attr # fixes libattr.so.1 ATTR_1.3 not found in Steam runtime
-      ];
+      extraPkgs = pkgs:
+        with pkgs; [
+          attr # fixes libattr.so.1 ATTR_1.3 not found in Steam runtime
+        ];
     };
 
     extraCompatPackages = with pkgs; [

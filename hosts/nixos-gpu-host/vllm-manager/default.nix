@@ -39,17 +39,18 @@
 
   publicHost = "nixos-gpu-host";
 
-  selfSignedCert = pkgs.runCommand "vllm-manager-self-signed-cert" {
-    nativeBuildInputs = [pkgs.openssl];
-  } ''
-    mkdir -p "$out"
-    openssl req -x509 -newkey rsa:2048 -sha256 -days 3650 -nodes \
-      -keyout "$out/key.pem" \
-      -out "$out/cert.pem" \
-      -subj "/CN=${publicHost}" \
-      -addext "subjectAltName=DNS:${publicHost},DNS:localhost,IP:192.168.3.200,IP:127.0.0.1" \
-      >/dev/null 2>&1
-  '';
+  selfSignedCert =
+    pkgs.runCommand "vllm-manager-self-signed-cert" {
+      nativeBuildInputs = [pkgs.openssl];
+    } ''
+      mkdir -p "$out"
+      openssl req -x509 -newkey rsa:2048 -sha256 -days 3650 -nodes \
+        -keyout "$out/key.pem" \
+        -out "$out/cert.pem" \
+        -subj "/CN=${publicHost}" \
+        -addext "subjectAltName=DNS:${publicHost},DNS:localhost,IP:192.168.3.200,IP:127.0.0.1" \
+        >/dev/null 2>&1
+    '';
 in {
   networking.firewall.allowedTCPPorts = [8000 8001];
 

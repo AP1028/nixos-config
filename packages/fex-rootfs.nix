@@ -16,16 +16,17 @@
   # only; Steam's pressure-vessel and Wine read fonts from there.  The default
   # is the set the macbook's Steam wrapper passes, so both callers share one
   # output.
-  fonts ? with pkgs; [
-    corefonts
-    vista-fonts
-    noto-fonts
-    noto-fonts-cjk-sans
-    noto-fonts-cjk-serif
-    sarasa-gothic
-    wqy_zenhei
-    (pkgs.callPackage ./harmonyos-sans-font.nix {})
-  ],
+  fonts ?
+    with pkgs; [
+      corefonts
+      vista-fonts
+      noto-fonts
+      noto-fonts-cjk-sans
+      noto-fonts-cjk-serif
+      sarasa-gothic
+      wqy_zenhei
+      (pkgs.callPackage ./harmonyos-sans-font.nix {})
+    ],
 }: let
   # The FEX project's official Fedora 44 EROFS image.  Fedora's
   # fex-emu-rootfs-fedora RPM wraps this exact image.
@@ -52,10 +53,11 @@ in
       # Latin fonts only.
       mkdir -p $out/usr/share/fonts
       ${lib.concatMapStrings (font: ''
-        if [ -d ${font}/share/fonts ]; then
-          cp -r --no-preserve=mode ${font}/share/fonts/. $out/usr/share/fonts/
-        fi
-      '') fonts}
+          if [ -d ${font}/share/fonts ]; then
+            cp -r --no-preserve=mode ${font}/share/fonts/. $out/usr/share/fonts/
+          fi
+        '')
+        fonts}
     '';
     meta = {
       description = "Fedora x86_64 root filesystem used by FEX-Emu (Asahi/Fedora)";

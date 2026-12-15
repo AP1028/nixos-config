@@ -1,8 +1,23 @@
-{ host }:
-
-{ config, pkgs, ... }: let
+{host}: {
+  config,
+  lib,
+  pkgs,
+  ...
+}: let
   configDir = config.local.configDir;
   username = config.local.username;
+
+  flakeLock = builtins.fromJSON (builtins.readFile ../../flake.lock);
+  rootInputs = flakeLock.nodes.${flakeLock.root}.inputs or {};
+  hostNames = builtins.attrNames (
+    lib.filterAttrs (_: type: type == "directory") (builtins.readDir ../../hosts)
+  );
+  ownInputs =
+    builtins.filter (name: lib.hasPrefix "${host}-" name) (builtins.attrNames rootInputs);
+  allHostInputs =
+    builtins.filter
+    (name: lib.any (h: lib.hasPrefix "${h}-" name) hostNames)
+    (builtins.attrNames rootInputs);
 
   # Two execution paths so the scripts work whether invoked directly, via sudo,
   # or via sudo-env:
@@ -35,6 +50,8 @@ in {
       as_user git pull --ff-only || echo "Warning: git pull failed, continuing with local changes..."
       echo "Staging files..."
       as_user git add --all
+      echo "Checking repository..."
+      as_user bash "$CONFIG_DIR/scripts/check.sh"
       if as_user git diff --cached --quiet; then
         echo "No changes to commit."
       else
@@ -56,10 +73,39 @@ in {
       set -euo pipefail
       ${helpers}
       cd "$CONFIG_DIR" || { echo "Error: Could not navigate to $CONFIG_DIR"; exit 1; }
+
+      UPDATE_ALL=0
+      case "''${1:-}" in
+        --all) UPDATE_ALL=1 ;;
+        "") ;;
+        -h|--help)
+          echo "Usage: nixos-update-flake [--all]"
+          echo "  (no args)  update only flake inputs belonging to ${host}"
+          echo "  --all      update flake inputs belonging to every host"
+          exit 0
+          ;;
+        *)
+          echo "Usage: nixos-update-flake [--all]" >&2
+          exit 1
+          ;;
+      esac
+
+      if [ "$UPDATE_ALL" -eq 1 ]; then
+        INPUTS=(${lib.escapeShellArgs allHostInputs})
+        echo "Updating flake inputs for all machines..."
+      else
+        INPUTS=(${lib.escapeShellArgs ownInputs})
+        echo "Updating flake inputs for ${host}..."
+      fi
+      if [ "''${#INPUTS[@]}" -eq 0 ]; then
+        echo "Error: no flake inputs selected for ${host}." >&2
+        exit 1
+      fi
+      printf '  %s\n' "''${INPUTS[@]}"
+
       echo "Pulling latest changes..."
       as_user git pull --ff-only || echo "Warning: git pull failed, continuing with local changes..."
-      echo "Updating flake inputs..."
-      as_user nix flake update
+      as_user nix flake update "''${INPUTS[@]}"
       echo "Rebuilding..."
       exec nixos-switch
     '')

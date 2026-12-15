@@ -26,13 +26,16 @@
   # because it hides the iGPU and that breaks any windowed client on a
   # Wayland+Xwayland session (measured: Steam's CEF GPU process crash-loops,
   # Proton games die on swapchain creation).
-  dgpuEnv = vendorEnv // {
-    CARDWIRE_ALLOW = "1";
-  };
+  dgpuEnv =
+    vendorEnv
+    // {
+      CARDWIRE_ALLOW = "1";
+    };
 
-  exportsOf = env: lib.concatLines (
-    lib.mapAttrsToList (name: value: "export ${name}=${lib.escapeShellArg value}") env
-  );
+  exportsOf = env:
+    lib.concatLines (
+      lib.mapAttrsToList (name: value: "export ${name}=${lib.escapeShellArg value}") env
+    );
 
   dgpuExports = exportsOf dgpuEnv;
 
@@ -40,7 +43,7 @@
   # Imported once here so both the package and the GUI shim below share it.
   cardwireNixpkgs = import inputs.nixpkgs-cardwire.outPath {
     inherit (pkgs.stdenv.hostPlatform) system;
-    config = config.nixpkgs.config or { };
+    config = config.nixpkgs.config or {};
   };
 
   # Same library path the package's stock cardwire-gui wrapper sets
@@ -65,9 +68,9 @@
   cardwireGuiShim = pkgs.writeShellScriptBin "cardwire-gui" ''
     exec ${pkgs.glibc}/lib/ld-linux-x86-64.so.2 \
       --library-path ${lib.escapeShellArg (lib.concatStringsSep ":" [
-        "${pkgs.glibc}/lib"
-        cardwireGuiLibPath
-      ])} \
+      "${pkgs.glibc}/lib"
+      cardwireGuiLibPath
+    ])} \
       ${config.services.cardwired.package}/bin/.cardwire-gui-wrapped "$@"
   '';
 in {

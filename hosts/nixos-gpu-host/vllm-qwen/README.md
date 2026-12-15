@@ -8,7 +8,7 @@ CUDA 12.9 host toolkit + torch 2.11.0+cu128, driver 595.71.05.
 - Model dir: `/home/tianyixia/models/Qwen3.8-27B-FP8` (full FP8 repo, 81 files,
   28.77 GiB, including `mtp.safetensors` and `outside.safetensors`)
 - Runtime tree: `~/vLLM-2080Ti-Definitive` (built with `./build.sh` in `.venv`)
-- Previous llama.cpp DeepSeek work stays parked: `llama-server` is stopped and
+- The retired llama.cpp RPC cluster has been removed from the configuration;
   `/home/tianyixia/DeepSeek-V4-Flash-0731-MXFP4-*.gguf` is untouched.
 
 ## Handoff commands

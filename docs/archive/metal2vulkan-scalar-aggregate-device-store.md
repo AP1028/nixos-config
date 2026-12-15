@@ -161,3 +161,5 @@ Then open the PR with the description above, and the issue with the issue
 section. The captured AIR (`kernel-5652.air`, `kernel-6724.air`) is worth
 attaching; it is on this host at `/tmp/reims-vgpu-air/` while the capture
 session lives, and can be re-captured with `REIMS_VGPU_AIR_CAPTURE=on`.
+
+> **Archived:** historical Metal-to-Vulkan reims-vgpu report.

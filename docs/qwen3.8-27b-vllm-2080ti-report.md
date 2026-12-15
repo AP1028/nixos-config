@@ -220,7 +220,7 @@ cd ~/nixos-config/hosts/nixos-gpu-host/vllm-qwen
 
 Endpoint: `http://192.168.3.200:8000/v1` (OpenAI-compatible), LAN scope.
 Runtime logs: `~/vLLM-2080Ti-Definitive/run-logs/`.
-The llama.cpp DeepSeek unit remains stopped; DeepSeek GGUFs are untouched.
+The retired llama.cpp DeepSeek unit has been removed; DeepSeek GGUFs are untouched.
 
 ## 8. Bottleneck and possible next steps
 

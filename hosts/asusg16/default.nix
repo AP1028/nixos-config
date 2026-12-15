@@ -5,7 +5,7 @@
   inputs,
   ...
 }: {
-  # Cap parallel build cores: heavy derivations (torch/llama.cpp) would
+  # Cap parallel build cores: heavy derivations (torch) would
   # otherwise peg every core while gaming. 8 cores max.
   nix.settings.cores = 8;
 
@@ -17,7 +17,7 @@
     ./system
 
     ../../modules/system/local.nix
-    (import ../../modules/system/rebuild-scripts.nix { host = "asusg16"; })
+    (import ../../modules/system/rebuild-scripts.nix {host = "asusg16";})
 
     ./hardware/nvme-vfio.nix
     ./hardware/scripts.nix
@@ -36,7 +36,7 @@
     ../../modules/hardware/tools.nix
 
     ../../modules/desktop
-    (import ../../modules/system/i18n.nix { timezone = null; })
+    (import ../../modules/system/i18n.nix {timezone = null;})
     ../../modules/system/substituters.nix
 
     ../../modules/services/audio.nix
@@ -46,7 +46,7 @@
     ../../modules/services/upnp-port-forward.nix
     ../../modules/services/openssh.nix
     ../../modules/services/firewall-open.nix
-    (import ../../modules/services/iptables-clash-openwrt.nix { interface = "wlan0"; })
+    (import ../../modules/services/iptables-clash-openwrt.nix {interface = "wlan0";})
     ../../modules/services/iptables-parsec-vm.nix
     ../../modules/services/vscode-server.nix
     ../../modules/services/strongswan.nix
@@ -73,5 +73,5 @@
 
   # nixpkgs added its own `services.comfyui` module (2026-08); the comfyui-nix
   # flake module declares the same option, so keep only comfyui-nix's.
-  disabledModules = [ "services/misc/comfyui.nix" ];
+  disabledModules = ["services/misc/comfyui.nix"];
 }

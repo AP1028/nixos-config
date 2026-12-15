@@ -14,6 +14,7 @@
     neovim
     nixd
     alejandra
+    shellcheck
     gcc
     clang
     tmux

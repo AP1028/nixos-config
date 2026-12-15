@@ -21,7 +21,7 @@
 #
 # Version selection picks the newest of the nixpkgs input (nixos-unstable),
 # the nixpkgs-master input, and the official upstream source flake input
-# (deepseek-harness-src, bumped by `nixos-update-flake`). Nixpkgs candidates
+# (deepseek-harness-src, bumped by `nixos-update-flake` for this host). Nixpkgs candidates
 # use their nixpkgs source/pnpm hashes; a newer upstream source reuses the
 # winning nixpkgs packaging with upstream's source and the matching pnpm hash
 # from `upstreamPnpmHashes`.
@@ -52,15 +52,13 @@
   deepseek-harness,
   deepseek-harness-master ? deepseek-harness,
   deepseek-harness-src ? null,
-}:
-
-let
+}: let
   # Choose the newest of three candidates:
   #   1. nixpkgs unstable (`deepseek-harness`, from the flake's nixpkgs input)
   #   2. nixpkgs master (`deepseek-harness-master`, from nixpkgs-master)
   #   3. upstream source (`deepseek-harness-src`, a non-flake flake input
   #      pointing at github:deepseek-ai/deepseek-harness; nixos-update-flake
-  #      bumps it together with the rest of the flake).
+  #      bumps it together with this host's other inputs).
   # The nixpkgs candidates keep their own nixpkgs source + pnpm hashes.  Only
   # when the upstream source is strictly newer do we reuse the newer nixpkgs
   # derivation's packaging with upstream's source/version and its pnpm hash.
@@ -82,349 +80,358 @@ let
   };
 
   # Source revision for the client build stamp (upstream source has no .git).
-  flakeLock = builtins.fromJSON (builtins.readFile ../../flake.lock);
-  rootNode = flakeLock.nodes.${flakeLock.root};
-  upstreamRev = flakeLock.nodes.${rootNode.inputs.deepseek-harness-src}.locked.rev;
+  upstreamRev =
+    if deepseek-harness-src == null
+    then null
+    else deepseek-harness-src.rev or "unknown";
 
   useUpstream =
-    upstreamVersion != null
+    upstreamVersion
+    != null
     && lib.versionOlder nixpkgsPackage.version upstreamVersion;
 
   selectedPackage =
     if !useUpstream
     then nixpkgsPackage
-    else nixpkgsPackage.overrideAttrs (old: {
-      version = upstreamVersion;
-      src = deepseek-harness-src;
-      pnpmDeps = fetchPnpmDeps {
-        pname = old.pname or "deepseek-harness";
+    else
+      nixpkgsPackage.overrideAttrs (old: {
         version = upstreamVersion;
         src = deepseek-harness-src;
-        pnpm = pnpm_11;
-        fetcherVersion = 4;
-        hash =
-          upstreamPnpmHashes.${upstreamVersion}
+        pnpmDeps = fetchPnpmDeps {
+          pname = old.pname or "deepseek-harness";
+          version = upstreamVersion;
+          src = deepseek-harness-src;
+          pnpm = pnpm_11;
+          fetcherVersion = 4;
+          hash =
+            upstreamPnpmHashes.${upstreamVersion}
             or (throw "deepseek-harness: add a pnpmDeps hash for upstream ${upstreamVersion} to packages/deepseek-harness/default.nix");
-      };
-      preBuild = ''
-        export DSH_CLIENT_COMMIT_HASH=${upstreamRev}
-        export DSH_CLIENT_BUILD_PROFILE="official";
-      '';
-    });
+        };
+        preBuild = ''
+          export DSH_CLIENT_COMMIT_HASH=${upstreamRev}
+          export DSH_CLIENT_BUILD_PROFILE="official";
+        '';
+      });
 in
-selectedPackage.overrideAttrs (old: let
-  runtimeTarget =
-    if stdenv.hostPlatform.isAarch64
-    then "linux-arm64"
-    else "linux-x64";
-  runtimeArch =
-    if stdenv.hostPlatform.isAarch64
-    then "arm64"
-    else "x64";
+  selectedPackage.overrideAttrs (old: let
+    runtimeTarget =
+      if stdenv.hostPlatform.isAarch64
+      then "linux-arm64"
+      else "linux-x64";
+    runtimeArch =
+      if stdenv.hostPlatform.isAarch64
+      then "arm64"
+      else "x64";
 
-  lock = builtins.fromJSON (builtins.readFile "${old.src}/scripts/primary-runtime/lock.json");
-  primaryLock = lock.targets.${runtimeTarget};
-  primaryPythonArchive = "cpython-${lock.pythonVersion}+${lock.pythonRelease}-${primaryLock.pythonTarget}-install_only_stripped.tar.gz";
+    lock = builtins.fromJSON (builtins.readFile "${old.src}/scripts/primary-runtime/lock.json");
+    primaryLock = lock.targets.${runtimeTarget};
+    primaryPythonArchive = "cpython-${lock.pythonVersion}+${lock.pythonRelease}-${primaryLock.pythonTarget}-install_only_stripped.tar.gz";
 
-  primaryNodeAsset = fetchurl {
-    url = "https://nodejs.org/dist/v${lock.nodeVersion}/node-v${lock.nodeVersion}-${primaryLock.nodeArchive}";
-    sha256 = primaryLock.nodeSha256;
-  };
-  primaryPythonAsset = fetchurl {
-    url = "https://github.com/astral-sh/python-build-standalone/releases/download/${lock.pythonRelease}/${primaryPythonArchive}";
-    sha256 = primaryLock.pythonSha256;
-  };
-  primaryWheelAssets = map (wheel: {
-    inherit (wheel) sha256;
-    asset = fetchurl {
-      inherit (wheel) url sha256;
+    primaryNodeAsset = fetchurl {
+      url = "https://nodejs.org/dist/v${lock.nodeVersion}/node-v${lock.nodeVersion}-${primaryLock.nodeArchive}";
+      sha256 = primaryLock.nodeSha256;
     };
-  }) (primaryLock.wheels ++ lock.wheels);
+    primaryPythonAsset = fetchurl {
+      url = "https://github.com/astral-sh/python-build-standalone/releases/download/${lock.pythonRelease}/${primaryPythonArchive}";
+      sha256 = primaryLock.pythonSha256;
+    };
+    primaryWheelAssets = map (wheel: {
+      inherit (wheel) sha256;
+      asset = fetchurl {
+        inherit (wheel) url sha256;
+      };
+    }) (primaryLock.wheels ++ lock.wheels);
 
-  runtimeLibPath = lib.makeLibraryPath [glibc stdenv.cc.cc.lib zlib];
+    runtimeLibPath = lib.makeLibraryPath [glibc stdenv.cc.cc.lib zlib];
 
-  # Read the desktop host protocol generation from the selected source tree
-  # (4 for 0.2.x, 5 for 0.3.0-rc.2).
-  hostProtocolLine =
-    lib.findFirst (line: lib.hasPrefix "export const DESKTOP_HOST_PROTOCOL_VERSION" line) null
-    (lib.splitString "\n" (builtins.readFile "${old.src}/apps/desktop/src/host-protocol.ts"));
-  desktopProtocolVersion =
-    if hostProtocolLine == null
-    then throw "deepseek-harness: cannot find DESKTOP_HOST_PROTOCOL_VERSION in apps/desktop/src/host-protocol.ts"
-    else lib.toInt (builtins.head (builtins.match ".*= ([0-9]+) as const.*" hostProtocolLine));
-in {
-  nativeBuildInputs = (old.nativeBuildInputs or []) ++ [makeWrapper patchelf binutils node-gyp pkg-config python3];
+    # Read the desktop host protocol generation from the selected source tree
+    # (4 for 0.2.x, 5 for 0.3.0-rc.2).
+    hostProtocolLine =
+      lib.findFirst (line: lib.hasPrefix "export const DESKTOP_HOST_PROTOCOL_VERSION" line) null
+      (lib.splitString "\n" (builtins.readFile "${old.src}/apps/desktop/src/host-protocol.ts"));
+    desktopProtocolVersion =
+      if hostProtocolLine == null
+      then throw "deepseek-harness: cannot find DESKTOP_HOST_PROTOCOL_VERSION in apps/desktop/src/host-protocol.ts"
+      else lib.toInt (builtins.head (builtins.match ".*= ([0-9]+) as const.*" hostProtocolLine));
+  in {
+    nativeBuildInputs = (old.nativeBuildInputs or []) ++ [makeWrapper patchelf binutils node-gyp pkg-config python3];
 
-  # Rebuilt sharp links Nix libvips; libvips' own GLib must be the one Electron
-  # loads, and the wrapper's library path is not enough for the CLI.
-  buildInputs = (old.buildInputs or []) ++ [vips glib];
+    # Rebuilt sharp links Nix libvips; libvips' own GLib must be the one Electron
+    # loads, and the wrapper's library path is not enough for the CLI.
+    buildInputs = (old.buildInputs or []) ++ [vips glib];
 
-  postPatch = (old.postPatch or "") + ''
-    # Nixpkgs' static musl compiler replaces upstream's expected musl-gcc.
-    substituteInPlace native/system/scripts/build.ts \
-      --replace-fail \
-        "'musl-gcc'" \
-        "'${lib.getExe pkgsStatic.stdenv.cc}'"
+    postPatch =
+      (old.postPatch or "")
+      + ''
+        # Nixpkgs' static musl compiler replaces upstream's expected musl-gcc.
+        substituteInPlace native/system/scripts/build.ts \
+          --replace-fail \
+            "'musl-gcc'" \
+            "'${lib.getExe pkgsStatic.stdenv.cc}'"
 
-    # NixOS does not provide /bin/bash; default terminal-bash to a store path.
-    substituteInPlace packages/terminal/terminal-bash/src/config.ts \
-      --replace-fail \
-        "export const DEFAULT_BASH_SHELL = '/bin/bash'" \
-        "export const DEFAULT_BASH_SHELL = '${lib.getExe bashInteractive}'"
+        # NixOS does not provide /bin/bash; default terminal-bash to a store path.
+        substituteInPlace packages/terminal/terminal-bash/src/config.ts \
+          --replace-fail \
+            "export const DEFAULT_BASH_SHELL = '/bin/bash'" \
+            "export const DEFAULT_BASH_SHELL = '${lib.getExe bashInteractive}'"
 
-    # Keep CSS virtual module ids relative so built client bundles do not embed
-    # the Nix build root (/build/source/...) in their generated comments.
-    substituteInPlace packages/client/tsdown.client.ts \
-      --replace-fail \
-        "return CSS_VIRTUAL_PREFIX + abs + CSS_VIRTUAL_SUFFIX" \
-        "return CSS_VIRTUAL_PREFIX + relative(process.cwd(), abs) + CSS_VIRTUAL_SUFFIX" \
-      --replace-fail \
-        "return INLINE_CSS_VIRTUAL_PREFIX + abs + CSS_VIRTUAL_SUFFIX" \
-        "return INLINE_CSS_VIRTUAL_PREFIX + relative(process.cwd(), abs) + CSS_VIRTUAL_SUFFIX" \
-      --replace-fail \
-        "return GLOBAL_CSS_VIRTUAL_PREFIX + abs + CSS_VIRTUAL_SUFFIX" \
-        "return GLOBAL_CSS_VIRTUAL_PREFIX + relative(process.cwd(), abs) + CSS_VIRTUAL_SUFFIX" \
-      --replace-fail \
-        "const fileId = virtualId.slice(CSS_VIRTUAL_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length)" \
-        "const fileId = resolvePath(virtualId.slice(CSS_VIRTUAL_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length))" \
-      --replace-fail \
-        "const fileId = virtualId.slice(INLINE_CSS_VIRTUAL_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length)" \
-        "const fileId = resolvePath(virtualId.slice(INLINE_CSS_VIRTUAL_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length))" \
-      --replace-fail \
-        "const fileId = virtualId.slice(GLOBAL_CSS_VIRTUAL_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length)" \
-        "const fileId = resolvePath(virtualId.slice(GLOBAL_CSS_VIRTUAL_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length))"
+        # Keep CSS virtual module ids relative so built client bundles do not embed
+        # the Nix build root (/build/source/...) in their generated comments.
+        substituteInPlace packages/client/tsdown.client.ts \
+          --replace-fail \
+            "return CSS_VIRTUAL_PREFIX + abs + CSS_VIRTUAL_SUFFIX" \
+            "return CSS_VIRTUAL_PREFIX + relative(process.cwd(), abs) + CSS_VIRTUAL_SUFFIX" \
+          --replace-fail \
+            "return INLINE_CSS_VIRTUAL_PREFIX + abs + CSS_VIRTUAL_SUFFIX" \
+            "return INLINE_CSS_VIRTUAL_PREFIX + relative(process.cwd(), abs) + CSS_VIRTUAL_SUFFIX" \
+          --replace-fail \
+            "return GLOBAL_CSS_VIRTUAL_PREFIX + abs + CSS_VIRTUAL_SUFFIX" \
+            "return GLOBAL_CSS_VIRTUAL_PREFIX + relative(process.cwd(), abs) + CSS_VIRTUAL_SUFFIX" \
+          --replace-fail \
+            "const fileId = virtualId.slice(CSS_VIRTUAL_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length)" \
+            "const fileId = resolvePath(virtualId.slice(CSS_VIRTUAL_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length))" \
+          --replace-fail \
+            "const fileId = virtualId.slice(INLINE_CSS_VIRTUAL_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length)" \
+            "const fileId = resolvePath(virtualId.slice(INLINE_CSS_VIRTUAL_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length))" \
+          --replace-fail \
+            "const fileId = virtualId.slice(GLOBAL_CSS_VIRTUAL_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length)" \
+            "const fileId = resolvePath(virtualId.slice(GLOBAL_CSS_VIRTUAL_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length))"
 
-    # The DevTools frontend build has the same problem: its CSS virtual ids
-    # embed the absolute build path in rolldown's region comments. Keep them
-    # relative to the frontend root and resolve them again on load.
-    substituteInPlace packages/experimental/inspector/scripts/devtools/vite.ts \
-      --replace-fail \
-        'return `''${VIRTUAL}css:''${file.slice(0, -3)}.mjs`' \
-        'return `''${VIRTUAL}css:''${sourcePath.slice(0, -3)}.mjs`' \
-      --replace-fail \
-        'const path = id.slice(`''${VIRTUAL}css:`.length, -4)' \
-        'const path = join(front, id.slice(`''${VIRTUAL}css:`.length, -4))'
+        # The DevTools frontend build has the same problem: its CSS virtual ids
+        # embed the absolute build path in rolldown's region comments. Keep them
+        # relative to the frontend root and resolve them again on load.
+        substituteInPlace packages/experimental/inspector/scripts/devtools/vite.ts \
+          --replace-fail \
+            'return `''${VIRTUAL}css:''${file.slice(0, -3)}.mjs`' \
+            'return `''${VIRTUAL}css:''${sourcePath.slice(0, -3)}.mjs`' \
+          --replace-fail \
+            'const path = id.slice(`''${VIRTUAL}css:`.length, -4)' \
+            'const path = join(front, id.slice(`''${VIRTUAL}css:`.length, -4))'
 
-    # The primary-runtime staging directory contains the extracted Python
-    # distribution's read-only directories, which Node's recursive rmSync
-    # cannot unlink; GNU rm chmods them before removing.
-    substituteInPlace scripts/primary-runtime/prepare.ts \
-      --replace-fail \
-        "rmSync(staging, { recursive: true, force: true })" \
-        "execFileSync('rm', ['-rf', staging])"
-  '';
+        # The primary-runtime staging directory contains the extracted Python
+        # distribution's read-only directories, which Node's recursive rmSync
+        # cannot unlink; GNU rm chmods them before removing.
+        substituteInPlace scripts/primary-runtime/prepare.ts \
+          --replace-fail \
+            "rmSync(staging, { recursive: true, force: true })" \
+            "execFileSync('rm', ['-rf', staging])"
+      '';
 
-  postBuild = (old.postBuild or "") + ''
-    # Native system payload: static Landlock launcher plus glibc/musl flock
-    # addons for @deepseek-ai/node-addon-system.
-    pnpm --dir native/system run build:native
+    postBuild =
+      (old.postBuild or "")
+      + ''
+        # Native system payload: static Landlock launcher plus glibc/musl flock
+        # addons for @deepseek-ai/node-addon-system.
+        pnpm --dir native/system run build:native
 
-    # Assemble the Desktop primary runtime (official Node/Python + locked
-    # wheels) from pre-fetched assets: preparePrimaryRuntime reads the download
-    # cache by sha256, so the sandbox needs no network.
-    primaryCache="$NIX_BUILD_TOP/dsh-primary-cache"
-    primaryOut="$NIX_BUILD_TOP/dsh-primary-out"
-    mkdir -p "$primaryCache" "$primaryOut"
-    cp ${primaryNodeAsset} "$primaryCache/${primaryLock.nodeSha256}"
-    cp ${primaryPythonAsset} "$primaryCache/${primaryLock.pythonSha256}"
-    ${lib.concatMapStrings (wheel: ''
-      cp ${wheel.asset} "$primaryCache/${wheel.sha256}"
-    '') primaryWheelAssets}
-    chmod u+w "$primaryCache"/*
+        # Assemble the Desktop primary runtime (official Node/Python + locked
+        # wheels) from pre-fetched assets: preparePrimaryRuntime reads the download
+        # cache by sha256, so the sandbox needs no network.
+        primaryCache="$NIX_BUILD_TOP/dsh-primary-cache"
+        primaryOut="$NIX_BUILD_TOP/dsh-primary-out"
+        mkdir -p "$primaryCache" "$primaryOut"
+        cp ${primaryNodeAsset} "$primaryCache/${primaryLock.nodeSha256}"
+        cp ${primaryPythonAsset} "$primaryCache/${primaryLock.pythonSha256}"
+        ${lib.concatMapStrings (wheel: ''
+            cp ${wheel.asset} "$primaryCache/${wheel.sha256}"
+          '')
+          primaryWheelAssets}
+        chmod u+w "$primaryCache"/*
 
-    cat > prepare-primary-runtime.mjs <<'EOF'
-    import { preparePrimaryRuntime } from './scripts/primary-runtime/prepare.ts'
+        cat > prepare-primary-runtime.mjs <<'EOF'
+        import { preparePrimaryRuntime } from './scripts/primary-runtime/prepare.ts'
 
-    await preparePrimaryRuntime({
-      target: process.argv[5],
-      output: process.argv[2],
-      cache: process.argv[3],
-      version: process.argv[4],
-    })
-    EOF
-    ${lib.getExe nodejs_24} --import tsx/esm prepare-primary-runtime.mjs "$primaryOut" "$primaryCache" ${old.version} ${runtimeTarget}
-    rm -f prepare-primary-runtime.mjs prepare-primary-runtime.mjs.tsbuildinfo
-  '';
+        await preparePrimaryRuntime({
+          target: process.argv[5],
+          output: process.argv[2],
+          cache: process.argv[3],
+          version: process.argv[4],
+        })
+        EOF
+        ${lib.getExe nodejs_24} --import tsx/esm prepare-primary-runtime.mjs "$primaryOut" "$primaryCache" ${old.version} ${runtimeTarget}
+        rm -f prepare-primary-runtime.mjs prepare-primary-runtime.mjs.tsbuildinfo
+      '';
 
-  postInstall = ''
-    desktop="$out/libexec/dsh-desktop"
-    mkdir -p "$desktop"
-    cp -r "$NIX_BUILD_TOP/dsh-primary-out/primary-runtime" "$desktop/primary-runtime"
-    chmod -R u+w "$desktop"
+    postInstall = ''
+      desktop="$out/libexec/dsh-desktop"
+      mkdir -p "$desktop"
+      cp -r "$NIX_BUILD_TOP/dsh-primary-out/primary-runtime" "$desktop/primary-runtime"
+      chmod -R u+w "$desktop"
 
-    # Upstream's Node/Python payloads expect a system loader; patch them for
-    # the Nix store. Python's `python`/`python3` are relative symlinks to the
-    # versioned binary, so only patch the regular file.
-    patchelf --set-interpreter ${stdenv.cc.bintools.dynamicLinker} \
-      --set-rpath ${runtimeLibPath} \
-      "$desktop/primary-runtime/dependencies/node/bin/node"
-    for pythonBin in "$desktop"/primary-runtime/dependencies/python/bin/python3.*; do
-      case "$pythonBin" in
-        *-config) continue ;;
-      esac
-      if [ -f "$pythonBin" ] && [ ! -L "$pythonBin" ]; then
-        patchelf --set-interpreter ${stdenv.cc.bintools.dynamicLinker} \
-          --add-rpath ${runtimeLibPath} \
-          "$pythonBin"
+      # Upstream's Node/Python payloads expect a system loader; patch them for
+      # the Nix store. Python's `python`/`python3` are relative symlinks to the
+      # versioned binary, so only patch the regular file.
+      patchelf --set-interpreter ${stdenv.cc.bintools.dynamicLinker} \
+        --set-rpath ${runtimeLibPath} \
+        "$desktop/primary-runtime/dependencies/node/bin/node"
+      for pythonBin in "$desktop"/primary-runtime/dependencies/python/bin/python3.*; do
+        case "$pythonBin" in
+          *-config) continue ;;
+        esac
+        if [ -f "$pythonBin" ] && [ ! -L "$pythonBin" ]; then
+          patchelf --set-interpreter ${stdenv.cc.bintools.dynamicLinker} \
+            --add-rpath ${runtimeLibPath} \
+            "$pythonBin"
+        fi
+      done
+
+      # Runtime descriptor validated by the desktop project manager. The shell
+      # runs unpackaged here, so the recorded Node version is informational.
+      DESKTOP_VERSION=${old.version} \
+      BUNDLED_NODE_VERSION=${lock.nodeVersion} \
+      ${lib.getExe nodejs_24} - "$out" <<'NODE'
+      const { readFileSync, writeFileSync } = require('node:fs')
+      const out = process.argv[2]
+      const version = process.env.DESKTOP_VERSION
+      const pnpmVersion = JSON.parse(
+        readFileSync(out + '/libexec/dsh/apps/desktop/node_modules/pnpm/package.json', 'utf8')).version
+      const release = {
+        schemaVersion: 1,
+        version,
+        hostProtocolVersion: ${toString desktopProtocolVersion},
+        nodeVersion: process.env.BUNDLED_NODE_VERSION,
+        pnpmVersion,
+      }
+      const sharedPackages = ['@deepseek-ai/dsh', '@deepseek-ai/dsh-desktop-host'].map((name) => ({
+        name,
+        version,
+        path: 'node_modules/' + name,
+      }))
+      writeFileSync(out + '/libexec/dsh/desktop-runtime.json',
+        JSON.stringify({ schemaVersion: 1, release, platform: 'linux', arch: '${runtimeArch}', sharedPackages, files: [] }, null, 2) + '\n')
+      NODE
+
+      makeWrapper ${lib.getExe' electron_44 "electron"} $out/bin/dsh-desktop \
+        --add-flags "$out/libexec/dsh/apps/desktop" \
+        --set DSH_DESKTOP_DSH_DIR "$out/libexec/dsh" \
+        --set DSH_DESKTOP_PRIMARY_RUNTIME_DIR "$desktop/primary-runtime" \
+        --prefix LD_LIBRARY_PATH : ${runtimeLibPath}
+
+      install -Dm644 "$out/libexec/dsh/apps/desktop/resources/icon.png" \
+        "$out/share/icons/hicolor/512x512/apps/dsh-desktop.png"
+      mkdir -p "$out/share/applications"
+      cat > "$out/share/applications/dsh-desktop.desktop" <<'EOF'
+      [Desktop Entry]
+      Type=Application
+      Name=DeepSeek Harness
+      Comment=DeepSeek Harness AI agent desktop client
+      Exec=dsh-desktop %U
+      Icon=dsh-desktop
+      Terminal=false
+      Categories=Development;Utility;
+      Keywords=DeepSeek;Harness;AI;Agent;
+      EOF
+
+      # sharp: rebuild its native addon for Electron instead of shipping the
+      # prebuilt Node binding.
+      #
+      # The prebuilt addon links a libvips that statically embeds its own GLib.
+      # Electron already links Nix GLib/GObject, so the two GObject type systems
+      # interpose: image work in the desktop host (a metadata/raw decode such as
+      # attachment normalization) unrefs a GObject through the wrong type system
+      # and the host dies with SIGSEGV. Rebuilding the addon from source against
+      # Nix libvips, which links the same GLib Electron does, keeps one type
+      # system. The loader prefers sharp/src/build/Release over @img.
+      sharpPackage="$(find "$out/libexec/dsh/node_modules/.pnpm" -path '*/node_modules/sharp/package.json' -print -quit)"
+      nodeAddonApi="$(dirname "$(find "$out/libexec/dsh/node_modules/.pnpm" -path '*/node_modules/node-addon-api/package.json' -print -quit)")"
+      if [ -z "$sharpPackage" ] || [ "$nodeAddonApi" = "." ]; then
+        echo "deepseek-harness: sharp or node-addon-api is missing from the pnpm store" >&2
+        exit 1
       fi
-    done
+      sharpDir="$(dirname "$sharpPackage")"
+      # pnpm keeps sharp's dependencies (semver, detect-libc, @img) as siblings in
+      # its virtual store, so copy that directory and build inside it.
+      sharpStore="$(dirname "$sharpDir")"
+      sharpVersion="$(${lib.getExe nodejs_24} -p "require('$sharpDir/package.json').version")"
+      sharpBuild="$NIX_BUILD_TOP/sharp-build"
+      rm -rf "$sharpBuild"
+      mkdir -p "$sharpBuild"
+      cp -rL "$sharpStore" "$sharpBuild/node_modules"
+      chmod -R u+w "$sharpBuild"
+      ln -sfn "$nodeAddonApi" "$sharpBuild/node_modules/node-addon-api"
+      (
+        cd "$sharpBuild/node_modules/sharp"
+        PATH="${lib.getBin nodejs_24}/bin:$PATH" \
+          SHARP_FORCE_GLOBAL_LIBVIPS=1 \
+          npm_config_nodedir=${electron_44.headers} \
+          PKG_CONFIG_PATH="${lib.getDev vips}/lib/pkgconfig:${lib.getDev glib}/lib/pkgconfig''${PKG_CONFIG_PATH:+:''${PKG_CONFIG_PATH}}" \
+          node-gyp rebuild --directory=src --jobs="$NIX_BUILD_CORES"
+      )
+      install -Dm755 "$sharpBuild/node_modules/sharp/src/build/Release/sharp-${runtimeTarget}-$sharpVersion.node" \
+        "$sharpDir/src/build/Release/sharp-${runtimeTarget}-$sharpVersion.node"
+      patchelf --set-rpath "${
+        lib.makeLibraryPath [vips glib glibc stdenv.cc.cc.lib zlib]
+      }" "$sharpDir/src/build/Release/sharp-${runtimeTarget}-$sharpVersion.node"
 
-    # Runtime descriptor validated by the desktop project manager. The shell
-    # runs unpackaged here, so the recorded Node version is informational.
-    DESKTOP_VERSION=${old.version} \
-    BUNDLED_NODE_VERSION=${lock.nodeVersion} \
-    ${lib.getExe nodejs_24} - "$out" <<'NODE'
-    const { readFileSync, writeFileSync } = require('node:fs')
-    const out = process.argv[2]
-    const version = process.env.DESKTOP_VERSION
-    const pnpmVersion = JSON.parse(
-      readFileSync(out + '/libexec/dsh/apps/desktop/node_modules/pnpm/package.json', 'utf8')).version
-    const release = {
-      schemaVersion: 1,
-      version,
-      hostProtocolVersion: ${toString desktopProtocolVersion},
-      nodeVersion: process.env.BUNDLED_NODE_VERSION,
-      pnpmVersion,
-    }
-    const sharedPackages = ['@deepseek-ai/dsh', '@deepseek-ai/dsh-desktop-host'].map((name) => ({
-      name,
-      version,
-      path: 'node_modules/' + name,
-    }))
-    writeFileSync(out + '/libexec/dsh/desktop-runtime.json',
-      JSON.stringify({ schemaVersion: 1, release, platform: 'linux', arch: '${runtimeArch}', sharedPackages, files: [] }, null, 2) + '\n')
-    NODE
+      # Second desktop entry: the same shell, running the dsh-superagent profile
+      # declared by modules/home/dsh.nix. The shell hardcodes
+      # DSH_HOME/profiles/desktop for the profile and its lock; honour a profile
+      # name from the environment so one shell can serve either profile.
+      substituteInPlace "$out/libexec/dsh/apps/desktop/lib/main.js" \
+        --replace-fail \
+          'join(dshHome, "profiles", "desktop")' \
+          'join(dshHome, "profiles", process.env.DSH_DESKTOP_PROFILE ?? "desktop")'
 
-    makeWrapper ${lib.getExe' electron_44 "electron"} $out/bin/dsh-desktop \
-      --add-flags "$out/libexec/dsh/apps/desktop" \
-      --set DSH_DESKTOP_DSH_DIR "$out/libexec/dsh" \
-      --set DSH_DESKTOP_PRIMARY_RUNTIME_DIR "$desktop/primary-runtime" \
-      --prefix LD_LIBRARY_PATH : ${runtimeLibPath}
+      # The two windows must be able to exist at once, so this entry gets its own
+      # Electron user-data directory (the single-instance lock is per user-data),
+      # and it retires a legacy tmux superagent service before starting, because
+      # the state directory admits one orchestrator.
+      cat > "$out/bin/dsh-superagent-desktop" <<EOF
+      #!${stdenv.shell}
+      if command -v tmux >/dev/null 2>&1 && tmux has-session -t dsh-superagent 2>/dev/null; then
+        tmux kill-session -t dsh-superagent || true
+        sleep 3
+      fi
+      export DSH_DESKTOP_PROFILE=superagent
+      exec "$out/bin/dsh-desktop" --user-data-dir="\$HOME/.config/@deepseek-ai/dsh-desktop-superagent" "\$@"
+      EOF
+      chmod 755 "$out/bin/dsh-superagent-desktop"
 
-    install -Dm644 "$out/libexec/dsh/apps/desktop/resources/icon.png" \
-      "$out/share/icons/hicolor/512x512/apps/dsh-desktop.png"
-    mkdir -p "$out/share/applications"
-    cat > "$out/share/applications/dsh-desktop.desktop" <<'EOF'
-    [Desktop Entry]
-    Type=Application
-    Name=DeepSeek Harness
-    Comment=DeepSeek Harness AI agent desktop client
-    Exec=dsh-desktop %U
-    Icon=dsh-desktop
-    Terminal=false
-    Categories=Development;Utility;
-    Keywords=DeepSeek;Harness;AI;Agent;
-    EOF
+      cat > "$out/share/applications/dsh-superagent-desktop.desktop" <<EOF
+      [Desktop Entry]
+      Type=Application
+      Name=DeepSeek Superagent
+      Comment=DeepSeek Harness desktop client on the dsh-superagent profile
+      Exec=dsh-superagent-desktop %U
+      Icon=dsh-desktop
+      Terminal=false
+      Categories=Development;Utility;
+      Keywords=DeepSeek;Harness;Superagent;AI;Agent;
+      EOF
+    '';
 
-    # sharp: rebuild its native addon for Electron instead of shipping the
-    # prebuilt Node binding.
-    #
-    # The prebuilt addon links a libvips that statically embeds its own GLib.
-    # Electron already links Nix GLib/GObject, so the two GObject type systems
-    # interpose: image work in the desktop host (a metadata/raw decode such as
-    # attachment normalization) unrefs a GObject through the wrong type system
-    # and the host dies with SIGSEGV. Rebuilding the addon from source against
-    # Nix libvips, which links the same GLib Electron does, keeps one type
-    # system. The loader prefers sharp/src/build/Release over @img.
-    sharpPackage="$(find "$out/libexec/dsh/node_modules/.pnpm" -path '*/node_modules/sharp/package.json' -print -quit)"
-    nodeAddonApi="$(dirname "$(find "$out/libexec/dsh/node_modules/.pnpm" -path '*/node_modules/node-addon-api/package.json' -print -quit)")"
-    if [ -z "$sharpPackage" ] || [ "$nodeAddonApi" = "." ]; then
-      echo "deepseek-harness: sharp or node-addon-api is missing from the pnpm store" >&2
-      exit 1
-    fi
-    sharpDir="$(dirname "$sharpPackage")"
-    # pnpm keeps sharp's dependencies (semver, detect-libc, @img) as siblings in
-    # its virtual store, so copy that directory and build inside it.
-    sharpStore="$(dirname "$sharpDir")"
-    sharpVersion="$(${lib.getExe nodejs_24} -p "require('$sharpDir/package.json').version")"
-    sharpBuild="$NIX_BUILD_TOP/sharp-build"
-    rm -rf "$sharpBuild"
-    mkdir -p "$sharpBuild"
-    cp -rL "$sharpStore" "$sharpBuild/node_modules"
-    chmod -R u+w "$sharpBuild"
-    ln -sfn "$nodeAddonApi" "$sharpBuild/node_modules/node-addon-api"
-    (
-      cd "$sharpBuild/node_modules/sharp"
-      PATH="${lib.getBin nodejs_24}/bin:$PATH" \
-        SHARP_FORCE_GLOBAL_LIBVIPS=1 \
-        npm_config_nodedir=${electron_44.headers} \
-        PKG_CONFIG_PATH="${lib.getDev vips}/lib/pkgconfig:${lib.getDev glib}/lib/pkgconfig''${PKG_CONFIG_PATH:+:''${PKG_CONFIG_PATH}}" \
-        node-gyp rebuild --directory=src --jobs="$NIX_BUILD_CORES"
-    )
-    install -Dm755 "$sharpBuild/node_modules/sharp/src/build/Release/sharp-${runtimeTarget}-$sharpVersion.node" \
-      "$sharpDir/src/build/Release/sharp-${runtimeTarget}-$sharpVersion.node"
-    patchelf --set-rpath "${
-      lib.makeLibraryPath [vips glib glibc stdenv.cc.cc.lib zlib]
-    }" "$sharpDir/src/build/Release/sharp-${runtimeTarget}-$sharpVersion.node"
+    installCheckPhase =
+      old.installCheckPhase
+      + ''
+        app="$out/libexec/dsh"
+        desktop="$out/libexec/dsh-desktop/primary-runtime"
 
-    # Second desktop entry: the same shell, running the dsh-superagent profile
-    # declared by modules/home/dsh.nix. The shell hardcodes
-    # DSH_HOME/profiles/desktop for the profile and its lock; honour a profile
-    # name from the environment so one shell can serve either profile.
-    substituteInPlace "$out/libexec/dsh/apps/desktop/lib/main.js" \
-      --replace-fail \
-        'join(dshHome, "profiles", "desktop")' \
-        'join(dshHome, "profiles", process.env.DSH_DESKTOP_PROFILE ?? "desktop")'
+        test -x "$out/bin/dsh-desktop"
+        test -x "$out/bin/dsh-superagent-desktop"
+        test -f "$out/share/applications/dsh-superagent-desktop.desktop"
+        grep -Fq 'process.env.DSH_DESKTOP_PROFILE ?? "desktop"' "$app/apps/desktop/lib/main.js"
+        test -f "$app/desktop-runtime.json"
+        test -f "$desktop/runtime.json"
 
-    # The two windows must be able to exist at once, so this entry gets its own
-    # Electron user-data directory (the single-instance lock is per user-data),
-    # and it retires a legacy tmux superagent service before starting, because
-    # the state directory admits one orchestrator.
-    cat > "$out/bin/dsh-superagent-desktop" <<EOF
-    #!${stdenv.shell}
-    if command -v tmux >/dev/null 2>&1 && tmux has-session -t dsh-superagent 2>/dev/null; then
-      tmux kill-session -t dsh-superagent || true
-      sleep 3
-    fi
-    export DSH_DESKTOP_PROFILE=superagent
-    exec "$out/bin/dsh-desktop" --user-data-dir="\$HOME/.config/@deepseek-ai/dsh-desktop-superagent" "\$@"
-    EOF
-    chmod 755 "$out/bin/dsh-superagent-desktop"
+        "$desktop/dependencies/node/bin/node" -e 'process.exit(0)'
+        LD_LIBRARY_PATH=${runtimeLibPath} \
+          "$desktop/dependencies/python/bin/python3" -I -B -c \
+            'import numpy, pandas, docx, pptx, openpyxl, lxml, PIL'
+        "$desktop/dependencies/node/bin/node" "$desktop/dependencies/pnpm/bin/pnpm.mjs" --version
 
-    cat > "$out/share/applications/dsh-superagent-desktop.desktop" <<EOF
-    [Desktop Entry]
-    Type=Application
-    Name=DeepSeek Superagent
-    Comment=DeepSeek Harness desktop client on the dsh-superagent profile
-    Exec=dsh-superagent-desktop %U
-    Icon=dsh-desktop
-    Terminal=false
-    Categories=Development;Utility;
-    Keywords=DeepSeek;Harness;Superagent;AI;Agent;
-    EOF
-  '';
+        native="$app/native/system/packages/${runtimeTarget}/bin"
+        test -x "$native/landlock-run"
+        "$native/landlock-run" --probe | grep -Eq '^landlock: (fully|partially) enforced$'
+        test -f "$native/glibc/system.node"
+        test -f "$native/musl/system.node"
+      '';
 
-  installCheckPhase = old.installCheckPhase + ''
-    app="$out/libexec/dsh"
-    desktop="$out/libexec/dsh-desktop/primary-runtime"
-
-    test -x "$out/bin/dsh-desktop"
-    test -x "$out/bin/dsh-superagent-desktop"
-    test -f "$out/share/applications/dsh-superagent-desktop.desktop"
-    grep -Fq 'process.env.DSH_DESKTOP_PROFILE ?? "desktop"' "$app/apps/desktop/lib/main.js"
-    test -f "$app/desktop-runtime.json"
-    test -f "$desktop/runtime.json"
-
-    "$desktop/dependencies/node/bin/node" -e 'process.exit(0)'
-    LD_LIBRARY_PATH=${runtimeLibPath} \
-      "$desktop/dependencies/python/bin/python3" -I -B -c \
-        'import numpy, pandas, docx, pptx, openpyxl, lxml, PIL'
-    "$desktop/dependencies/node/bin/node" "$desktop/dependencies/pnpm/bin/pnpm.mjs" --version
-
-    native="$app/native/system/packages/${runtimeTarget}/bin"
-    test -x "$native/landlock-run"
-    "$native/landlock-run" --probe | grep -Eq '^landlock: (fully|partially) enforced$'
-    test -f "$native/glibc/system.node"
-    test -f "$native/musl/system.node"
-  '';
-
-  # The bundled Node/Python binaries are patched by hand in postInstall; the
-  # default strip/patchELF pass corrupts the official Node binary.
-  dontPatchELF = true;
-  dontStrip = true;
-  dontPatchShebangs = true;
-})
-
+    # The bundled Node/Python binaries are patched by hand in postInstall; the
+    # default strip/patchELF pass corrupts the official Node binary.
+    dontPatchELF = true;
+    dontStrip = true;
+    dontPatchShebangs = true;
+  })
 # ---------------------------------------------------------------------------
 # Old source-based implementation (kept for reference; superseded by the
 # nixpkgs-based derivation above). Do not edit.
@@ -1037,3 +1044,4 @@ in {
 #     ];
 #   };
 # })
+

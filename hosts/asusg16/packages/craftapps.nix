@@ -52,18 +52,22 @@ in {
     # `linkFonts` (default) wires /usr/share/fonts, which the apps' text
     # tools require instead of fontconfig.
 
-    apps = lib.mapAttrs (name: pin: {
-      package = buildApp {
-        name = name;
-        info = meta.${name} // {
-          inherit (pin) version;
-          tag = "v${pin.version}";
-          sources."x86_64-linux" = {
-            url = "https://github.com/${meta.${name}.repo}/releases/download/v${pin.version}/${name}-${pin.version}-linux-x86_64.tar.gz";
-            inherit (pin) hash;
-          };
+    apps =
+      lib.mapAttrs (name: pin: {
+        package = buildApp {
+          name = name;
+          info =
+            meta.${name}
+            // {
+              inherit (pin) version;
+              tag = "v${pin.version}";
+              sources."x86_64-linux" = {
+                url = "https://github.com/${meta.${name}.repo}/releases/download/v${pin.version}/${name}-${pin.version}-linux-x86_64.tar.gz";
+                inherit (pin) hash;
+              };
+            };
         };
-      };
-    }) pins;
+      })
+      pins;
   };
 }

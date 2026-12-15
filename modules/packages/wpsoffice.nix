@@ -1,4 +1,9 @@
-{pkgs, config, lib, ...}: let
+{
+  pkgs,
+  config,
+  lib,
+  ...
+}: let
   wps-wrapped = pkgs.symlinkJoin {
     name = "wpsoffice-cn-zh";
     paths = [pkgs.wpsoffice-cn];
@@ -23,11 +28,13 @@ in {
   nixpkgs.overlays = [
     (final: prev: {
       wpsoffice-cn = prev.wpsoffice-cn.overrideAttrs (old: {
-        postInstall = (old.postInstall or "") + ''
-          rm -f $out/opt/kingsoft/wps-office/office6/wpscloudsvr
-          printf '#!/bin/sh\nexit 0\n' > $out/opt/kingsoft/wps-office/office6/wpscloudsvr
-          chmod +x $out/opt/kingsoft/wps-office/office6/wpscloudsvr
-        '';
+        postInstall =
+          (old.postInstall or "")
+          + ''
+            rm -f $out/opt/kingsoft/wps-office/office6/wpscloudsvr
+            printf '#!/bin/sh\nexit 0\n' > $out/opt/kingsoft/wps-office/office6/wpscloudsvr
+            chmod +x $out/opt/kingsoft/wps-office/office6/wpscloudsvr
+          '';
       });
     })
   ];

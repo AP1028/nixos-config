@@ -379,3 +379,6 @@ Override the root with `REIMS_VGPU_VM_DIR=... reims-vgpu-boot ...`; every
 - Disk only grows: there is no `discard=unmap` on the drives, so guest-side
   deletes do not shrink the qcow2. Shut down and run
   `qemu-img convert -O qcow2 macos.img macos-shrunk.img` to reclaim.
+
+> **Archived:** historical Reims vGPU investigation; the experiment was dropped.
+> Code is retained in [`packages/reims-vgpu`](../../packages/reims-vgpu).

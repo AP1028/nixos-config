@@ -6,7 +6,7 @@ right one. Companion to [`reims-vgpu-black-3d-scene.md`](./reims-vgpu-black-3d-s
 (the investigation) and [`reims-vgpu-code-assessment.md`](./reims-vgpu-code-assessment.md)
 (the patch audit and the Star Birds cycles).
 
-The one-cycle entry point is [`scripts/reims-game-test.sh`](../scripts/reims-game-test.sh).
+The one-cycle entry point is [`scripts/reims-game-test.sh`](../../scripts/reims-game-test.sh).
 Read this file when the cycle needs to change, not just run.
 
 ---
