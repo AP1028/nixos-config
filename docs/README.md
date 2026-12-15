@@ -1,6 +1,6 @@
 # Documentation
 
-Runbooks and reports for this configuration. For installation, checks, and
+Runbooks and archived reports for this configuration. For installation, checks, and
 input updates, start with the [root README](../README.md).
 
 ## Current guides
@@ -15,11 +15,6 @@ input updates, start with the [root README](../README.md).
 - [USC VPN with OpenConnect SSO](usc-vpn-openconnect-sso.md) — VPN login
   setup.
 - [VPN split-tunnel setup](vpn-split-tunnel.md) — routing and DNS layout.
-
-## Technical reports
-
-- [Qwen3.8-27B vLLM on 2× RTX 2080 Ti](qwen3.8-27b-vllm-2080ti-report.md) —
-  serving and performance notes for `nixos-gpu-host`.
 
 ## Archived experiments
 
@@ -45,8 +40,6 @@ The Reims vGPU code itself is retained under
 
 ## Component manuals
 
-- [`hosts/nixos-gpu-host/vllm-manager/README.md`](../hosts/nixos-gpu-host/vllm-manager/README.md)
-- [`hosts/nixos-gpu-host/vllm-qwen/README.md`](../hosts/nixos-gpu-host/vllm-qwen/README.md)
 - [`packages/ysm-java/README.md`](../packages/ysm-java/README.md)
 - [`scripts/attic/README.md`](../scripts/attic/README.md)
 - [`vms/macos/README.md`](../vms/macos/README.md)

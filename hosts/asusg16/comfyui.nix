@@ -5,8 +5,7 @@
   ...
 }: {
   imports = [
-    # Same shared comfyui-nix module used by nixos-gpu-host, but for the
-    # RTX 5080 Mobile (Blackwell, sm_120).
+    # Shared comfyui-nix module for the RTX 5080 Mobile (Blackwell, sm_120).
     #
     # MiniMax H3 (omni-modal video, native stereo audio): needs ComfyUI
     # 0.30+ native nodes (merged upstream Aug 3 2026) — comfyui-nix pins

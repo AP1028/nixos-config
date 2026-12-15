@@ -10,7 +10,7 @@ share host-agnostic modules under `modules/`.
 | --- | --- | --- |
 | `asusg16` | x86_64, RTX 5080 Mobile | Daily-driver workstation; gaming, creative apps, iGPU SR-IOV, and the ASUS ROG hardware setup |
 | `macbook` | aarch64, Apple Silicon (Asahi) | NixOS-on-Apple-Silicon laptop; Cadence/FEX, Waydroid, Steam, Bottles |
-| `nixos-gpu-host` | x86_64, 2× RTX 2080 Ti | GPU workloads: vLLM serving via `vllm-manager`, ComfyUI |
+| `nixos-gpu-host` | x86_64, 2× RTX 2080 Ti | Minimal GPU compute base with NVIDIA/CUDA; no hosted services |
 | `nixos-service-vm` | x86_64 VM | Game servers (Factorio, JZMF, HelloNeo) |
 | `nixos-git-vm` | x86_64 VM | Gitea |
 | `nixos-webapp-vm` | x86_64 VM | Public-facing nginx reverse proxy with TLS |
@@ -154,11 +154,8 @@ Keep unrelated edits out of the checkout when rebuilding a machine.
 
 ## Documentation
 
-- [Documentation index](docs/README.md) — current runbooks, technical reports,
-  and archived experiments.
+- [Documentation index](docs/README.md) — current runbooks and archived experiments.
 - Component manuals:
-  [vllm-manager](hosts/nixos-gpu-host/vllm-manager/README.md),
-  [vllm-qwen](hosts/nixos-gpu-host/vllm-qwen/README.md),
   [YSM Java](packages/ysm-java/README.md),
   [archived scripts](scripts/attic/README.md),
   [macOS VM notes](vms/macos/README.md).

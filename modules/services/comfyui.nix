@@ -1,5 +1,5 @@
-# Shared ComfyUI service setup, used by nixos-gpu-host (2x 2080 Ti) and
-# asusg16 (RTX 5080 Mobile, Blackwell). Hosts pass enable/dataDir/listen/etc.
+# Shared ComfyUI service setup, used by asusg16 (RTX 5080 Mobile, Blackwell).
+# Hosts pass enable/dataDir/listen/etc.
 {
   inputs,
   lib,

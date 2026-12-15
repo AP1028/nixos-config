@@ -155,13 +155,6 @@
     };
 
     nixos-gpu-host-nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-    nixos-gpu-host-home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
-      inputs.nixpkgs.follows = "nixos-gpu-host-nixpkgs";
-    };
-    nixos-gpu-host-vscode-server = {
-      url = "github:nix-community/nixos-vscode-server";
-    };
 
     nixos-webapp-vm-nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
     nixos-webapp-vm-home-manager = {
@@ -235,7 +228,7 @@
     # so we download instead of building (and their test suites pass there).
     #
     # AI STACK PIN (2026-08): frozen to the exact revs that built the
-    # working gpu-host comfyui stack (torch/xformers/flash-attn CUDA kernel
+    # working ComfyUI stack (torch/xformers/flash-attn CUDA kernel
     # compiles take hours from source), so updates can never drag them into a
     # rebuild again. Bump deliberately by editing these two revs, re-running
     # `nix flake lock`, and re-applying the comfyui test-skip overrides from
@@ -372,11 +365,8 @@
         specialArgs = {inputs = hostInputs.nixos-gpu-host;};
         modules = [
           {nixpkgs.hostPlatform = "x86_64-linux";}
-          inputs.nixos-gpu-host-home-manager.nixosModules.home-manager
           ./hosts/nixos-gpu-host/hardware-configuration.nix
           ./hosts/nixos-gpu-host/default.nix
-
-          inputs.nixos-gpu-host-vscode-server.nixosModules.default
         ];
       };
 
