@@ -35,7 +35,7 @@ precision), using the upstream image with no source build.
 | Model revision (HF) | `640a1db97446ddd5e89d2b70ecd0297987192c93` |
 | Host GPU | 2× RTX 2080 Ti 22 GB (Turing, `sm_75`) |
 | Model context | 1M tokens (YaRN factor 4; trained at 256K; Strata flags 1M as experimental) |
-| Runtime options | text only, `VISION=off`, `DRAFTING=off`, `PARALLEL=1`, MTP off |
+| Runtime options | text profile `VISION=off`; vision profile `VISION=cpu`; `DRAFTING=off`, `PARALLEL=1`, MTP off |
 | Serving memory | ~85 GiB Docker memory at idle; ~21 GiB VRAM per GPU |
 
 The model is the ready-made NVFP4 pack that Strata installs for family
@@ -179,8 +179,8 @@ container uses the same GPUs; stop it first with `stop-vllm-qwen4`. After a
 reboot start only the runtime you want, then restart it with
 `run-strata-qwen38` or `run-vllm-qwen4`.
 
-The wrapper launches with `FAMILY=nvfp4`, `MODEL=NVFP4`, `VISION=off`,
-`DRAFTING=off`, `CONTEXT=1m`, `PARALLEL=1`, and
+The wrapper launches with `FAMILY=nvfp4`, `MODEL=NVFP4`,
+`VISION=${STRATA_VISION:-off}`, `DRAFTING=off`, `CONTEXT=1m`, `PARALLEL=1`, and
 `STRATA_PLE_AUTO_RAM=0`. The last variable makes the engine read the 51.2 GB
 PLE table directly instead of letting the residency policy lock it in RAM and
 later release it when the expert arena needs the memory. Before starting the
@@ -194,6 +194,46 @@ cache with `--kv-resident 32768`. While serving, Docker uses about 85 GiB of
 host memory and each GPU uses about 21 GiB of VRAM; after a 30K-token request
 the container's memory figure rose to about 99 GiB while the host still had
 about 36 GiB available.
+
+### Vision profile (CPU encoder)
+
+The control panel exposes a second Strata profile,
+`qwen3.8-flash-next-nvfp4-vision`, with the same 128 GB NVFP4 model and 1M
+context but Strata's vision encoder enabled on the CPU. It uses a separate
+data directory, `/home/tianyixia/models/strata-vision-data`, so the text-only
+and vision run configs do not overwrite each other. The model files in that
+directory are hardlinks to the same files (no extra disk space); the only new
+payload is the 0.9 GB `mmproj-Qwen3.8-Flash-Next-BF16.gguf` encoder.
+
+The vision config was generated with setup once:
+
+```bash
+docker run --rm --device nvidia.com/gpu=all --ulimit memlock=-1:-1 --shm-size 2g \
+  -e STRATA_CONTROL_INSTALL=1 -e STRATA_INSTALL_DIR=/data/install \
+  -e PYTHONNOUSERSITE=1 \
+  -v /home/tianyixia/models/strata-vision-data:/data \
+  --entrypoint /opt/strata/terminal/python/bin/python3 \
+  ghcr.io/niko1221/strata:0.2.32-cuda13 \
+  /opt/strata/terminal/setup.py --yes --no-start --family nvfp4 --model NVFP4 \
+  --context 1048576 --vision cpu --mtp off --drafter off --parallel 1 \
+  --data-dir /data/Strata-data
+```
+
+This writes `install/strata-nvfp4-nvfp4.json` with a `vision` section
+(`gpu: false`, `max_tokens: 300`, `threads: 16`) and appends `--vision` to the
+engine arguments. The wrapper selects it through profile env:
+`STRATA_VISION=cpu` and `STRATA_DATA_DIR=/home/tianyixia/models/strata-vision-data`.
+The control profile advertises `qwen3.8-flash-next-nvfp4-vision` and maps that
+public id to the backend's `qwen3.8-flash-next-nvfp4-nvfp4` through
+`backend_model` in model-control.
+
+The host has 48 threads (AMD EPYC 7F72), 125 GiB RAM and only ~1.3 GiB free VRAM
+per GPU while serving, so CPU vision is the appropriate reader here. A test
+image with the text `VISION TEST 42` and a red circle was encoded and read
+correctly through `/v1/chat/completions` on the vision profile; the request
+completed in about 4 seconds including generation. Keep the profile at
+`PARALLEL=1`; there is no swap and the 1M context already uses most of the
+host's RAM headroom.
 
 ## API
 

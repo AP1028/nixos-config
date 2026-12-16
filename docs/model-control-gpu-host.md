@@ -58,11 +58,19 @@ Profiles live in `hosts/nixos-gpu-host/model-control/default.nix` under
 | Profile id | Display name | Runtime | Served model name | Context | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `qwen3.8-flash-next-nvfp4` | Qwen3.8-Flash-Next NVFP4 | Strata | `qwen3.8-flash-next-nvfp4-nvfp4` | 1M | Default. 128 GB NVFP4 pack, 1M YaRN, text only, one request at a time. Startup about 100–150 s. |
+| `qwen3.8-flash-next-nvfp4-vision` | Qwen3.8-Flash-Next NVFP4 Vision | Strata | `qwen3.8-flash-next-nvfp4-vision` | 1M | Same model with Strata's 0.9 GB vision encoder on the host CPU; separate data dir, no extra VRAM. Images take seconds to encode. |
 | `qwen4-35b-a3b-nvfp4` | Qwen4-35B-A3B NVFP4 | vLLM | `qwen4-35b-a3b-nvfp4` | 1M | Text + image, TP=2, DFlash2/7, FP8 KV. Startup can take several minutes. |
+| `qwen4-35b-a3b-unbound-nvfp4` | Qwen4-35B-A3B Unbound NVFP4 | vLLM | `qwen4-35b-a3b-unbound-nvfp4` | 1M | `nokeepai/Qwen4-35B-A3B-Unbound-NVFP4` v1.4, same ModelOpt NVFP4 layout and DFlash2 draft. Selected with `MODEL_DIR`/`SERVED_NAME` overrides. |
 
 Each profile lists `capabilities` which the UI displays as chips. Other
 runtime-specific values can be passed through the optional `env` map; the
-vLLM profile uses it to set `PORT=9001`.
+vLLM profiles use it to set `PORT=9001` (and `MODEL_DIR`/`SERVED_NAME` for
+Unbound), while the vision Strata profile sets `STRATA_VISION=cpu` and
+`STRATA_DATA_DIR`. A profile can also set `backend_model` to expose a public
+`served_name` that differs from the backend's internal model name; the proxy
+rewrites JSON `model` fields to it after validation. The vision profile uses
+this to keep the same Strata backend model (`qwen3.8-flash-next-nvfp4-nvfp4`)
+while advertising its own public id.
 
 ### Runtime adapters
 
@@ -166,13 +174,15 @@ API** and use:
 | Base URL | `https://homeserver040322.ddns.net:18081/api/v1` |
 | API key | the key in `/var/lib/vllm-api-key` on `nixos-webapp-vm` |
 
-“Fetch available models” calls `GET /api/v1/models` and shows both configured
-ids with an `active` marker. Add the id that is currently active, for example
-`qwen3.8-flash-next-nvfp4-nvfp4`; when the control panel switches profiles,
-switch the selected id in the client to the newly active id. Requests naming
-the inactive id fail with HTTP 400 `model_not_running`. Current limitations:
-text-only input (the Strata profile has vision off), context window
-`1048576`, max output `65536` (the endpoint accepts up to `1048568`). DSH runs
+“Fetch available models” calls `GET /api/v1/models` and shows all four
+configured ids with an `active` marker. Add the id that is currently active,
+for example `qwen3.8-flash-next-nvfp4-nvfp4`; when the control panel switches
+profiles, switch the selected id in the client to the newly active id.
+Requests naming the inactive id fail with HTTP 400 `model_not_running`.
+Current limitations: the default Strata profile is text-only; the Strata
+vision profile and both Qwen4 profiles accept text and images. All profiles
+advertise a context window of `1048576` and max output `65536` (the endpoints
+accept up to `1048568`). DSH runs
 on Electron/Node, which does not consult the system CA store by default; on
 `asusg16`, `modules/security/lan-vllm-certs.nix` exports
 `NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt` system-wide for new
