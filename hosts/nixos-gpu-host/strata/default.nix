@@ -64,6 +64,18 @@
       exit 1
     fi
 
+    # A previous run leaves model pages in the page cache. With only about
+    # 50 GiB available, the 63 GiB expert arena can stall during allocation;
+    # dropping clean caches first made the wrapper start reliably.
+    sync
+    if [ "$(id -u)" -eq 0 ]; then
+      echo 3 >/proc/sys/vm/drop_caches
+    elif command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+      sudo -n sh -c 'echo 3 >/proc/sys/vm/drop_caches'
+    else
+      echo "WARNING: cannot drop page cache; if startup stalls, run: sudo sh -c 'sync; echo 3 >/proc/sys/vm/drop_caches'" >&2
+    fi
+
     "$DOCKER" run -d \
       --name "$CONTAINER" \
       --device nvidia.com/gpu=all \

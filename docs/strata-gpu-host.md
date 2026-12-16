@@ -181,12 +181,17 @@ The wrapper launches with `FAMILY=nvfp4`, `MODEL=NVFP4`, `VISION=off`,
 `DRAFTING=off`, `CONTEXT=1m`, `PARALLEL=1`, and
 `STRATA_PLE_AUTO_RAM=0`. The last variable makes the engine read the 51.2 GB
 PLE table directly instead of letting the residency policy lock it in RAM and
-later release it when the expert arena needs the memory. On this host Strata
-splits layers 0–23 on GPU 0 and 24–47 on GPU 1 and streams the KV cache with
-`--kv-resident 32768`. The first successful load took about 150 seconds.
-While serving, Docker uses about 85 GiB of host memory and each GPU uses about
-21 GiB of VRAM; after a 30K-token request the container's memory figure rose
-to about 99 GiB while the host still had about 36 GiB available.
+later release it when the expert arena needs the memory. Before starting the
+container the wrapper syncs and drops the Linux page cache when it has root or
+passwordless sudo; a previous run leaves model pages cached, and with only
+about 50 GiB available then, the 63 GiB expert arena stalled for minutes during
+allocation. With clean caches the wrapper load took about 90 seconds (the
+first successful load without the cache drop took about 150 seconds). On this
+host Strata splits layers 0–23 on GPU 0 and 24–47 on GPU 1 and streams the KV
+cache with `--kv-resident 32768`. While serving, Docker uses about 85 GiB of
+host memory and each GPU uses about 21 GiB of VRAM; after a 30K-token request
+the container's memory figure rose to about 99 GiB while the host still had
+about 36 GiB available.
 
 ## API
 
