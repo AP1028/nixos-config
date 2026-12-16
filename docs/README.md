@@ -15,6 +15,8 @@ input updates, start with the [root README](../README.md).
 - [USC VPN with OpenConnect SSO](usc-vpn-openconnect-sso.md) — VPN login
   setup.
 - [VPN split-tunnel setup](vpn-split-tunnel.md) — routing and DNS layout.
+- [Qwen4-35B-A3B on nixos-gpu-host](qwen4-gpu-host.md) — Turing tensor
+  unlock, Docker vLLM runtime, model weights, launch, and benchmark.
 
 ## Archived experiments
 

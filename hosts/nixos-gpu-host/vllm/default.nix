@@ -103,6 +103,102 @@
       echo "Stopped managed vLLM container(s)."
     fi
   '';
+
+  benchVllmQwen4 = pkgs.writeShellScriptBin "bench-vllm-qwen4" ''
+    set -euo pipefail
+    export PATH="/run/current-system/sw/bin:$PATH"
+
+    MODEL_DIR="''${MODEL_DIR:-${modelDir}}"
+    SERVED_NAME="''${SERVED_NAME:-qwen4-35b-a3b-nvfp4}"
+    PORT="''${PORT:-8000}"
+    VLLM_IMAGE="''${VLLM_DOCKER_IMAGE:-${vllmImage}}"
+    RUNTIME_ROOT="''${RUNTIME_ROOT:-/var/lib/vllm}"
+    LOG_DIR="''${LOG_DIR:-$RUNTIME_ROOT/run-logs}"
+    READ_TIMEOUT="''${BENCH_READ_TIMEOUT:-180}"
+    DOCKER="${pkgs.docker}/bin/docker"
+    HELPER="${vllmRuntime}/tools/profile_request.py"
+    STAMP=$(date +%Y%m%d-%H%M%S)
+    OUT="$LOG_DIR/bench-vllm-qwen4-$STAMP.jsonl"
+
+    mkdir -p "$LOG_DIR"
+    curl -fsS --max-time 10 "http://127.0.0.1:$PORT/health" >/dev/null || {
+      echo "ERROR: vLLM is not healthy at http://127.0.0.1:$PORT; start it with run-vllm-qwen4." >&2
+      exit 1
+    }
+    "$DOCKER" image inspect "$VLLM_IMAGE" >/dev/null 2>&1 || {
+      echo "ERROR: Docker image $VLLM_IMAGE is not local; pull it first." >&2
+      exit 1
+    }
+
+    run_sample() {
+      local prompt_tokens=$1
+      local gen_tokens=$2
+      local label=$3
+      local variant=$4
+      "$DOCKER" run --rm --network host \
+        --user "$(id -u):$(id -g)" \
+        --workdir /tmp \
+        --env HOME=/tmp \
+        --env HF_HOME=/tmp/hf \
+        --env HF_HUB_OFFLINE=1 \
+        --env TRANSFORMERS_OFFLINE=1 \
+        --mount "type=bind,source=$HELPER,target=/tmp/profile_request.py,readonly" \
+        --mount "type=bind,source=$MODEL_DIR,target=$MODEL_DIR,readonly" \
+        --entrypoint python3 "$VLLM_IMAGE" /tmp/profile_request.py \
+        --model-dir "$MODEL_DIR" --served-name "$SERVED_NAME" \
+        --base-url "http://127.0.0.1:$PORT/v1" --endpoint completions \
+        --prompt-tokens "$prompt_tokens" --gen-tokens "$gen_tokens" \
+        --label "$label" --prompt-variant "$variant" --out /dev/null \
+        --ignore-eos --repeat-text " 1 2 3 4" --read-timeout "$READ_TIMEOUT"
+    }
+
+    parse_result() {
+      local result=$1
+      printf '%s\n' "$result" |
+        jq -er 'select(.prefill_tok_s != null and .decode_tok_s != null) |
+          [.prefill_tok_s, .decode_tok_s] | @tsv' ||
+        {
+          printf '%s\n' "$result" >&2
+          echo "ERROR: benchmark helper did not return prefill/decode throughput." >&2
+          exit 1
+        }
+    }
+
+    record() {
+      local result=$1
+      printf '%s\n' "$result" >> "$OUT"
+      printf '%s\n' "$result"
+    }
+
+    echo "Warming up with 4K/128..."
+    result=$(run_sample 4096 128 "warmup-$STAMP" "warmup-$STAMP")
+    record "$result" >/dev/null
+
+    prefill_values=()
+    decode_values=()
+    for i in 1 2 3; do
+      echo "Running 4K/128 sample $i/3..."
+      result=$(run_sample 4096 128 "4k-128-$i" "bench-$STAMP-$i")
+      record "$result" >/dev/null
+      values=$(parse_result "$result")
+      IFS=$'\t' read -r prefill decode <<< "$values"
+      prefill_values+=("$prefill")
+      decode_values+=("$decode")
+      echo "  4K/128 sample $i: prefill ''${prefill} tok/s, decode ''${decode} tok/s"
+    done
+
+    python3 -c 'import statistics, sys; v = [float(x) for x in sys.argv[1:]]; p = v[:3]; d = v[3:]; print("  4K/128 mean:   prefill %.2f tok/s, decode %.2f tok/s" % (statistics.mean(p), statistics.mean(d))); print("  4K/128 median: prefill %.2f tok/s, decode %.2f tok/s" % (statistics.median(p), statistics.median(d)))' \
+      "''${prefill_values[@]}" "''${decode_values[@]}"
+
+    echo "Running 32K/512 sample..."
+    result=$(run_sample 32768 512 "32k-512" "long-$STAMP")
+    record "$result" >/dev/null
+    values=$(parse_result "$result")
+    IFS=$'\t' read -r prefill decode <<< "$values"
+    echo "  32K/512: prefill ''${prefill} tok/s, decode ''${decode} tok/s"
+
+    echo "Raw JSON results: $OUT"
+  '';
 in {
   virtualisation.docker.enable = true;
   hardware.nvidia-container-toolkit.enable = true;
@@ -122,6 +218,7 @@ in {
     vllmDocker
     runVllmQwen4
     stopVllmQwen4
+    benchVllmQwen4
     (python3.withPackages (ps: [ps.huggingface-hub]))
     curl
     jq
