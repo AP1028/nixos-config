@@ -23,6 +23,7 @@
 
     ./gpu-unlock
     ./vllm
+    ./strata
   ];
 
   # Passwordless sudo for the wheel group: this host is administered over SSH

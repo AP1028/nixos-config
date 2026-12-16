@@ -17,6 +17,8 @@ input updates, start with the [root README](../README.md).
 - [VPN split-tunnel setup](vpn-split-tunnel.md) — routing and DNS layout.
 - [Qwen4-35B-A3B on nixos-gpu-host](qwen4-gpu-host.md) — Turing tensor
   unlock, Docker vLLM runtime, model weights, launch, and benchmark.
+- [Strata and Qwen3.8-Flash-Next on nixos-gpu-host](strata-gpu-host.md) —
+  upstream Turing engine, model weights, Docker runtime, API, and benchmark.
 
 ## Archived experiments
 
