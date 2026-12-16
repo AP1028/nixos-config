@@ -50,9 +50,25 @@
     exec ${pkgs.docker}/bin/docker "''${out[@]}"
   '';
 
+  # The upstream launcher derives its LAN URL with `hostname -I`. Under the
+  # minimal systemd PATH that name resolves to inetutils' `hostname`, which
+  # does not implement -I and exits with status 3 under `set -e`. Put a
+  # compatibility wrapper ahead of it for the launcher's process tree.
+  hostnameCompat = pkgs.writeShellScriptBin "hostname" ''
+    set -euo pipefail
+    if [ "''${1:-}" = "-I" ]; then
+      ${pkgs.iproute2}/bin/ip -o -4 addr show scope global \
+        | ${pkgs.gawk}/bin/awk '{print $4}' \
+        | ${pkgs.coreutils}/bin/cut -d/ -f1 \
+        | ${pkgs.coreutils}/bin/tr '\n' ' '
+    else
+      exec ${pkgs.inetutils}/bin/hostname "$@"
+    fi
+  '';
+
   runVllmQwen4 = pkgs.writeShellScriptBin "run-vllm-qwen4" ''
     set -euo pipefail
-    export PATH="/run/current-system/sw/bin:$PATH"
+    export PATH="${hostnameCompat}/bin:/run/current-system/sw/bin:$PATH"
 
     export VLLM_DOCKER_IMAGE="''${VLLM_DOCKER_IMAGE:-${vllmImage}}"
     export VLLM_DOCKER_COMMAND="''${VLLM_DOCKER_COMMAND:-${vllmDocker}/bin/vllm-docker}"
