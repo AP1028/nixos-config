@@ -367,6 +367,26 @@ class Manager:
                 "runtimes": self._runtimes_payload_locked(active["runtime"] if active else None),
             }
 
+    def get_api_models(self) -> dict:
+        """OpenAI-compatible /v1/models payload for every configured profile."""
+        with self.lock:
+            self._ensure_probes_locked()
+            active = self._active_info_locked()
+            active_id = active["profile"]["id"] if active else None
+            models = []
+            for profile_id in self.profile_order:
+                profile = self.profiles[profile_id]
+                models.append(
+                    {
+                        "id": profile["served_name"],
+                        "object": "model",
+                        "created": 0,
+                        "owned_by": "model-control",
+                        "active": active_id == profile_id,
+                    }
+                )
+            return {"object": "list", "data": models}
+
     def get_logs(self, profile_id: str | None, lines: int) -> tuple[int, dict]:
         try:
             lines = max(10, min(int(lines), 3000))

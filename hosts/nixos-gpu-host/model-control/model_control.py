@@ -6,9 +6,10 @@ Two loopback-only HTTP listeners are started:
   * control listener (default 127.0.0.1:8501)
       web UI, management API, health, CA certificate
   * unified API proxy listener (default 127.0.0.1:8502)
-      every request is routed to the currently active runtime; JSON request
-      bodies have their "model" field rewritten to the active profile's
-      served name, and backend credentials are injected per runtime.
+      /v1/models lists all configured profile model names; other requests are
+      routed to the currently active runtime, JSON request bodies must name
+      the active profile's served name (otherwise HTTP 400), and backend
+      credentials are injected per runtime.
 
 The public TLS listeners (ports 8000 and 8001) are terminated by nginx in
 default.nix.  nixos-webapp-vm proxies them as /private/model-control/ and
@@ -228,21 +229,44 @@ class ProxyHandler(http.server.BaseHTTPRequestHandler):
             return b""
         return None
 
-    def _rewrite_model(self, body: bytes | None, profile: dict) -> bytes | None:
+    def _validate_model(self, body: bytes | None, profile: dict) -> tuple[int, dict] | None:
+        """Require the top-level model, when present, to name the active profile."""
         if body is None or self.command not in ("POST", "PUT", "PATCH"):
-            return body
+            return None
         content_type = (self.headers.get("Content-Type") or "").lower()
         path = urllib.parse.urlsplit(self.path).path
         if not body or ("json" not in content_type and not path.startswith("/v1/")):
-            return body
+            return None
         try:
             data = json.loads(body)
         except (ValueError, UnicodeDecodeError):
-            return body
+            return None
         if not isinstance(data, dict) or "model" not in data:
-            return body
-        data["model"] = profile["served_name"]
-        return json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            return None
+        requested = data.get("model")
+        if not isinstance(requested, str) or not requested:
+            return 400, {
+                "error": {
+                    "message": "The request's model field must be a non-empty string.",
+                    "type": "invalid_request_error",
+                    "param": "model",
+                    "code": "invalid_model",
+                }
+            }
+        active_name = profile["served_name"]
+        if requested != active_name:
+            return 400, {
+                "error": {
+                    "message": (
+                        f"Model '{requested}' is not the currently served model. "
+                        f"The active model is '{active_name}'."
+                    ),
+                    "type": "invalid_request_error",
+                    "param": "model",
+                    "code": "model_not_running",
+                }
+            }
+        return None
 
     def _proxy(self) -> None:
         split = urllib.parse.urlsplit(self.path)
@@ -250,6 +274,9 @@ class ProxyHandler(http.server.BaseHTTPRequestHandler):
         if path == "/health" and self.command in ("GET", "HEAD"):
             code, payload = self.manager.api_health()
             self._send_json(code, payload)
+            return
+        if path in ("/v1/models", "/v1/models/") and self.command in ("GET", "HEAD"):
+            self._send_json(200, self.manager.get_api_models())
             return
 
         target, status, error = self.manager.api_target()
@@ -261,7 +288,11 @@ class ProxyHandler(http.server.BaseHTTPRequestHandler):
         runtime = target["runtime"]
         api_base = urllib.parse.urlsplit(runtime.api_base)
         body = self._read_body()
-        body = self._rewrite_model(body, profile)
+        model_error = self._validate_model(body, profile)
+        if model_error is not None:
+            code, payload = model_error
+            self._send_proxy_error(code, payload)
+            return
 
         forward_headers: dict[str, str] = {}
         for key, value in self.headers.items():

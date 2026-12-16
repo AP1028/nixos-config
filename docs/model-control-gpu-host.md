@@ -98,10 +98,19 @@ To add a runtime:
 Clients use one stable base (`/api/v1` through the webapp, or `:8001/v1`
 directly) regardless of which profile is active.
 
-- **Model rewrite:** on `POST`/`PUT`/`PATCH` JSON requests the top-level
-  `"model"` field is replaced with the active profile's `served_name`. Clients
-  can send `"model": "current"` or any other name; the request reaches the
-  active model. This is what makes the endpoint truly universal across profiles.
+- **Model listing:** `GET /v1/models` lists every configured profile's
+  `served_name`, whether or not it is currently active. Each entry has
+  `"object": "model"`, `"owned_by": "model-control"`, and an `"active"` boolean
+  marking the profile that is currently serving. This lets a client (for
+  example DSH's "Fetch available models") discover every model name even while
+  another profile is active.
+- **Model selection:** on `POST`/`PUT`/`PATCH` JSON requests, the top-level
+  `"model"` field, when present, must equal the active profile's
+  `served_name`. If it names another model (including the other configured
+  profile while that runtime is stopped), the proxy returns HTTP 400 with
+  `"code": "model_not_running"` and does not forward the request. Selecting
+  the currently running model works; others error. A request with no `"model"`
+  field is forwarded unchanged and left to the backend to reject.
 - **Backend credentials:** the caller's `Authorization` / `X-API-Key` are
   stripped and the adapter supplies the runtime's own credential (Strata gets
   its bearer key; vLLM needs none). Through the webapp, the outer nginx still
@@ -123,8 +132,13 @@ curl -sS -H "Authorization: Bearer $KEY" \
   https://homeserver040322.ddns.net:18081/api/v1/models
 curl -sS -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
   https://homeserver040322.ddns.net:18081/api/v1/chat/completions \
-  -d '{"model":"current","messages":[{"role":"user","content":"Say hello."}],"max_tokens":64}'
+  -d '{"model":"qwen3.8-flash-next-nvfp4-nvfp4","messages":[{"role":"user","content":"Say hello."}],"max_tokens":64}'
 ```
+
+`/api/v1/models` returns both configured names (for example
+`qwen3.8-flash-next-nvfp4-nvfp4` and `qwen4-35b-a3b-nvfp4`); send the id
+marked active. After switching profiles in the control panel, use the newly
+active id — requests for the other id return HTTP 400 `model_not_running`.
 
 Direct on the LAN (self-signed certificate; `-k` until it is trusted):
 
@@ -133,7 +147,7 @@ curl -sk https://192.168.3.200:8001/health
 curl -sk https://192.168.3.200:8001/v1/models
 curl -sk -H 'Content-Type: application/json' \
   https://192.168.3.200:8001/v1/chat/completions \
-  -d '{"model":"current","messages":[{"role":"user","content":"Say hello."}],"max_tokens":64}'
+  -d '{"model":"qwen3.8-flash-next-nvfp4-nvfp4","messages":[{"role":"user","content":"Say hello."}],"max_tokens":64}'
 ```
 
 The public CA certificate is downloadable at

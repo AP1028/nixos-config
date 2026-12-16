@@ -363,7 +363,7 @@ function renderEndpoints(status) {
     ${copyRow("Models list", models)}
     ${copyRow("Health", info.health)}
     <div class="endpoint-note">
-      Model field: <strong>rewritten to the active model</strong> for every JSON request. Send <code>current</code> or any other name; the current canonical id is <code>${esc(activeName)}</code>.
+      Model field: the models list shows every configured model id. Requests must send the <strong>currently active id</strong> (<code>${esc(activeName)}</code>); any other model returns HTTP 400 <code>model_not_running</code>.
     </div>
     <div class="fine">${info.webapp
       ? "Through nixos-webapp-vm: HTTPS only, API key required (Authorization: Bearer &lt;key&gt; in /var/lib/vllm-api-key on the VM). The control panel is behind Authelia."
