@@ -173,10 +173,12 @@ switch the selected id in the client to the newly active id. Requests naming
 the inactive id fail with HTTP 400 `model_not_running`. Current limitations:
 text-only input (the Strata profile has vision off), context window
 `1048576`, max output `65536` (the endpoint accepts up to `1048568`). DSH runs
-on Electron/Node, which does not consult the system CA store; on `asusg16`,
-launch it with `NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt` (the
-home-manager zsh module exports this for new sessions; restart DSH to pick it
-up).
+on Electron/Node, which does not consult the system CA store by default; on
+`asusg16`, `modules/security/lan-vllm-certs.nix` exports
+`NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt` system-wide for new
+login sessions. A one-off launch can use
+`NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt dsh-desktop`; restart
+DSH to pick up the environment.
 
 ## Management API
 

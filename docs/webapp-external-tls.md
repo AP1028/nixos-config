@@ -81,12 +81,13 @@ matching public certificate; HSTS prevents a click-through exception.
 
 Node and Electron applications do not use the NixOS system CA store by
 default, even when curl and browsers do. On `asusg16`,
-`modules/home/zsh/default.nix` exports
-`NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt` through
-`home.sessionVariables`, so DSH and other Node tools trust the certificates in
-the system bundle after rebuilding and starting a new session. A running DSH
-Desktop process only reads this variable at startup; quit it and reopen it
-after the environment is in place. For a one-off launch without rebuilding:
+`modules/security/lan-vllm-certs.nix` exports
+`NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt` system-wide through
+`environment.sessionVariables`, so DSH and other Node tools trust the
+certificates in the system bundle after rebuilding and starting a new login
+session. A running DSH Desktop process only reads this variable at startup;
+quit it and reopen it after the environment is in place. For a one-off launch
+without rebuilding:
 
 ```bash
 NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt dsh-desktop
