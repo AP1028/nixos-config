@@ -166,7 +166,13 @@ CDI `--device nvidia.com/gpu=<uuid>` arguments. The `tianyixia` user is in the
 Defaults are in `run-vllm-qwen4`: target/draft checkpoint paths, profile
 `2x2080Ti/qwen4-35b-a3b/nvfp4/dflash2-fp8kv-1x1M-text-image.env`, `MODE=fast`,
 `TP_SIZE=2`, `PP_SIZE=1`, internal port 9001, `SERVICE_SCOPE=lan`,
-`SERVED_NAME=qwen4-35b-a3b-nvfp4`, and `HF_ENDPOINT=https://hf-mirror.com`.
+`SERVED_NAME=qwen4-35b-a3b-nvfp4`, `HF_ENDPOINT=https://hf-mirror.com`,
+`ENABLE_AUTO_TOOL_CHOICE=1`, and `TOOL_CALL_PARSER=qwen4`. The tool-calling
+defaults are required by OpenAI-compatible clients such as DSH, which send
+`tool_choice: "auto"`; without both flags vLLM returns HTTP 400
+`"auto" tool choice requires --enable-auto-tool-choice and --tool-call-parser to be set`.
+The launcher also enables strict tool-output constraints automatically when
+auto tool choice is enabled.
 The profile sets the Qwen4 MoE NVFP4 route, FP8 KV cache, 1M context, 64K–1M
 image preprocessing, and DFlash2 speculative decoding (7 tokens).
 

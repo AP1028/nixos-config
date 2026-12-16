@@ -91,6 +91,13 @@
     export SERVED_NAME="''${SERVED_NAME:-qwen4-35b-a3b-nvfp4}"
     export START_TIMEOUT="''${START_TIMEOUT:-3600}"
     export HF_ENDPOINT="''${HF_ENDPOINT:-https://hf-mirror.com}"
+    # OpenAI clients such as DeepSeek Harness send tools with
+    # tool_choice=auto. vLLM rejects those requests unless both auto tool
+    # choice and a matching parser are enabled. qwen4 is the parser for the
+    # qwen4_moe family; the launcher automatically enables strict tool-output
+    # constraints when auto tool choice is on.
+    export ENABLE_AUTO_TOOL_CHOICE="''${ENABLE_AUTO_TOOL_CHOICE:-1}"
+    export TOOL_CALL_PARSER="''${TOOL_CALL_PARSER:-qwen4}"
 
     mkdir -p "$RUNTIME_ROOT/run-logs" "$RUNTIME_ROOT/.cache"
     exec ${pkgs.bash}/bin/bash ${vllmRuntime}/launcher.sh --non-interactive "$@"
