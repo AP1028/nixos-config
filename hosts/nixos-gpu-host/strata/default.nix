@@ -23,6 +23,7 @@
     KEY_FILE="''${STRATA_API_KEY_FILE:-${keyFile}}"
     CONTAINER="''${STRATA_CONTAINER:-${containerName}}"
     PORT="''${PORT:-8080}"
+    VISION="''${STRATA_VISION:-off}"
     DOCKER="${pkgs.docker}/bin/docker"
     MODEL_DIR="$DATA_DIR/Strata-data/models/Maximilian228--Qwen3.8-Flash-Next-NVFP4-GPTQ-Strata"
     MODEL_CONFIG="$DATA_DIR/install/strata-nvfp4-nvfp4.json"
@@ -87,7 +88,7 @@
       -v "$KEY_FILE:/run/secrets/strata-api-key:ro" \
       -e FAMILY=nvfp4 \
       -e MODEL=NVFP4 \
-      -e VISION=off \
+      -e VISION="$VISION" \
       -e DRAFTING=off \
       -e CONTEXT=1m \
       -e PARALLEL=1 \
@@ -95,7 +96,7 @@
       -e API_KEY_FILE=/run/secrets/strata-api-key \
       -e PORT=8080 \
       "$IMAGE" >/dev/null
-    echo "Started $CONTAINER (Qwen3.8-Flash-Next NVFP4, 1M context) on port $PORT."
+    echo "Started $CONTAINER (Qwen3.8-Flash-Next NVFP4, 1M context, vision=$VISION) on port $PORT."
     echo "API key file: $KEY_FILE"
     echo "Follow startup: docker logs -f $CONTAINER"
   '';

@@ -47,6 +47,23 @@
       stop_timeout_s = 240;
     }
     {
+      id = "qwen3.8-flash-next-nvfp4-vision";
+      display_name = "Qwen3.8-Flash-Next NVFP4 Vision";
+      runtime = "strata";
+      served_name = "qwen3.8-flash-next-nvfp4-vision";
+      backend_model = "qwen3.8-flash-next-nvfp4-nvfp4";
+      context = "1M";
+      capabilities = ["text" "image" "1M context" "NVFP4" "Turing sm_75" "CPU vision"];
+      description = "Same Qwen3.8-Flash-Next NVFP4 pack and 1M context, with Strata's 0.9 GB vision encoder running on the CPU (no extra VRAM).";
+      note = "Pictures are encoded on the host CPU (about 3 s per 300-token picture on 8 cores; this host has 48 threads). Uses a separate Strata data dir from the text-only profile.";
+      start_timeout_s = 1200;
+      stop_timeout_s = 240;
+      env = {
+        STRATA_VISION = "cpu";
+        STRATA_DATA_DIR = "/home/${user}/models/strata-vision-data";
+      };
+    }
+    {
       id = "qwen4-35b-a3b-nvfp4";
       display_name = "Qwen4-35B-A3B NVFP4";
       runtime = "vllm";
@@ -59,6 +76,23 @@
       stop_timeout_s = 240;
       env = {
         PORT = "9001";
+      };
+    }
+    {
+      id = "qwen4-35b-a3b-unbound-nvfp4";
+      display_name = "Qwen4-35B-A3B Unbound NVFP4";
+      runtime = "vllm";
+      served_name = "qwen4-35b-a3b-unbound-nvfp4";
+      context = "1M";
+      capabilities = ["text" "image" "1M context" "DFlash2" "FP8 KV" "Unbound v1.4"];
+      description = "nokeepai/Qwen4-35B-A3B-Unbound-NVFP4 v1.4 through weicj/vLLM-2080Ti-Definitive, TP=2, DFlash2 speculative decoding, 1M context.";
+      note = "Uncensored Qwen4 fine-tune using the same ModelOpt NVFP4 layout and DFlash2 draft as the base Qwen4 profile. Uses both GPUs; cold start can take several minutes.";
+      start_timeout_s = 3600;
+      stop_timeout_s = 240;
+      env = {
+        PORT = "9001";
+        MODEL_DIR = "/home/${user}/models/Qwen4-35B-A3B-Unbound-NVFP4";
+        SERVED_NAME = "qwen4-35b-a3b-unbound-nvfp4";
       };
     }
   ];

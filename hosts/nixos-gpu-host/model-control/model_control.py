@@ -268,6 +268,24 @@ class ProxyHandler(http.server.BaseHTTPRequestHandler):
             }
         return None
 
+    def _rewrite_backend_model(self, body: bytes | None, profile: dict) -> bytes | None:
+        """Map the public served_name to the model name a backend expects."""
+        backend_name = profile.get("backend_model")
+        if not backend_name or body is None:
+            return body
+        content_type = (self.headers.get("Content-Type") or "").lower()
+        path = urllib.parse.urlsplit(self.path).path
+        if not body or ("json" not in content_type and not path.startswith("/v1/")):
+            return body
+        try:
+            data = json.loads(body)
+        except (ValueError, UnicodeDecodeError):
+            return body
+        if not isinstance(data, dict) or data.get("model") != profile.get("served_name"):
+            return body
+        data["model"] = str(backend_name)
+        return json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
     def _proxy(self) -> None:
         split = urllib.parse.urlsplit(self.path)
         path = split.path
@@ -293,6 +311,7 @@ class ProxyHandler(http.server.BaseHTTPRequestHandler):
             code, payload = model_error
             self._send_proxy_error(code, payload)
             return
+        body = self._rewrite_backend_model(body, profile)
 
         forward_headers: dict[str, str] = {}
         for key, value in self.headers.items():
