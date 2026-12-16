@@ -4,11 +4,11 @@
   # the user's dotfiles directly, e.g. distrobox containers, unlike a
   # system-wide /etc/zshrc.
   #
-  # Node.js does not consult the system CA store, so tools like DSH need the
-  # LAN vLLM stack's self-signed certs injected explicitly.  The bundle holds
-  # the PUBLIC certificates of nixos-gpu-host (192.168.3.200:8000/8001) and
+  # Node.js does not consult the NixOS system CA store, so tools like DSH need
+  # the trust anchors injected explicitly.  The system bundle contains the
+  # public certificates of nixos-gpu-host (192.168.3.200:8000/8001) and
   # nixos-webapp-vm (homeserver040322.ddns.net:18081) — no private keys.
-  # home.sessionVariables.NODE_EXTRA_CA_CERTS = "/home/tianyixia/.dsh/certs/vllm-ca-bundle.crt";
+  home.sessionVariables.NODE_EXTRA_CA_CERTS = "/etc/ssl/certs/ca-certificates.crt";
 
   programs.zsh = {
     enable = true;

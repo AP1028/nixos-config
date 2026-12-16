@@ -153,6 +153,31 @@ curl -sk -H 'Content-Type: application/json' \
 The public CA certificate is downloadable at
 `https://192.168.3.200:8000/ca.crt`.
 
+## DSH (DeepSeek Harness) client
+
+In DSH's **Settings → Models → Add model provider**, choose **Custom model
+API** and use:
+
+| Field | Value |
+|---|---|
+| Provider ID | `model-control` (lowercase, permanent) |
+| Display name | `Model Control` |
+| API protocol | OpenAI Chat Completions |
+| Base URL | `https://homeserver040322.ddns.net:18081/api/v1` |
+| API key | the key in `/var/lib/vllm-api-key` on `nixos-webapp-vm` |
+
+“Fetch available models” calls `GET /api/v1/models` and shows both configured
+ids with an `active` marker. Add the id that is currently active, for example
+`qwen3.8-flash-next-nvfp4-nvfp4`; when the control panel switches profiles,
+switch the selected id in the client to the newly active id. Requests naming
+the inactive id fail with HTTP 400 `model_not_running`. Current limitations:
+text-only input (the Strata profile has vision off), context window
+`1048576`, max output `65536` (the endpoint accepts up to `1048568`). DSH runs
+on Electron/Node, which does not consult the system CA store; on `asusg16`,
+launch it with `NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt` (the
+home-manager zsh module exports this for new sessions; restart DSH to pick it
+up).
+
 ## Management API
 
 The control listener serves the UI at `/`, assets with relative paths
