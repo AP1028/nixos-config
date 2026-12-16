@@ -16,7 +16,7 @@
 
   runStrataQwen38 = pkgs.writeShellScriptBin "run-strata-qwen38" ''
     set -euo pipefail
-    export PATH="/run/current-system/sw/bin:$PATH"
+    export PATH="/run/wrappers/bin:/run/current-system/sw/bin:$PATH"
 
     IMAGE="''${STRATA_IMAGE:-${strataImage}}"
     DATA_DIR="''${STRATA_DATA_DIR:-${dataDir}}"
