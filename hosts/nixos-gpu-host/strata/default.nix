@@ -79,6 +79,7 @@
       -e DRAFTING=off \
       -e CONTEXT=1m \
       -e PARALLEL=1 \
+      -e STRATA_PLE_AUTO_RAM=0 \
       -e API_KEY_FILE=/run/secrets/strata-api-key \
       -e PORT=8080 \
       "$IMAGE" >/dev/null

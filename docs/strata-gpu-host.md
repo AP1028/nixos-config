@@ -178,13 +178,15 @@ reboot start only the runtime you want, then restart it with
 `run-strata-qwen38` or `run-vllm-qwen4`.
 
 The wrapper launches with `FAMILY=nvfp4`, `MODEL=NVFP4`, `VISION=off`,
-`DRAFTING=off`, `CONTEXT=1m`, `PARALLEL=1`. A normal start loads the model in
-about 150 seconds. On this host Strata splits layers 0–23 on GPU 0 and 24–47 on
-GPU 1, keeps the PLE table on disk rather than locked in RAM, and streams the
-KV cache with `--kv-resident 32768`. While serving, Docker uses about 85 GiB of
-host memory and each GPU uses about 21 GiB of VRAM; after a 30K-token request
-the container's memory figure rose to about 99 GiB while the host still had
-about 36 GiB available.
+`DRAFTING=off`, `CONTEXT=1m`, `PARALLEL=1`, and
+`STRATA_PLE_AUTO_RAM=0`. The last variable makes the engine read the 51.2 GB
+PLE table directly instead of letting the residency policy lock it in RAM and
+later release it when the expert arena needs the memory. On this host Strata
+splits layers 0–23 on GPU 0 and 24–47 on GPU 1 and streams the KV cache with
+`--kv-resident 32768`. The first successful load took about 150 seconds.
+While serving, Docker uses about 85 GiB of host memory and each GPU uses about
+21 GiB of VRAM; after a 30K-token request the container's memory figure rose
+to about 99 GiB while the host still had about 36 GiB available.
 
 ## API
 
@@ -261,11 +263,13 @@ tok/s prefill and 65–67 tok/s decode on 4.5K prompts.
   separate picture-reader or MTP draft downloads. The engine still uses its
   built-in suffix drafting (`--spec 4` in the generated args; `draft_n` appears
   in timings).
-- The NVFP4 setup keeps the 51.2 GB PLE table out of RAM by default on this
-  125 GiB host; the generated run config has `--ple-gguf` and no
-  `--ple-io ram`. With 1M context and `PARALLEL=1`, KV streaming reserves
-  14.4 GB in RAM and one slot's KV fits without the slot-count warning seen
-  with `PARALLEL=2`.
+- The NVFP4 setup keeps the 51.2 GB PLE table out of RAM; the generated run
+  config has `--ple-gguf` and no `--ple-io ram`. Under memory pressure the
+  engine's residency policy can nevertheless try `--ple-io ram` first and
+  release it after the expert arena cannot fit, so the wrapper explicitly sets
+  `STRATA_PLE_AUTO_RAM=0` (the engine log then shows `PLE direct read probe`).
+  With 1M context and `PARALLEL=1`, KV streaming reserves 14.4 GB in RAM and
+  one slot's KV fits without the slot-count warning seen with `PARALLEL=2`.
 - If the launcher refuses to start with "The saved launch at
   `/data/state/strata/launch/docker.json` belongs to qwen3.8-flash-next-iq3_xxs,
   not ...", remove the old launch state and preset before starting the new
