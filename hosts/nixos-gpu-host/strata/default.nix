@@ -1,8 +1,8 @@
 # Docker runtime for upstream Strata on nixos-gpu-host.
 #
 # Strata v0.2.32 ships a ready-made CUDA 13 engine with sm_75 (Turing)
-# code. The model is mounted read-only from the host; Strata writes its
-# prepared pack and state under /data in a persistent host directory.
+# code. The current model is Qwen3.8-Flash-Next NVFP4 in Strata's own
+# data folder, prepared for 1M context and one request at a time.
 {
   config,
   pkgs,
@@ -11,7 +11,6 @@
   user = config.local.username;
   strataImage = "ghcr.io/niko1221/strata:0.2.32-cuda13";
   containerName = "strata-qwen38";
-  modelDir = "/home/${user}/models/qwen38-iq3_xxs";
   dataDir = "/home/${user}/models/strata-data";
   keyFile = "/home/${user}/models/strata-api-key";
 
@@ -20,12 +19,13 @@
     export PATH="/run/current-system/sw/bin:$PATH"
 
     IMAGE="''${STRATA_IMAGE:-${strataImage}}"
-    MODEL_DIR="''${STRATA_MODEL_DIR:-${modelDir}}"
     DATA_DIR="''${STRATA_DATA_DIR:-${dataDir}}"
     KEY_FILE="''${STRATA_API_KEY_FILE:-${keyFile}}"
     CONTAINER="''${STRATA_CONTAINER:-${containerName}}"
     PORT="''${PORT:-8080}"
     DOCKER="${pkgs.docker}/bin/docker"
+    MODEL_DIR="$DATA_DIR/Strata-data/models/Maximilian228--Qwen3.8-Flash-Next-NVFP4-GPTQ-Strata"
+    MODEL_CONFIG="$DATA_DIR/install/strata-nvfp4-nvfp4.json"
 
     "$DOCKER" image inspect "$IMAGE" >/dev/null 2>&1 || {
       echo "ERROR: Docker image $IMAGE is not local; pull it first:" >&2
@@ -33,14 +33,24 @@
       exit 1
     }
 
-    for shard in \
-      "Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf" \
-      "Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf"; do
-      [ -f "$MODEL_DIR/$shard" ] || {
-        echo "ERROR: missing model shard: $MODEL_DIR/$shard" >&2
+    for file in \
+      "pack/dense.bin" \
+      "pack/experts.bin" \
+      "pack/index.txt" \
+      "ple-fp8.gguf" \
+      "qwen-nvfp4-gptq-dense.gguf" \
+      "token-embd-bf16.gguf"; do
+      [ -f "$MODEL_DIR/$file" ] || {
+        echo "ERROR: missing NVFP4 Strata model file: $MODEL_DIR/$file" >&2
+        echo "See docs/strata-gpu-host.md (NVFP4 model preparation)." >&2
         exit 1
       }
     done
+    [ -f "$MODEL_CONFIG" ] || {
+      echo "ERROR: NVFP4 Strata model is not prepared: $MODEL_CONFIG" >&2
+      echo "See docs/strata-gpu-host.md (NVFP4 model preparation)." >&2
+      exit 1
+    }
 
     mkdir -p "$DATA_DIR"
     if [ ! -s "$KEY_FILE" ]; then
@@ -62,18 +72,17 @@
       --shm-size 2g \
       --stop-timeout 120 \
       -v "$DATA_DIR:/data" \
-      -v "$MODEL_DIR:/models:ro" \
       -v "$KEY_FILE:/run/secrets/strata-api-key:ro" \
-      -e FAMILY=qwen \
-      -e MODEL=IQ3_XXS \
-      -e MODEL_PATH=/models \
+      -e FAMILY=nvfp4 \
+      -e MODEL=NVFP4 \
       -e VISION=off \
       -e DRAFTING=off \
-      -e CONTEXT=128k \
+      -e CONTEXT=1m \
+      -e PARALLEL=1 \
       -e API_KEY_FILE=/run/secrets/strata-api-key \
       -e PORT=8080 \
       "$IMAGE" >/dev/null
-    echo "Started $CONTAINER on port $PORT."
+    echo "Started $CONTAINER (Qwen3.8-Flash-Next NVFP4, 1M context) on port $PORT."
     echo "API key file: $KEY_FILE"
     echo "Follow startup: docker logs -f $CONTAINER"
   '';

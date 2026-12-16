@@ -1,27 +1,26 @@
 # Strata and Qwen3.8-Flash-Next on nixos-gpu-host
 
 `nixos-gpu-host` runs upstream [Strata](https://github.com/Niko1221/Strata)
-v0.2.32 with Qwen3.8-Flash-Next on its two RTX 2080 Ti 22 GB cards. The host
-module is `hosts/nixos-gpu-host/strata/`; it installs the `run-strata-qwen38`
-and `stop-strata-qwen38` wrappers. The runtime is Docker-based, like the vLLM
-module next to it, and is not a systemd service. Start it after every boot.
+v0.2.32 with Qwen3.8-Flash-Next **NVFP4** on its two RTX 2080 Ti 22 GB cards at
+a 1M-token context. The host module is `hosts/nixos-gpu-host/strata/`; it
+installs the `run-strata-qwen38` and `stop-strata-qwen38` wrappers. The runtime
+is Docker-based, like the vLLM module next to it, and is not a systemd service.
+Start it after every boot.
 
 ## Why upstream, not a fork
 
 Turing support is in upstream Strata: it was added in v0.1.27 by
-[PR #87](https://github.com/Niko1221/Strata/pull/87), and the v0.2.32
-`cuda13` engine package advertises `sm_75` among its architectures
+[PR #87](https://github.com/Niko1221/Strata/pull/87), and the v0.2.32 `cuda13`
+engine package advertises `sm_75` among its architectures
 (`strata components engine --output json`). `docs/OLDER_GPUS.md` lists RTX 20
 as supported with the ready-made engine, with optional `STRATA_BF16_TC=1` and
-`STRATA_SELECT_SIMT=1` tuning. The upstream Docker image is therefore enough
-for Turing.
+`STRATA_SELECT_SIMT=1` tuning.
 
 The Turing-specific fork [`sergqwer/strata-nvfp4`](https://github.com/sergqwer/strata-nvfp4)
-was also evaluated. It is based on upstream 0.2.15, requires a Linux source
-build (no prebuilt Linux image), and its Qwen3.8-Flash-Next NVFP4 packs are on
-Hugging Face only, not on ModelScope. The upstream image plus the ModelScope
-GGUF mirror gave a reproducible, much faster deployment; the fork remains an
-option if NVFP4 experts are specifically wanted later.
+was evaluated, but is not needed for this deployment. It is based on upstream
+0.2.15 and requires a Linux source build; upstream v0.2.32 already runs the same
+NVFP4 GPTQ pack on Turing cards (non-RTX 50 NVIDIA cards run NVFP4 at 8-bit
+precision), using the upstream image with no source build.
 
 ## Pinned things
 
@@ -30,50 +29,122 @@ option if NVFP4 experts are specifically wanted later.
 | Strata image | `ghcr.io/niko1221/strata:0.2.32-cuda13` |
 | Image digest | `sha256:fd373ddaab5b4714d2b2b7788bd1f1286a8147ffba366c911df8d128f1dfdc20` |
 | Strata engine | `0.1.81` (CUDA 13; archs `sm_75`, `sm_86`, `sm_89`, `sm_120`) |
-| Model | `ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF`, `IQ3_XXS` |
-| Model revision (HF) | `ed59f92082b1e93c0e96d60a8b11aab089b52f09` |
+| Model | `Maximilian228/Qwen3.8-Flash-Next-NVFP4-GPTQ-Strata` (NVFP4 GPTQ) |
+| Model revision (HF) | `640a1db97446ddd5e89d2b70ecd0297987192c93` |
 | Host GPU | 2× RTX 2080 Ti 22 GB (Turing, `sm_75`) |
-| Model context | 128K (Strata's default for this fit) |
-| Runtime options | text only, `VISION=off`, `DRAFTING=off` |
+| Model context | 1M tokens (YaRN factor 4; trained at 256K; Strata flags 1M as experimental) |
+| Runtime options | text only, `VISION=off`, `DRAFTING=off`, `PARALLEL=1`, MTP off |
+| Serving memory | ~85 GiB Docker memory at idle; ~21 GiB VRAM per GPU |
 
-## Model weights
+The model is the ready-made NVFP4 pack that Strata installs for family
+`nvfp4`, model `NVFP4`. It is 128 GB and consists of 12 required files.
 
-Strata reads the two GSQ-RCO GGUF shards from:
+## Model weights and preparation
 
-```text
-/home/tianyixia/models/qwen38-iq3_xxs/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf
-/home/tianyixia/models/qwen38-iq3_xxs/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf
-```
-
-The files are 47,039,860,096 and 28,800,138,432 bytes. Their SHA-256 checksums:
+The model files live in Strata's own data folder:
 
 ```text
-219ea929900dfa9ef091f3aa473fdba6874b65fcb36526d7d851ac9e95856d15  ...-00001-of-00002.gguf
-316b46f3a2dbd68c900f43136ab9449f9dcc3725dfd8c794847c204bc161e113  ...-00002-of-00002.gguf
+/home/tianyixia/models/strata-data/Strata-data/models/Maximilian228--Qwen3.8-Flash-Next-NVFP4-GPTQ-Strata/
 ```
 
-They were fetched from the ModelScope mirror of the ISTA-DASLab repository
-because Hugging Face downloads were throttled to a few MB/s from this host.
-ModelScope's CDN served at ~60–100 MB/s; switch the host gateway to `.2` for it:
+They are hardlinks (same filesystem) from the host clone:
+
+```text
+/home/tianyixia/Qwen3.8-Flash-Next-NVFP4-GPTQ-Strata/
+```
+
+The clone came from
+`https://atomgit.com/hf_mirrors/Maximilian228/Qwen3.8-Flash-Next-NVFP4-GPTQ-Strata.git`;
+its HEAD (`9b70ad3...`) is newer than the pinned Strata revision
+`640a1db97446ddd5e89d2b70ecd0297987192c93`, but the required files are
+identical between those revisions. All 12 required files matched their pinned
+sizes and SHA-256 values. The full checksum list is saved at
+`/home/tianyixia/models/nvfp4-sha256.txt`; the required files and their
+checksums are:
+
+```text
+974df6dcefcae85e3fd2c19fcc12eeaacaadde8261ab732d5af5af6ce2e25a7a  pack/dense.bin
+325e5e0d85c262a8d8278daf73b20696ec877d9a3ff584e57391fa69ad10bc64  pack/experts.bin
+f62dc71e1c74a72794db54d3917bc71131cc6eae6f3dcdc3fdada48ff70f93ab  pack/index.txt
+615f655fb28bf60b243664860b135710bf4177b111c6be89073e780a35de1018  pack/native_experts.txt
+c3cf9e34abf4f9e36c2d72165aa9c132d3e2a725b6c2586aaa3a8af9d7a81041  pack/tokenizer/chat_template.jinja
+080cf95432173729d160346b7882bd2a644b07f7a3813a3eb73f4e66787bfde9  pack/tokenizer/merges.txt
+5088c8c298fc06af8382ddb3b76c888703ac2634e82263b97eedcc2ad202738b  pack/tokenizer/token_type.json
+87be2ac47d8bc7393b7435df6ccd276740019a393941a2585d5edce59f450c54  pack/tokenizer/tokenizer.json
+4ba64f0332abcfb0b600b7df1537d1e836e68009d5fb7cdb77339738dc6365c4  pack/tokenizer/vocab.json
+abdf74336b53d8f7ca3d99947f1eac8f19b8a544966750127cb61e561b127e3b  qwen-nvfp4-gptq-dense.gguf
+37f89b8ce5a3425932763257c40229ec02723ad2ab14b4bbfc26a486f4725c9c  ple-fp8.gguf
+386203af9070c7b43acb24ded8922876721d97bbad1a709b25cb49d694a7f51d  token-embd-bf16.gguf
+```
+
+The large files are `pack/experts.bin` (67.95 GB), `ple-fp8.gguf` (51.2 GB),
+`qwen-nvfp4-gptq-dense.gguf` (5.99 GB), `pack/dense.bin` (1.54 GB), and
+`token-embd-bf16.gguf` (1.27 GB). The repository's `mtp/` directory and its
+metadata files are not used.
+
+### Hardlink and mark the files
+
+To place the pack in Strata's folder without copying 128 GB:
 
 ```bash
-sudo ./route-gateway.sh 192.168.3.2
-mkdir -p /home/tianyixia/models/qwen38-iq3_xxs
-cd /home/tianyixia/models/qwen38-iq3_xxs
-for f in \
-  Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf \
-  Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf; do
-  curl -L -C - --retry 5 --retry-delay 5 -o "$f" \
-    "https://www.modelscope.cn/models/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF/resolve/master/IQ3_XXS/$f"
+SRC=/home/tianyixia/Qwen3.8-Flash-Next-NVFP4-GPTQ-Strata
+DST=/home/tianyixia/models/strata-data/Strata-data/models/Maximilian228--Qwen3.8-Flash-Next-NVFP4-GPTQ-Strata
+mkdir -p "$DST/pack/tokenizer"
+for rel in \
+  pack/dense.bin pack/experts.bin pack/index.txt pack/native_experts.txt \
+  pack/tokenizer/chat_template.jinja pack/tokenizer/merges.txt \
+  pack/tokenizer/token_type.json pack/tokenizer/tokenizer.json \
+  pack/tokenizer/vocab.json qwen-nvfp4-gptq-dense.gguf \
+  ple-fp8.gguf token-embd-bf16.gguf; do
+  ln "$SRC/$rel" "$DST/$rel" 2>/dev/null || cp -p "$SRC/$rel" "$DST/$rel"
 done
-sha256sum *.gguf
 ```
 
-If ModelScope is unavailable, the same files are at Hugging Face under
-`ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF` revision
-`ed59f92082b1e93c0e96d60a8b11aab089b52f09` (use
-`HF_ENDPOINT=https://hf-mirror.com` on gateway `.1`). Set
-`HF_HUB_DISABLE_XET=1` if the downloader stalls on a Xet-backed file.
+Strata's setup also expects a finish marker next to each file (this is what
+`ready_verified()` checks). Each marker is the line `sha256 <hash>` from the
+table above, for example:
+
+```bash
+printf 'sha256 %s\n' 37f89b8ce5a3425932763257c40229ec02723ad2ab14b4bbfc26a486f4725c9c \
+  > "$DST/ple-fp8.gguf.done"
+```
+
+### First-time setup (workaround for upstream MTP fetch)
+
+The initial installation was written directly by `setup.py`, not by the normal
+container entrypoint. Upstream v0.2.32's launcher only forwards `--mtp off` to
+setup for some families; for `family nvfp4` it omits the flag, so a fresh
+start with `DRAFTING=off` starts downloading the ~5 GB MTP draft layer anyway.
+The wrapper therefore refuses to start until `install/strata-nvfp4-nvfp4.json`
+exists.
+
+`setup.py` must be run with the installer environment (`STRATA_CONTROL_INSTALL=1`
+and `STRATA_INSTALL_DIR=/data/install`), otherwise it tries to install Python
+packages and fails because the bundled interpreter has no `pip`:
+
+```bash
+docker run --rm --device nvidia.com/gpu=all --ulimit memlock=-1:-1 --shm-size 2g \
+  -e STRATA_CONTROL_INSTALL=1 -e STRATA_INSTALL_DIR=/data/install \
+  -e PYTHONNOUSERSITE=1 \
+  -v /home/tianyixia/models/strata-data:/data \
+  --entrypoint /opt/strata/terminal/python/bin/python3 \
+  ghcr.io/niko1221/strata:0.2.32-cuda13 \
+  /opt/strata/terminal/setup.py --yes --no-start --family nvfp4 --model NVFP4 \
+  --context 1048576 --vision no --mtp off --drafter off --parallel 1 \
+  --data-dir /data/Strata-data
+```
+
+Note that `setup.py` takes `--vision no`, not `off` (the container entrypoint
+maps `VISION=off` itself). This creates:
+
+```text
+/home/tianyixia/models/strata-data/install/strata-nvfp4-nvfp4.json
+/home/tianyixia/models/strata-data/install/run-nvfp4-nvfp4.sh
+```
+
+and records `mtp: false`, `parallel: 1`, both GPUs with automatic layer
+splitting, `--max-context 1048576`, `--rope-scaling yarn --rope-scale 4`, 8-bit
+KV cache, KV streaming, and no `--ple-io ram`. No MTP draft layer is fetched.
 
 ## Docker image and runtime
 
@@ -96,19 +167,24 @@ The wrapper mounts:
 
 | Host path | Container path | Mode |
 | --- | --- | --- |
-| `/home/tianyixia/models/qwen38-iq3_xxs` | `/models` | read-only |
-| `/home/tianyixia/models/strata-data` | `/data` | read-write (pack, state, logs) |
+| `/home/tianyixia/models/strata-data` | `/data` | read-write (model, pack, state, logs) |
 | `/home/tianyixia/models/strata-api-key` | `/run/secrets/strata-api-key` | read-only |
 
-The API key file is created with a random 48-hex-character key if missing.
-Do not commit it. The pre-existing Qwen4 vLLM container uses the same GPUs;
-stop it first with `stop-vllm-qwen4`. After a reboot start only the runtime
-you want, then restart it with `run-strata-qwen38` or `run-vllm-qwen4`.
+The model files are inside the data directory, so there is no separate
+`/models` mount for this deployment. The API key file is created with a random
+48-hex-character key if missing. Do not commit it. The pre-existing Qwen4 vLLM
+container uses the same GPUs; stop it first with `stop-vllm-qwen4`. After a
+reboot start only the runtime you want, then restart it with
+`run-strata-qwen38` or `run-vllm-qwen4`.
 
-The first start took about 96 seconds to prepare the pack and load the model.
-On this host Strata splits layers 0–24 on GPU 0 and 25–47 on GPU 1, keeps 85%
-of the experts resident, and reported roughly 21 GiB VRAM per card and 81 GiB
-of host memory in use while serving.
+The wrapper launches with `FAMILY=nvfp4`, `MODEL=NVFP4`, `VISION=off`,
+`DRAFTING=off`, `CONTEXT=1m`, `PARALLEL=1`. A normal start loads the model in
+about 150 seconds. On this host Strata splits layers 0–23 on GPU 0 and 24–47 on
+GPU 1, keeps the PLE table on disk rather than locked in RAM, and streams the
+KV cache with `--kv-resident 32768`. While serving, Docker uses about 85 GiB of
+host memory and each GPU uses about 21 GiB of VRAM; after a 30K-token request
+the container's memory figure rose to about 99 GiB while the host still had
+about 36 GiB available.
 
 ## API
 
@@ -117,7 +193,7 @@ The container publishes port 8080 on all host interfaces:
 ```text
 Local:  http://127.0.0.1:8080/v1
 LAN:    http://192.168.3.200:8080/v1
-Model:  qwen3.8-flash-next-iq3_xxs
+Model:  qwen3.8-flash-next-nvfp4-nvfp4
 ```
 
 Every request needs the bearer key from
@@ -129,7 +205,7 @@ curl -sS http://127.0.0.1:8080/health
 curl -sS -H "Authorization: Bearer $KEY" http://127.0.0.1:8080/v1/models
 curl -sS -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
   http://127.0.0.1:8080/v1/chat/completions \
-  -d '{"model":"qwen3.8-flash-next-iq3_xxs","messages":[{"role":"user","content":"Say hello."}],"max_tokens":64}'
+  -d '{"model":"qwen3.8-flash-next-nvfp4-nvfp4","messages":[{"role":"user","content":"Say hello."}],"max_tokens":64}'
 ```
 
 The same key works with the Anthropic-compatible endpoint at
@@ -140,37 +216,68 @@ printed from inside the container:
 docker exec strata-qwen38 strata launch --show-key --preset docker
 ```
 
+`/health` reports `max_context: 1048576` and the model id above. This model
+returns a `reasoning_content` field alongside `content`; small `max_tokens`
+limits can be consumed by reasoning while `content` is empty.
+
 ## Benchmark
 
-Measured on 2026-12-16 against the running container with
+Measured on 2026-12-16 against the running NVFP4 container with `PARALLEL=1`,
 `temperature: 0`, non-streaming `/v1/chat/completions`, and values reported by
-the server's `timings` object. Three independent ~4.5K-token prompts were used
-(`cache_n: 0` on each):
+the server's `timings` object. The three 4.5K prompts were independent
+(`cache_n: 0` on each); short-chat and multi-turn prompts were unique cold
+requests as well.
 
-| Test | Prompt tokens | Prefill | Decode |
-| --- | ---: | ---: | ---: |
-| 4K/128, run 1 | 4,488 | 1,238.6 tok/s | 65.2 tok/s |
-| 4K/128, run 2 | 4,488 | 1,256.2 tok/s | 66.1 tok/s |
-| 4K/128, run 3 | 4,488 | 1,250.9 tok/s | 67.0 tok/s |
-| short chat | 60 | 88.6 tok/s | 54.8 tok/s |
-| 3-message conversation | 95 | 149.7 tok/s (warm) | 70.2 tok/s |
+| Test | Prompt tokens | Prefill | Decode | Generated |
+| --- | ---: | ---: | ---: | ---: |
+| 4K/128, run 1 | 4,460 | 705.3 tok/s | 33.9 tok/s | 128 tokens |
+| 4K/128, run 2 | 4,460 | 775.7 tok/s | 33.5 tok/s | 128 tokens |
+| 4K/128, run 3 | 4,460 | 777.3 tok/s | 42.0 tok/s | 128 tokens |
+| short chat | 66 | 61.3 tok/s | 58.6 tok/s | 43 tokens |
+| 3-message conversation | 100 | 63.1 tok/s | 41.4 tok/s | 49 tokens |
+| 32K context check | 30,898 | 1,675.3 tok/s | 63.3 tok/s | 32 tokens |
 
-The test returned `hello from strata` for the short prompt and `42` for the
-multi-turn check. The 4K runs generated 128 tokens each and finished with
-`finish_reason: length`.
+The short-chat test returned `hello from strata`; the multi-turn test returned
+`43`. The three 4K runs and the 32K check reached `finish_reason: length` at
+their token caps. The 32K request completed in 19.0 seconds wall time with
+`cache_n: 0`. A 1M-token prompt was not run; `max_context` is 1,048,576, the
+32K request exercised the long-context path, and the 1M setting is recorded in
+the run config.
+
+Raw timing objects are saved on the host:
+
+```text
+/home/tianyixia/models/bench-nvfp4-qwen38-1m-20261216-161311.json
+/home/tianyixia/models/bench-nvfp4-qwen38-1m-cold.json
+/home/tianyixia/models/bench-nvfp4-qwen38-1m-32k.json
+```
+
+For comparison, the earlier IQ3_XXS deployment at 128K measured about 1,250
+tok/s prefill and 65–67 tok/s decode on 4.5K prompts.
 
 ## Notes
 
-- `VISION=off` and `DRAFTING=off` keep the deployment text-only and avoid a
-  separate picture-reader or MTP draft download from Hugging Face. The engine
-  still uses its built-in suffix drafting; `draft_n` appeared in the timings.
+- `VISION=off` and `DRAFTING=off` keep the deployment text-only and avoid
+  separate picture-reader or MTP draft downloads. The engine still uses its
+  built-in suffix drafting (`--spec 4` in the generated args; `draft_n` appears
+  in timings).
+- The NVFP4 setup keeps the 51.2 GB PLE table out of RAM by default on this
+  125 GiB host; the generated run config has `--ple-gguf` and no
+  `--ple-io ram`. With 1M context and `PARALLEL=1`, KV streaming reserves
+  14.4 GB in RAM and one slot's KV fits without the slot-count warning seen
+  with `PARALLEL=2`.
+- If the launcher refuses to start with "The saved launch at
+  `/data/state/strata/launch/docker.json` belongs to qwen3.8-flash-next-iq3_xxs,
+  not ...", remove the old launch state and preset before starting the new
+  model:
+  `rm -f /home/tianyixia/models/strata-data/state/strata/launch/docker.json
+  /home/tianyixia/models/strata-data/config/strata/launch-presets/docker.json`.
+  The old IQ3_XXS model files and `install/strata-iq3_xxs.json` remain on the
+  host but are no longer used by the wrapper.
 - Upstream's `docs/OLDER_GPUS.md` lists opt-in Turing tuning switches
   `STRATA_BF16_TC=1` (FP16 tensor-core BF16 projections; changes rounding) and
   `STRATA_SELECT_SIMT=1`. They can be passed through the container's
-  `STRATA_SET` environment variable after benchmarking; the results above use
-  the defaults.
-- Known upstream Turing reports (issue #6478 and PR #7710) concern MTP and
-  dual-card performance specifically. The multi-turn test here passed with
-  MTP disabled.
+  `STRATA_SET` environment after benchmarking; the results above use the
+  defaults.
 - The scripts are installed by `./rebuild.sh nixos-gpu-host` from a checkout
   containing `hosts/nixos-gpu-host/strata/`.

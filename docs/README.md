@@ -18,7 +18,8 @@ input updates, start with the [root README](../README.md).
 - [Qwen4-35B-A3B on nixos-gpu-host](qwen4-gpu-host.md) — Turing tensor
   unlock, Docker vLLM runtime, model weights, launch, and benchmark.
 - [Strata and Qwen3.8-Flash-Next on nixos-gpu-host](strata-gpu-host.md) —
-  upstream Turing engine, model weights, Docker runtime, API, and benchmark.
+  upstream Turing engine, NVFP4 model weights, 1M-context Docker runtime, API,
+  and benchmark.
 
 ## Archived experiments
 
