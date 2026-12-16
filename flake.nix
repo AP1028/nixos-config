@@ -155,6 +155,10 @@
     };
 
     nixos-gpu-host-nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixos-gpu-host-home-manager = {
+      url = "github:nix-community/home-manager/release-26.05";
+      inputs.nixpkgs.follows = "nixos-gpu-host-nixpkgs";
+    };
     # Pinned source trees used by the gpu-host deployment:
     #   gpu-unlock: pre-driver tensor-core unlock kernel module.
     #   vLLM-2080Ti-Definitive: SM75 vLLM runtime, launcher and profiles.
@@ -384,6 +388,7 @@
         specialArgs = {inputs = hostInputs.nixos-gpu-host;};
         modules = [
           {nixpkgs.hostPlatform = "x86_64-linux";}
+          inputs.nixos-gpu-host-home-manager.nixosModules.home-manager
           ./hosts/nixos-gpu-host/hardware-configuration.nix
           ./hosts/nixos-gpu-host/default.nix
         ];

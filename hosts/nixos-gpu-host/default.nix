@@ -17,6 +17,8 @@
 
     ../../modules/users/main-user.nix
 
+    ../../modules/packages/common/vm-common.nix
+
     ../../modules/services/openssh.nix
     ../../modules/services/firewall-open.nix
     (import ../../modules/services/iptables-clash-openwrt.nix {interface = "eno1";})
@@ -44,6 +46,7 @@
     cudaPackages.cudatoolkit
     git
     git-lfs
+    nvtopPackages.nvidia
     alejandra
     shellcheck
     pciutils

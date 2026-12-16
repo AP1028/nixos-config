@@ -791,6 +791,27 @@
         "type": "github"
       }
     },
+    "nixos-gpu-host-home-manager": {
+      "inputs": {
+        "nixpkgs": [
+          "nixos-gpu-host-nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796054176,
+        "narHash": "sha256-x/SIRUpSU0EhjeubHPUexVVUCHiPXn2sgLF+W106x8M=",
+        "owner": "nix-community",
+        "repo": "home-manager",
+        "rev": "8427ce843886296bcba163ed3c6ed4368a676362",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-community",
+        "ref": "release-26.05",
+        "repo": "home-manager",
+        "type": "github"
+      }
+    },
     "nixos-gpu-host-nixpkgs": {
       "locked": {
         "lastModified": 1797130576,
@@ -1176,6 +1197,7 @@
         "nixos-git-vm-nixpkgs": "nixos-git-vm-nixpkgs",
         "nixos-git-vm-vscode-server": "nixos-git-vm-vscode-server",
         "nixos-gpu-host-gpu-unlock-src": "nixos-gpu-host-gpu-unlock-src",
+        "nixos-gpu-host-home-manager": "nixos-gpu-host-home-manager",
         "nixos-gpu-host-nixpkgs": "nixos-gpu-host-nixpkgs",
         "nixos-gpu-host-vllm-2080ti-src": "nixos-gpu-host-vllm-2080ti-src",
         "nixos-service-vm-home-manager": "nixos-service-vm-home-manager",
