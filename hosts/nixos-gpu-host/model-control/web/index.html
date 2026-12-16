@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Model Control · nixos-gpu-host</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
+            <rect x="1.5" y="1.5" width="29" height="29" rx="8" fill="url(#g)"/>
+            <path d="M9 21V11h4.2l2.8 5.1L18.8 11H23v10h-3v-5.6L17.5 20h-3L12 15.4V21H9Z" fill="#0d1017"/>
+            <defs>
+              <linearGradient id="g" x1="2" y1="2" x2="30" y2="30" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#9db8ff"/>
+                <stop offset="1" stop-color="#6f8ff5"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div>
+          <h1>Model Control</h1>
+          <div class="subtitle"><span id="hostName">nixos-gpu-host</span> · <span id="serviceTag">universal model serving control</span></div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span class="pill" id="managerPill">connecting…</span>
+        <span class="pill" id="activePill">–</span>
+        <span class="clock" id="clock"></span>
+      </div>
+    </header>
+
+    <main>
+      <div id="banner"></div>
+
+      <section class="panel active-panel" aria-labelledby="activeHeading">
+        <div class="section-head">
+          <div>
+            <h2 id="activeHeading">Serving now</h2>
+            <p class="section-kicker">One unified API endpoint; choose the runtime and profile behind it.</p>
+          </div>
+          <div id="activeBadge"></div>
+        </div>
+        <div id="activeBody">
+          <div class="placeholder">Loading model control status…</div>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="profilesHeading">
+        <div class="section-head">
+          <div>
+            <h2 id="profilesHeading">Model profiles</h2>
+            <p class="section-kicker">Profiles are registered in configuration; each points at a modular runtime adapter.</p>
+          </div>
+          <span class="counter" id="profileCount"></span>
+        </div>
+        <div id="profileGrid" class="card-grid"></div>
+      </section>
+
+      <div class="two-col">
+        <section class="panel" aria-labelledby="hardwareHeading">
+          <div class="section-head">
+            <div>
+              <h2 id="hardwareHeading">Hardware</h2>
+              <p class="section-kicker">Live GPU and host memory usage.</p>
+            </div>
+          </div>
+          <div id="gpuGrid" class="gpu-grid"></div>
+          <div id="hostMemory" class="memory"></div>
+        </section>
+
+        <section class="panel" aria-labelledby="endpointHeading">
+          <div class="section-head">
+            <div>
+              <h2 id="endpointHeading">Unified API</h2>
+              <p class="section-kicker">Clients always talk to this one base, whichever profile is serving.</p>
+            </div>
+          </div>
+          <div id="endpointBody"></div>
+        </section>
+      </div>
+
+      <section class="panel" aria-labelledby="runtimesHeading">
+        <div class="section-head">
+          <div>
+            <h2 id="runtimesHeading">Runtime adapters</h2>
+            <p class="section-kicker">Each adapter owns start, stop, health, logs, and backend credentials for one engine.</p>
+          </div>
+        </div>
+        <div id="runtimeGrid" class="runtime-grid"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="logsHeading">
+        <div class="section-head">
+          <div>
+            <h2 id="logsHeading">Runtime logs</h2>
+            <p class="section-kicker">Live tail from the selected profile's runtime.</p>
+          </div>
+          <div class="log-controls">
+            <label class="sr-only" for="logSelect">Profile logs</label>
+            <select id="logSelect"></select>
+            <button type="button" class="ghost" id="logRefresh">Refresh</button>
+          </div>
+        </div>
+        <div class="log-meta"><span id="logSource">–</span><span id="logUpdated"></span></div>
+        <pre id="logView" class="log-view">No logs selected.</pre>
+      </section>
+    </main>
+
+    <footer>
+      <span>auto-refresh 2 s</span>
+      <span>·</span>
+      <span>model-control <span id="version">–</span></span>
+      <span>·</span>
+      <span id="lastUpdated">never</span>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

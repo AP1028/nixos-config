@@ -20,6 +20,9 @@ input updates, start with the [root README](../README.md).
 - [Strata and Qwen3.8-Flash-Next on nixos-gpu-host](strata-gpu-host.md) —
   upstream Turing engine, NVFP4 model weights, 1M-context Docker runtime, API,
   and benchmark.
+- [Model Control on nixos-gpu-host](model-control-gpu-host.md) — universal
+  model-control web UI and unified OpenAI-compatible API fronting vLLM and
+  Strata, including profile/runtime extension notes.
 
 ## Archived experiments
 

@@ -3,11 +3,12 @@
 #   /private/            -> Authelia login portal (pretty, remember-me)
 #   /private/pve1/       -> https://192.168.3.10:8006/  (Proxmox VE 1)
 #   /private/pve2/       -> https://192.168.3.100:8006/ (Proxmox VE 2)
-#   /private/vllm/control/ -> https://192.168.3.200:8000/ (vLLM control panel)
-#   /api/v1/          -> https://192.168.3.200:8001/v1/ (OpenAI-compatible API,
-#                        protected by an API key instead of Authelia: send
-#                        "Authorization: Bearer <key>"; key lives in
-#                        /var/lib/vllm-api-key on this VM, see below)
+#   /private/model-control/ -> https://192.168.3.200:8000/ (model control panel;
+#                              /private/vllm/control/ redirects here for old links)
+#   /api/v1/          -> https://192.168.3.200:8001/v1/ (unified OpenAI-compatible
+#                        API for the active model, protected by an API key instead
+#                        of Authelia: send "Authorization: Bearer <key>"; key lives
+#                        in /var/lib/vllm-api-key on this VM, see below)
 #
 # Secrets are NOT stored in nixos-config. Authelia generates its own
 # jwt/storage/session secrets in /var/lib/authelia-main on first start, and the
@@ -158,14 +159,14 @@
             <div class="desc">Virtualization host 2.</div>
             <span class="badge private">Authelia + Proxmox login</span>
           </a>
-          <a class="card" href="/private/vllm/control/">
-            <div class="name">vLLM Control Panel</div>
-            <div class="desc">GPU host model manager: switch models, VRAM usage, logs.</div>
+          <a class="card" href="/private/model-control/">
+            <div class="name">Model Control</div>
+            <div class="desc">GPU host model control: start/stop vLLM and Strata profiles, GPU usage, logs.</div>
             <span class="badge private">Authelia</span>
           </a>
           <a class="card" href="/api/v1/models">
-            <div class="name">vLLM API</div>
-            <div class="desc">OpenAI-compatible endpoint of the running model. Base path: /api/v1 · HTTPS only · API key required (Authorization: Bearer &lt;key&gt;)</div>
+            <div class="name">Model API</div>
+            <div class="desc">Unified OpenAI-compatible endpoint of the active model. Base path: /api/v1 · HTTPS only · API key required (Authorization: Bearer &lt;key&gt;)</div>
             <span class="badge private">API key</span>
           </a>
         </div>
@@ -254,18 +255,17 @@
     ${pveSubFilters "/private/pve2"}
   '';
 
-  # vLLM manager on nixos-gpu-host (self-signed TLS upstream). The control
-  # UI is served with relative asset/API paths (prefix-safe since 2026-08),
-  # so no sub_filter rewriting is needed; it stays behind the Authelia portal
-  # like every other /private/ app.
-  vllmControlProxyConfig = ''
+  # model-control on nixos-gpu-host (self-signed TLS upstream). The control
+  # UI is served with relative asset/API paths, so no sub_filter rewriting is
+  # needed; it stays behind the Authelia portal like every other /private/ app.
+  modelControlProxyConfig = ''
     ${autheliaAuthRequest}
 
     proxy_ssl_verify off;
     proxy_read_timeout 300s;
   '';
 
-  # The OpenAI-compatible API is served at the top-level /api/v1 prefix (not
+  # The unified OpenAI-compatible API is served at the top-level /api/v1 prefix (not
   # under /private/): API clients cannot do the Authelia cookie dance, so the
   # route is protected by an API key instead.  The key is kept OUT of
   # nixos-config in a root-only runtime file (same pattern as
@@ -279,23 +279,24 @@
   # plain HTTP on 18080 redirects to https://host:18081 (same as the rest of
   # the private area).  Note: the key is baked into the generated nginx.conf
   # (world-readable in the nix store), so treat this VM's store as trusted.
-  vllmApiKeyFile = "/var/lib/vllm-api-key";
-  vllmApiKey =
-    if builtins.pathExists vllmApiKeyFile
-    then lib.removeSuffix "\n" (builtins.readFile vllmApiKeyFile)
+  # The file path keeps its historical vllm prefix for compatibility.
+  modelApiKeyFile = "/var/lib/vllm-api-key";
+  modelApiKey =
+    if builtins.pathExists modelApiKeyFile
+    then lib.removeSuffix "\n" (builtins.readFile modelApiKeyFile)
     else "";
 
-  vllmApiAuth = ''
+  modelApiAuth = ''
     if ($scheme = http) {
       return 301 https://$host:18081$request_uri;
     }
-    if ($http_authorization != "Bearer ${vllmApiKey}") {
+    if ($http_authorization != "Bearer ${modelApiKey}") {
       return 401 '{"error":{"message":"missing or invalid API key","type":"unauthorized"}}';
     }
   '';
 
-  vllmApiProxyConfig = ''
-    ${vllmApiAuth}
+  modelApiProxyConfig = ''
+    ${modelApiAuth}
 
     proxy_ssl_verify off;
     proxy_buffering off;
@@ -387,7 +388,7 @@ in {
           map (domain: {
             inherit domain;
             policy = "one_factor";
-            resources = ["^/private/(pve1|pve2|main|vllm)(/.*)?$"];
+            resources = ["^/private/(pve1|pve2|main|model-control|vllm)(/.*)?$"];
           })
           privateDomains;
       };
@@ -508,14 +509,25 @@ in {
       extraConfig = pve2ProxyConfig;
     };
 
+    "= /private/model-control" = {
+      return = "308 /private/model-control/";
+      extraConfig = privateHttpsOnly;
+    };
+
+    "/private/model-control/" = {
+      proxyPass = "https://192.168.3.200:8000/";
+      extraConfig = modelControlProxyConfig;
+    };
+
+    # Old vLLM-only control path: keep bookmarks working.
     "= /private/vllm/control" = {
-      return = "308 /private/vllm/control/";
+      return = "308 /private/model-control/";
       extraConfig = privateHttpsOnly;
     };
 
     "/private/vllm/control/" = {
-      proxyPass = "https://192.168.3.200:8000/";
-      extraConfig = vllmControlProxyConfig;
+      return = "308 /private/model-control/";
+      extraConfig = privateHttpsOnly;
     };
 
     # Top-level OpenAI-compatible API, key-protected (not under /private/:
@@ -528,13 +540,13 @@ in {
 
     "~ ^/api/v1/(.*)$" = {
       proxyPass = "https://192.168.3.200:8001/v1/$1$is_args$args";
-      extraConfig = vllmApiProxyConfig;
+      extraConfig = modelApiProxyConfig;
     };
 
     "= /api/health" = {
       proxyPass = "https://192.168.3.200:8001/health";
       extraConfig = ''
-        ${vllmApiAuth}
+        ${modelApiAuth}
 
         proxy_ssl_verify off;
         proxy_read_timeout 60s;

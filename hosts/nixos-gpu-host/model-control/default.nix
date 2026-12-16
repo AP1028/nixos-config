@@ -1,0 +1,204 @@
+# Universal model control service for nixos-gpu-host.
+#
+# One stdlib-only Python process runs two loopback-only listeners:
+#   * control panel + management API on 127.0.0.1:8501
+#   * unified OpenAI-compatible API proxy on 127.0.0.1:8502
+# nginx terminates TLS on the public ports and proxies to them:
+#   * https://<host>:8000/  -> control panel + management API
+#   * https://<host>:8001/  -> unified model API (streaming enabled)
+#
+# The service manages the vLLM (Qwen4) and Strata (Qwen3.8-Flash-Next NVFP4)
+# runtimes through their wrapper scripts. vLLM listens on loopback/LAN port
+# 9001 internally; Strata listens on 8080; neither is the public API endpoint.
+# nixos-webapp-vm fronts these ports as /private/model-control/ (Authelia) and
+# /api/v1/ (API key), respectively.
+{
+  config,
+  pkgs,
+  ...
+}: let
+  user = config.local.username;
+  publicHost = "nixos-gpu-host";
+
+  selfSignedCert =
+    pkgs.runCommand "model-control-self-signed-cert" {
+      nativeBuildInputs = [pkgs.openssl];
+    } ''
+      mkdir -p "$out"
+      openssl req -x509 -newkey rsa:2048 -sha256 -days 3650 -nodes \
+        -keyout "$out/key.pem" \
+        -out "$out/cert.pem" \
+        -subj "/CN=${publicHost}" \
+        -addext "subjectAltName=DNS:${publicHost},DNS:localhost,IP:192.168.3.200,IP:127.0.0.1" \
+        >/dev/null 2>&1
+    '';
+
+  profiles = [
+    {
+      id = "qwen3.8-flash-next-nvfp4";
+      display_name = "Qwen3.8-Flash-Next NVFP4";
+      runtime = "strata";
+      served_name = "qwen3.8-flash-next-nvfp4-nvfp4";
+      context = "1M";
+      capabilities = ["text" "1M context" "NVFP4" "Turing sm_75"];
+      description = "128 GB NVFP4 pack served by upstream Strata v0.2.32 on CUDA 13, 1M context with YaRN, one request at a time.";
+      note = "Default profile. Startup takes about 100–150 s after the wrapper drops page cache; the Strata API key is injected by model-control.";
+      start_timeout_s = 900;
+      stop_timeout_s = 240;
+    }
+    {
+      id = "qwen4-35b-a3b-nvfp4";
+      display_name = "Qwen4-35B-A3B NVFP4";
+      runtime = "vllm";
+      served_name = "qwen4-35b-a3b-nvfp4";
+      context = "1M";
+      capabilities = ["text" "image" "1M context" "DFlash2" "FP8 KV"];
+      description = "Qwen4-35B-A3B NVFP4 through weicj/vLLM-2080Ti-Definitive, TP=2, DFlash2 speculative decoding, 1M context.";
+      note = "Faster prefill and decode. Uses both GPUs; a cold start can take several minutes.";
+      start_timeout_s = 3600;
+      stop_timeout_s = 240;
+      env = {
+        PORT = "9001";
+      };
+    }
+  ];
+
+  runtimeConfigs = {
+    strata = {
+      kind = "strata";
+      label = "Strata";
+      description = "Strata v0.2.32, upstream CUDA 13 container (Turing sm_75)";
+      start_command = ["/run/current-system/sw/bin/run-strata-qwen38"];
+      stop_command = ["/run/current-system/sw/bin/stop-strata-qwen38"];
+      health_url = "http://127.0.0.1:8080/health";
+      api_base = "http://127.0.0.1:8080";
+      container = "strata-qwen38";
+      backend_key_file = "/home/${user}/models/strata-api-key";
+      stop_timeout_s = 240;
+    };
+    vllm = {
+      kind = "vllm";
+      label = "vLLM";
+      description = "weicj/vLLM-2080Ti-Definitive v0.3.5-post7 on the pinned CUDA/GPU stack";
+      start_command = ["/run/current-system/sw/bin/run-vllm-qwen4"];
+      stop_command = ["/run/current-system/sw/bin/stop-vllm-qwen4"];
+      health_url = "http://127.0.0.1:9001/health";
+      api_base = "http://127.0.0.1:9001";
+      log_glob = "/var/lib/vllm/run-logs/vllm-*.log";
+      stop_timeout_s = 240;
+    };
+  };
+
+  configFile = pkgs.writeText "model-control-config.json" (builtins.toJSON {
+    hostname = publicHost;
+    control_host = "127.0.0.1";
+    control_port = 8501;
+    api_host = "127.0.0.1";
+    api_port = 8502;
+    public_control_port = 8000;
+    public_api_port = 8001;
+    webapp_control_path = "/private/model-control/";
+    webapp_api_path = "/api/v1";
+    state_dir = "/var/lib/model-control";
+    auto_start = true;
+    default_profile = "qwen3.8-flash-next-nvfp4";
+    gpu_free_threshold_mib = 2048;
+    gpu_free_timeout_s = 90;
+    proxy_timeout_s = 1800;
+    ca_cert_path = "${selfSignedCert}/cert.pem";
+    profiles = profiles;
+    runtimes = runtimeConfigs;
+  });
+
+  appDir = pkgs.runCommandLocal "model-control-app" {} ''
+    mkdir -p "$out/web"
+    cp ${./model_control.py} "$out/model_control.py"
+    cp ${./manager.py} "$out/manager.py"
+    cp ${./runtimes.py} "$out/runtimes.py"
+    cp ${./web/index.html} "$out/web/index.html"
+    cp ${./web/style.css} "$out/web/style.css"
+    cp ${./web/app.js} "$out/web/app.js"
+    cp ${./web/favicon.svg} "$out/web/favicon.svg"
+    cp ${configFile} "$out/config.json"
+  '';
+in {
+  networking.firewall.allowedTCPPorts = [8000 8001];
+
+  systemd.services.model-control = {
+    description = "Universal model control service and unified API proxy (gpu-host)";
+    wantedBy = ["multi-user.target"];
+    after = ["network-online.target" "docker.service"];
+    wants = ["network-online.target" "docker.service"];
+    serviceConfig = {
+      Type = "simple";
+      User = user;
+      Group = "users";
+      WorkingDirectory = "/var/lib/model-control";
+      StateDirectory = "model-control";
+      ExecStart = "${pkgs.python3}/bin/python3 ${appDir}/model_control.py";
+      Restart = "always";
+      RestartSec = 3;
+      TimeoutStopSec = 20;
+      Environment = [
+        "PYTHONUNBUFFERED=1"
+        "PYTHONDONTWRITEBYTECODE=1"
+        "PATH=/run/wrappers/bin:/run/current-system/sw/bin"
+      ];
+    };
+  };
+
+  services.nginx = {
+    enable = true;
+    recommendedProxySettings = true;
+
+    virtualHosts."model-control" = {
+      default = true;
+      addSSL = true;
+      listen = [
+        {
+          addr = "0.0.0.0";
+          port = 8000;
+          ssl = true;
+        }
+      ];
+      sslCertificate = "${selfSignedCert}/cert.pem";
+      sslCertificateKey = "${selfSignedCert}/key.pem";
+      locations."/" = {
+        proxyPass = "http://127.0.0.1:8501";
+        extraConfig = ''
+          proxy_read_timeout 300s;
+        '';
+      };
+    };
+
+    virtualHosts."model-api" = {
+      addSSL = true;
+      listen = [
+        {
+          addr = "0.0.0.0";
+          port = 8001;
+          ssl = true;
+        }
+      ];
+      sslCertificate = "${selfSignedCert}/cert.pem";
+      sslCertificateKey = "${selfSignedCert}/key.pem";
+      locations."/" = {
+        proxyPass = "http://127.0.0.1:8502";
+        extraConfig = ''
+          proxy_http_version 1.1;
+          # OpenAI streaming (SSE) must pass through unbuffered.
+          proxy_buffering off;
+          proxy_read_timeout 1800s;
+          proxy_send_timeout 1800s;
+          client_max_body_size 512m;
+        '';
+      };
+    };
+  };
+
+  # Start nginx only after the manager so 502s are avoided during boot.
+  systemd.services.nginx = {
+    after = ["model-control.service"];
+    wants = ["model-control.service"];
+  };
+}

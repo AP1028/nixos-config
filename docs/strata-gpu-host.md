@@ -4,8 +4,10 @@
 v0.2.32 with Qwen3.8-Flash-Next **NVFP4** on its two RTX 2080 Ti 22 GB cards at
 a 1M-token context. The host module is `hosts/nixos-gpu-host/strata/`; it
 installs the `run-strata-qwen38` and `stop-strata-qwen38` wrappers. The runtime
-is Docker-based, like the vLLM module next to it, and is not a systemd service.
-Start it after every boot.
+is Docker-based, like the vLLM module next to it, and is managed by
+`model-control` (`hosts/nixos-gpu-host/model-control/`). The control service
+auto-starts the desired profile at boot and fronts it behind the unified API
+on port 8001; the wrappers remain available for recovery and standalone use.
 
 ## Why upstream, not a fork
 
@@ -226,6 +228,14 @@ docker exec strata-qwen38 strata launch --show-key --preset docker
 `/health` reports `max_context: 1048576` and the model id above. This model
 returns a `reasoning_content` field alongside `content`; small `max_tokens`
 limits can be consumed by reasoning while `content` is empty.
+
+In normal operation, use the unified endpoint (`/api/v1/` through
+`nixos-webapp-vm`, or the nginx TLS port 8001 on the GPU host) rather than
+port 8080 directly. `model-control` probes this runtime at
+`http://127.0.0.1:8080/health`, injects the bearer key from
+`/home/tianyixia/models/strata-api-key` for proxied requests, and shows its
+container logs in the control panel. The old vLLM control URL redirects to
+`/private/model-control/`.
 
 ## Benchmark
 

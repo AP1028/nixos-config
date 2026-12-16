@@ -9,9 +9,12 @@
 - `hosts/nixos-gpu-host/vllm/` — Docker + NVIDIA CDI, the pinned
   `weicj/vLLM-2080Ti-Definitive` launcher, and the Qwen4 wrapper scripts.
 
-The runtime is deliberately not a NixOS service: the upstream launcher starts
-and supervises a Docker container and keeps its PID/token state under
-`/var/lib/vllm/run-logs`. Start it with `run-vllm-qwen4` after every boot.
+The runtime is managed by `model-control`
+(`hosts/nixos-gpu-host/model-control/`), which starts/stops it and fronts it
+behind the unified API on port 8001. The upstream launcher still starts and
+supervises the Docker container and keeps its PID/token state under
+`/var/lib/vllm/run-logs`. The `run-vllm-qwen4` / `stop-vllm-qwen4` wrappers
+remain available for recovery and standalone use.
 
 ## Pinned things
 
@@ -162,7 +165,7 @@ CDI `--device nvidia.com/gpu=<uuid>` arguments. The `tianyixia` user is in the
 
 Defaults are in `run-vllm-qwen4`: target/draft checkpoint paths, profile
 `2x2080Ti/qwen4-35b-a3b/nvfp4/dflash2-fp8kv-1x1M-text-image.env`, `MODE=fast`,
-`TP_SIZE=2`, `PP_SIZE=1`, port 8000, `SERVICE_SCOPE=lan`,
+`TP_SIZE=2`, `PP_SIZE=1`, internal port 9001, `SERVICE_SCOPE=lan`,
 `SERVED_NAME=qwen4-35b-a3b-nvfp4`, and `HF_ENDPOINT=https://hf-mirror.com`.
 The profile sets the Qwen4 MoE NVFP4 route, FP8 KV cache, 1M context, 64K–1M
 image preprocessing, and DFlash2 speculative decoding (7 tokens).
@@ -173,7 +176,15 @@ Preview the effective route without starting:
 run-vllm-qwen4 --print-config
 ```
 
-Start (upstream launcher runs readiness/health checks and a smoke request):
+Normal operation is through the model-control panel
+(`/private/model-control/` on `nixos-webapp-vm`, or
+`https://nixos-gpu-host:8000/` on the LAN) or management API. The unified API
+is the nginx TLS port 8001 (`/api/v1/` through `nixos-webapp-vm`), not vLLM's
+internal port. The launcher's own port 9001 is deliberately internal; port
+8000 belongs to the control panel's nginx listener now.
+
+Standalone/recovery start (upstream launcher runs readiness/health checks and
+a smoke request; stop model-control or use its Stop action first):
 
 ```bash
 run-vllm-qwen4
@@ -184,9 +195,10 @@ detached container and returns after startup checks. The first cold start can
 take several minutes. Useful endpoints:
 
 ```bash
-curl http://127.0.0.1:8000/health
-curl http://127.0.0.1:8000/v1/models
-# LAN: http://192.168.3.200:8000/v1
+curl http://127.0.0.1:9001/health
+curl http://127.0.0.1:9001/v1/models
+# Unified public endpoint: https://192.168.3.200:8001/v1
+# Through webapp: https://homeserver040322.ddns.net:18081/api/v1
 ```
 
 Logs and manager state are under `/var/lib/vllm/run-logs/`. Stop:
@@ -195,14 +207,15 @@ Logs and manager state are under `/var/lib/vllm/run-logs/`. Stop:
 stop-vllm-qwen4
 ```
 
-The container is not started automatically on boot; rerun `run-vllm-qwen4`
-after a reboot. Environment variables (`MODEL_DIR`, `SPECULATIVE_MODEL`,
-`PROFILE`, `MODE`, `PORT`, `SERVED_NAME`, `VLLM_DOCKER_IMAGE`, etc.) override
-the defaults for a one-off run.
+`model-control` restores the desired profile at boot (or adopts an already
+running container), so manual starts are only needed for standalone recovery.
+Environment variables (`MODEL_DIR`, `SPECULATIVE_MODEL`, `PROFILE`, `MODE`,
+`PORT`, `SERVED_NAME`, `VLLM_DOCKER_IMAGE`, etc.) override the defaults for a
+one-off run.
 
 ## Benchmark
 
-`bench-vllm-qwen4` requires a healthy local vLLM service and the local image.
+`bench-vllm-qwen4` requires a healthy local vLLM service (default port 9001) and the local image.
 It runs `tools/profile_request.py` in the vLLM image (same upstream helper the
 launcher uses) with:
 

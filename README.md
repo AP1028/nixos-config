@@ -10,7 +10,7 @@ share host-agnostic modules under `modules/`.
 | --- | --- | --- |
 | `asusg16` | x86_64, RTX 5080 Mobile | Daily-driver workstation; gaming, creative apps, iGPU SR-IOV, and the ASUS ROG hardware setup |
 | `macbook` | aarch64, Apple Silicon (Asahi) | NixOS-on-Apple-Silicon laptop; Cadence/FEX, Waydroid, Steam, Bottles |
-| `nixos-gpu-host` | x86_64, 2× RTX 2080 Ti | GPU compute host: Turing tensor unlock, Docker vLLM (Qwen4-35B-A3B) and Strata (Qwen3.8-Flash-Next NVFP4, 1M context) |
+| `nixos-gpu-host` | x86_64, 2× RTX 2080 Ti | GPU compute host: Turing tensor unlock, Docker vLLM (Qwen4-35B-A3B) and Strata (Qwen3.8-Flash-Next NVFP4, 1M context), fronted by model-control |
 | `nixos-service-vm` | x86_64 VM | Game servers (Factorio, JZMF, HelloNeo) |
 | `nixos-git-vm` | x86_64 VM | Gitea |
 | `nixos-webapp-vm` | x86_64 VM | Public-facing nginx reverse proxy with TLS |
@@ -157,6 +157,8 @@ Keep unrelated edits out of the checkout when rebuilding a machine.
 - [Documentation index](docs/README.md) — current runbooks and archived experiments.
 - [Qwen4-35B-A3B on nixos-gpu-host](docs/qwen4-gpu-host.md) — gpu-unlock,
   vLLM 2080 Ti runtime, model weights, launch, and benchmark commands.
+- [Model Control on nixos-gpu-host](docs/model-control-gpu-host.md) — universal
+  model-control UI/API, runtime adapters, profiles, and deployment checks.
 - Component manuals:
   [YSM Java](packages/ysm-java/README.md),
   [archived scripts](scripts/attic/README.md),

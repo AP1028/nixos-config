@@ -67,7 +67,10 @@
     export GPU_DEVICES="''${GPU_DEVICES:-0,1}"
     export TP_SIZE="''${TP_SIZE:-2}"
     export PP_SIZE="''${PP_SIZE:-1}"
-    export PORT="''${PORT:-8000}"
+    # The public model API is model-control's unified proxy on :8001 (nginx
+    # TLS). vLLM keeps an internal host port so it does not collide with the
+    # control panel's nginx listener on :8000.
+    export PORT="''${PORT:-9001}"
     export SERVICE_SCOPE="''${SERVICE_SCOPE:-lan}"
     export SERVED_NAME="''${SERVED_NAME:-qwen4-35b-a3b-nvfp4}"
     export START_TIMEOUT="''${START_TIMEOUT:-3600}"
@@ -110,7 +113,7 @@
 
     MODEL_DIR="''${MODEL_DIR:-${modelDir}}"
     SERVED_NAME="''${SERVED_NAME:-qwen4-35b-a3b-nvfp4}"
-    PORT="''${PORT:-8000}"
+    PORT="''${PORT:-9001}"
     VLLM_IMAGE="''${VLLM_DOCKER_IMAGE:-${vllmImage}}"
     RUNTIME_ROOT="''${RUNTIME_ROOT:-/var/lib/vllm}"
     LOG_DIR="''${LOG_DIR:-$RUNTIME_ROOT/run-logs}"

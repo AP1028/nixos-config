@@ -1,0 +1,278 @@
+# Model Control on nixos-gpu-host
+
+`model-control` is the single control plane and the single OpenAI-compatible
+API endpoint for models served on `nixos-gpu-host`. It replaces the old
+vLLM-only manager: the same stable endpoint now fronts both the vLLM (Qwen4)
+and Strata (Qwen3.8-Flash-Next NVFP4) runtimes, and additional runtimes and
+profiles can be added without changing the proxy or the UI.
+
+It is part of the served infrastructure:
+
+| Role | Through `nixos-webapp-vm` (normal) | Direct on `nixos-gpu-host` (LAN) |
+| --- | --- | --- |
+| Control panel | `https://homeserver040322.ddns.net:18081/private/model-control/` (Authelia) | `https://192.168.3.200:8000/` (self-signed TLS) |
+| Unified model API | `https://homeserver040322.ddns.net:18081/api/v1/` (API key) | `https://192.168.3.200:8001/v1` |
+| Unified health | `https://…:18081/api/health` (API key) | `https://192.168.3.200:8001/health` |
+| Management API | same host as the control panel, `api/...` under the panel path | `https://192.168.3.200:8000/api/...` |
+
+The old `/private/vllm/control/` URL redirects to `/private/model-control/`.
+The old API key file on `nixos-webapp-vm` keeps its historical path,
+`/var/lib/vllm-api-key`, and continues to protect `/api/v1/` and `/api/health`.
+The direct GPU-host TLS endpoints are trusted-LAN endpoints and do not have
+their own auth layer, matching the previous manager.
+
+## Architecture
+
+```text
+browser / API client
+        │  HTTPS :18081  (/private/model-control/ with Authelia, /api/v1/ with API key)
+        ▼
+nixos-webapp-vm nginx
+        │  HTTPS to GPU host
+        ▼
+nixos-gpu-host nginx (TLS :8000 control, :8001 unified API)
+        │
+        ▼
+model-control (stdlib Python, tianyixia)
+  ├─ control listener 127.0.0.1:8501  → web UI, /api/*, /health, /ca.crt
+  └─ API listener     127.0.0.1:8502  → unified proxy to the active runtime
+        │
+        ├─ Strata runtime  → 127.0.0.1:8080  (container strata-qwen38)
+        └─ vLLM runtime    → 127.0.0.1:9001  (run-vllm-qwen4 container)
+```
+
+Only one runtime serves at a time. The service owns the Docker/lifecycle
+wrappers (`run-strata-qwen38` / `stop-strata-qwen38`,
+`run-vllm-qwen4` / `stop-vllm-qwen4`); the wrappers remain available for
+recovery and debugging.
+
+vLLM moved from public port 8000 to internal port 9001 in this change. Port
+8000 is now the control panel's nginx listener and port 8001 is the unified
+API. The `run-vllm-qwen4` and `bench-vllm-qwen4` defaults follow the move.
+
+## Profiles
+
+Profiles live in `hosts/nixos-gpu-host/model-control/default.nix` under
+`profiles`. The UI and API render whatever is registered there.
+
+| Profile id | Display name | Runtime | Served model name | Context | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `qwen3.8-flash-next-nvfp4` | Qwen3.8-Flash-Next NVFP4 | Strata | `qwen3.8-flash-next-nvfp4-nvfp4` | 1M | Default. 128 GB NVFP4 pack, 1M YaRN, text only, one request at a time. Startup about 100–150 s. |
+| `qwen4-35b-a3b-nvfp4` | Qwen4-35B-A3B NVFP4 | vLLM | `qwen4-35b-a3b-nvfp4` | 1M | Text + image, TP=2, DFlash2/7, FP8 KV. Startup can take several minutes. |
+
+Each profile lists `capabilities` which the UI displays as chips. Other
+runtime-specific values can be passed through the optional `env` map; the
+vLLM profile uses it to set `PORT=9001`.
+
+### Runtime adapters
+
+The adapter contract is in
+[`runtimes.py`](../hosts/nixos-gpu-host/model-control/runtimes.py):
+
+- `probe()` — current state (`ready`, `starting`, `stopped`, `failed`), health,
+  and a human detail;
+- `start(profile, log_path, timeout)` — start the runtime and block until ready;
+- `stop(profile, log_path, timeout)` — stop the runtime and block until gone;
+- `logs(profile, lines)` — return the newest useful log tail;
+- `auth_headers()` — backend credentials to inject into proxied requests.
+
+`StrataRuntime` inspects the named Docker container and treats `/health` with
+`loaded: true` as ready; it injects the bearer key from
+`/home/tianyixia/models/strata-api-key`. `VllmRuntime` checks the vLLM health
+endpoint, can detect a still-starting launcher container from
+`/var/lib/vllm/run-logs/start-manager.state`, and reads the newest
+`/var/lib/vllm/run-logs/vllm-*.log` file.
+
+To add a runtime:
+
+1. Add a `RuntimeAdapter` subclass in `runtimes.py` and register it in
+   `RUNTIME_TYPES` (or add a module and extend the registry).
+2. Add an entry to `runtimeConfigs` in `default.nix` with `start_command`,
+   `stop_command`, `health_url`, `api_base`, optional `backend_key_file` and
+   `log_glob`.
+3. Add one or more profiles referencing the new runtime kind. The UI, management
+   API and unified proxy pick them up automatically.
+
+## Unified API behavior
+
+Clients use one stable base (`/api/v1` through the webapp, or `:8001/v1`
+directly) regardless of which profile is active.
+
+- **Model rewrite:** on `POST`/`PUT`/`PATCH` JSON requests the top-level
+  `"model"` field is replaced with the active profile's `served_name`. Clients
+  can send `"model": "current"` or any other name; the request reaches the
+  active model. This is what makes the endpoint truly universal across profiles.
+- **Backend credentials:** the caller's `Authorization` / `X-API-Key` are
+  stripped and the adapter supplies the runtime's own credential (Strata gets
+  its bearer key; vLLM needs none). Through the webapp, the outer nginx still
+  enforces the API key before the request reaches the GPU host.
+- **Streaming:** responses are relayed chunk by chunk with response buffering
+  disabled in nginx, so SSE streaming works.
+- **No active model / transition:** requests return HTTP 503 with a JSON error
+  (`model_unavailable` or `model_switching`).
+- **`/health` on the API port** returns unified state: 200 with the active
+  profile/model when ready, 503 while stopped, switching, or starting.
+- **CORS:** `Access-Control-Allow-Origin: *` is returned on API responses.
+
+Example through the webapp (the key is on the VM at
+`/var/lib/vllm-api-key`):
+
+```bash
+KEY=$(ssh nixos-webapp-vm sudo cat /var/lib/vllm-api-key)
+curl -sS -H "Authorization: Bearer $KEY" \
+  https://homeserver040322.ddns.net:18081/api/v1/models
+curl -sS -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
+  https://homeserver040322.ddns.net:18081/api/v1/chat/completions \
+  -d '{"model":"current","messages":[{"role":"user","content":"Say hello."}],"max_tokens":64}'
+```
+
+Direct on the LAN (self-signed certificate; `-k` until it is trusted):
+
+```bash
+curl -sk https://192.168.3.200:8001/health
+curl -sk https://192.168.3.200:8001/v1/models
+curl -sk -H 'Content-Type: application/json' \
+  https://192.168.3.200:8001/v1/chat/completions \
+  -d '{"model":"current","messages":[{"role":"user","content":"Say hello."}],"max_tokens":64}'
+```
+
+The public CA certificate is downloadable at
+`https://192.168.3.200:8000/ca.crt`.
+
+## Management API
+
+The control listener serves the UI at `/`, assets with relative paths
+(prefix-safe under `/private/model-control/`), and:
+
+| Endpoint | Description |
+| --- | --- |
+| `GET /health` | Manager liveness. |
+| `GET /api/status` | Active profile, operation, last result/error, profiles, runtime probes, GPU/VRAM/RAM, endpoints. |
+| `GET /api/models` | Profile registry and active profile. |
+| `GET /api/logs?profile=ID&lines=N` | Tail runtime logs for a profile (defaults to active/desired). |
+| `POST /api/switch {"profile":"ID"}` | Ensure `ID` is serving (stops any other runtime first). Returns 202 and an operation; 200 if already serving. |
+| `POST /api/start {"profile":"ID"}` | Same switch behaviour (kept for old scripts); `model` is accepted as an alias for `profile`. |
+| `POST /api/stop` | Stop all runtimes and mark the service manually stopped. |
+| `GET /ca.crt` | Public self-signed certificate for the direct GPU-host endpoints. |
+
+Operations are serialized. While one is running, another POST returns 409 and
+the status shows `operation.phase` (`queued`, `stopping`, `waiting`,
+`starting`) with elapsed time. A failed operation returns the manager to idle
+with `manager.last_error` set for the UI; the next request retries from the
+stop phase. There is deliberately no in-flight cancellation.
+
+## Lifecycle and state
+
+- Service: `model-control.service` on `nixos-gpu-host`, runs as the configured
+  primary user, with `StateDirectory=model-control` and
+  `WorkingDirectory=/var/lib/model-control`.
+- State: `/var/lib/model-control/state.json` stores `desired_profile` and
+  `manual_stop`. The last successful start/switch updates `desired_profile`;
+  `stop` sets `manual_stop`. A successful start/switch clears it.
+- Auto-start: on service start, if a runtime already reports `ready` or
+  `starting` (for example the Strata container is already running), the manager
+  adopts it and does not restart it. Otherwise, when `auto_start` is true and
+  `manual_stop` is false, it starts `desired_profile` (initially
+  `default_profile`, currently `qwen3.8-flash-next-nvfp4`). After a manual stop
+  it stays idle across service restarts until a start/switch is requested.
+- Switching: stop every registered runtime (idempotent wrapper commands), wait
+  until every GPU is under `gpu_free_threshold_mib` (default 2048 MiB; timeout
+  90 s), start the target runtime, wait for its health, verify `probe()` is
+  `ready`, then save state. The management API and UI show the transition.
+- Command logs: `/var/lib/model-control/logs/start-*.log` and `stop-*.log`
+  (stdout/stderr of the wrappers). Runtime logs are read from the vLLM log
+  glob or `docker logs strata-qwen38`.
+- Service restart does not stop a running model; the new manager adopts it.
+  The normal order is still `Stop serving` in the panel before rebuilding if
+  you need a cold reset.
+- vLLM and Strata wrappers stay installed. Using them directly while the
+  manager is running is outside the normal path: the manager probes health and
+  will adopt a running runtime, but a manual start can race a switch and the
+  direct vLLM wrapper now expects port 9001.
+
+Set `auto_start = false` in `default.nix` if the host should not launch a model
+at boot; `default_profile` chooses the initial profile. The current defaults
+are deliberately auto-start on and Strata as default.
+
+## Deployment and checks
+
+All changes are in `nixos-config`:
+
+```bash
+# from a checkout on a machine that can push
+git add hosts/nixos-gpu-host/model-control hosts/nixos-gpu-host/default.nix \
+  hosts/nixos-gpu-host/vllm/default.nix hosts/nixos-webapp-vm/services/private.nix \
+  docs/model-control-gpu-host.md docs/qwen4-gpu-host.md docs/strata-gpu-host.md docs/README.md README.md
+git commit -m "model-control: universal model control UI and unified API"
+git push
+
+# GPU host
+ssh nixos-gpu-host
+cd /home/tianyixia/nixos-config
+git pull --ff-only
+./rebuild.sh nixos-gpu-host
+
+# webapp VM
+ssh nixos-webapp-vm
+cd /home/tianyixia/nixos-config
+git pull --ff-only
+./rebuild.sh nixos-webapp-vm
+```
+
+> On the GPU host, `rebuild.sh` needs the new module files committed/pushed so
+> the flake sees them. If the checkout's `.git` or Nix cache has root-owned
+> files, run the checks as the normal user with
+> `XDG_CACHE_HOME=/tmp/nix-cache-$USER` or fix ownership first; don't commit
+> `local.nix`.
+
+Verification after deployment:
+
+```bash
+# on the GPU host
+systemctl status model-control nginx --no-pager
+curl -sS http://127.0.0.1:8501/health
+curl -sSk https://127.0.0.1:8000/api/status | jq .active
+curl -sSk https://127.0.0.1:8001/health | jq .
+curl -sSk https://127.0.0.1:8001/v1/models
+
+# through the webapp VM (uses the existing API key)
+ssh nixos-webapp-vm 'KEY=$(sudo cat /var/lib/vllm-api-key); curl -sk -H "Authorization: Bearer $KEY" https://127.0.0.1:18081/api/v1/models'
+# the control panel should redirect to Authelia unless logged in
+curl -skI https://127.0.0.1:18081/private/model-control/
+```
+
+If the UI is only reachable directly, check `/private/` upstream with
+`curl -sk https://127.0.0.1:18081/private/model-control/` from the webapp VM;
+if the manager is reachable but the UI assets fail, confirm the manager was
+started from the copied `appDir` (`web/` relative to `model_control.py`) and
+that nginx has the `/private/model-control/` location.
+
+## Files
+
+- `hosts/nixos-gpu-host/model-control/default.nix` — NixOS service, profiles,
+  runtime registry, nginx TLS listeners, certificate.
+- `hosts/nixos-gpu-host/model-control/model_control.py` — HTTP servers, control
+  API, UI assets, unified proxy.
+- `hosts/nixos-gpu-host/model-control/manager.py` — profile state, probing,
+  serialized start/stop/switch operations, status payload.
+- `hosts/nixos-gpu-host/model-control/runtimes.py` — runtime adapter contract
+  and vLLM/Strata adapters.
+- `hosts/nixos-gpu-host/model-control/web/` — vanilla HTML/CSS/JS UI.
+- `hosts/nixos-webapp-vm/services/private.nix` — `/private/model-control/`,
+  `/api/v1/`, `/api/health` fronting and old-path redirect.
+- `hosts/nixos-gpu-host/vllm/default.nix` — vLLM wrapper/benchmark defaults
+  updated to internal port 9001.
+
+## Known limitations / next extensions
+
+- No request queue while switching: clients get 503 and should retry after the
+  operation completes.
+- No cancellation or timeout retry loop for a failed operation; the UI exposes
+  the error and the next Serve/Stop retry is explicit.
+- Authentication is the webapp's Authelia + API key; the direct GPU-host ports
+  are trusted-LAN. Add local auth if those ports are ever exposed beyond the
+  LAN.
+- New runtime profiles can use the existing vLLM/Strata adapters by adding
+  config, or add a new adapter as described above. A future adapter could add
+  runtime-specific settings (parallelism, context, thinking) as profile `env`
+  and capability metadata without changing the proxy or UI shell.
