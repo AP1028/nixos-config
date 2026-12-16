@@ -159,8 +159,11 @@
     #   gpu-unlock: pre-driver tensor-core unlock kernel module.
     #   vLLM-2080Ti-Definitive: SM75 vLLM runtime, launcher and profiles.
     # Both are pinned to exact revisions for reproducible rebuilds.
+    # gpu-unlock is pinned to the fix/turing-loader-halt commit (the Turing
+    # loader must tolerate FALCON_CPUCTL.HALTED after reset); switch back to
+    # main once that fix is merged upstream.
     nixos-gpu-host-gpu-unlock-src = {
-      url = "github:zagitta/gpu-unlock/7eb51bccae0a0b7e599e084d971170e9a1e82d0c";
+      url = "github:zagitta/gpu-unlock/5247c22299d460546a9801e34401a204c5655878";
       flake = false;
     };
     nixos-gpu-host-vllm-2080ti-src = {

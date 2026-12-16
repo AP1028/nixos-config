@@ -777,17 +777,17 @@
     "nixos-gpu-host-gpu-unlock-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1793226676,
-        "narHash": "sha256-1KD/J1S1uyI5GGoTwQ1cU/sXeEKlG54exSvi6U+j73M=",
+        "lastModified": 1793241052,
+        "narHash": "sha256-NdkSa0DJ7kd8RQ7wQyvALebdoS62+3D9J7ZhwsNPTP8=",
         "owner": "zagitta",
         "repo": "gpu-unlock",
-        "rev": "7eb51bccae0a0b7e599e084d971170e9a1e82d0c",
+        "rev": "5247c22299d460546a9801e34401a204c5655878",
         "type": "github"
       },
       "original": {
         "owner": "zagitta",
         "repo": "gpu-unlock",
-        "rev": "7eb51bccae0a0b7e599e084d971170e9a1e82d0c",
+        "rev": "5247c22299d460546a9801e34401a204c5655878",
         "type": "github"
       }
     },
