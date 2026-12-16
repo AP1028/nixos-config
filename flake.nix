@@ -159,11 +159,13 @@
     #   gpu-unlock: pre-driver tensor-core unlock kernel module.
     #   vLLM-2080Ti-Definitive: SM75 vLLM runtime, launcher and profiles.
     # Both are pinned to exact revisions for reproducible rebuilds.
-    # gpu-unlock is pinned to the fix/turing-loader-halt commit (the Turing
-    # loader must tolerate FALCON_CPUCTL.HALTED after reset); switch back to
-    # main once that fix is merged upstream.
+    # gpu-unlock is pinned to the head of PR #294 against the upstream
+    # fix/turing-loader-halt branch. The branch alone only fixes the
+    # FALCON_CPUCTL.HALTED check and still times out with -110; PR #294 adds
+    # the Turing two-write chain, DMACTL scrub wait and SEC2/FLR handling.
+    # Switch back to upstream main once the Turing support is merged.
     nixos-gpu-host-gpu-unlock-src = {
-      url = "github:zagitta/gpu-unlock/5247c22299d460546a9801e34401a204c5655878";
+      url = "github:RakkiPoni/Gpu_unlock-unlock-Turing-TU10x-with-the-two-write-chain/326ba8f26258555e24d17c49543f109b27c3e79d";
       flake = false;
     };
     nixos-gpu-host-vllm-2080ti-src = {
