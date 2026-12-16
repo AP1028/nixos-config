@@ -43,6 +43,7 @@
     config.boot.kernelPackages.nvidiaPackages.stable
     cudaPackages.cudatoolkit
     git
+    git-lfs
     alejandra
     shellcheck
     pciutils
