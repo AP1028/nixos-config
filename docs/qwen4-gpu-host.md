@@ -130,6 +130,19 @@ In-progress files live under
 `<model-dir>/.cache/huggingface/download/*.incomplete` and are resumed by
 re-running `hf download`. When complete, model files are regular files; the
 launcher bind-mounts both model directories read-only into the container.
+The draft repository's `model.safetensors` is stored on Hugging Face Xet; if
+the draft download stalls at 0 bytes in its `.incomplete` file, rerun it with
+`HF_HUB_DISABLE_XET=1` to force the ordinary HTTP path through hf-mirror.com:
+
+```bash
+sudo ./route-gateway.sh 192.168.3.1
+HF_ENDPOINT=https://hf-mirror.com HF_HUB_DISABLE_XET=1 \
+  hf download RadixArk/Qwen4-35B-A3B-Dflash2 \
+  --local-dir /home/tianyixia/models/Qwen4-35B-A3B-Dflash2 --max-workers 1
+```
+
+On this host the Xet path reported no progress for several minutes while the
+HTTP fallback finished the 790 MB file in under four minutes.
 
 ## Docker image
 
@@ -137,7 +150,9 @@ launcher bind-mounts both model directories read-only into the container.
 docker pull ghcr.io/weicj/vllm-2080ti-definitive:v0.3.5-post7
 ```
 
-The image is ~10 GB compressed (~50 layers). NixOS exposes both GPUs through
+The image is ~10 GB compressed (~50 layers); the pulled digest is
+`sha256:7c70760e9ce32d418fc2cdc5ea7917c68a27abde521596f7af1829a1b4198df7`.
+NixOS exposes both GPUs through
 the generated NVIDIA CDI spec (`/var/run/cdi/nvidia-container-toolkit.json`);
 `vllm-docker` translates the launcher's `--gpus "device=<uuid>,<uuid>"` into
 CDI `--device nvidia.com/gpu=<uuid>` arguments. The `tianyixia` user is in the
@@ -205,5 +220,28 @@ bench-vllm-qwen4
 
 ### Results
 
-Filled in after the first successful launch (see the commit/run log for the
-machine's current numbers).
+Measured 2026-12-16 on `nixos-gpu-host` with `MODE=fast`, TP2, DFlash2/7, FP8 KV
+and a 1,048,576-token configured context. The service reached `START OK`, the
+startup smoke request returned `OK`, and `/health` returned 200. The engine
+allocated 1,117,920 KV-cache tokens (1.07× the 1M maximum-context concurrency)
+and reported `max_model_len: 1048576` for `qwen4-35b-a3b-nvfp4`.
+
+| Workload | Prefill (tok/s) | Decode (tok/s) |
+| --- | ---: | ---: |
+| 4K/128 sample 1 | 7149.71 | 435.73 |
+| 4K/128 sample 2 | 7202.69 | 410.19 |
+| 4K/128 sample 3 | 7293.28 | 434.84 |
+| 4K/128 mean | 7215.23 | 426.92 |
+| 4K/128 median | 7202.69 | 434.84 |
+| 32K/512 | 6075.93 | 425.40 |
+
+`bench-vllm-qwen4` used the upstream `tools/profile_request.py` helper with
+`--ignore-eos --repeat-text " 1 2 3 4"`; raw JSON is in
+`/var/lib/vllm/run-logs/bench-vllm-qwen4-20261216-123244.jsonl`.
+
+The first cold start took about eight minutes because FlashInfer JIT-compiled
+its `topk` and `sampling` modules on first use. A separate full
+1,048,000-token-prompt request was also attempted, but the client hit its
+600-second read timeout before a response was returned; the table above only
+claims the completed 4K and 32K measurements. Subsequent small chat requests
+returned normally (for example, the two-letter answer `OK`).
