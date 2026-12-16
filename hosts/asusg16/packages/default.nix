@@ -66,6 +66,8 @@ in {
     iproute2
     libnotify
     netcat-openbsd
+    # Hugging Face Hub CLI (`hf`) for downloading models/datasets.
+    huggingface-cli
 
     brave
     firefox
