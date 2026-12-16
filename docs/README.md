@@ -23,6 +23,8 @@ input updates, start with the [root README](../README.md).
 - [Model Control on nixos-gpu-host](model-control-gpu-host.md) — universal
   model-control web UI and unified OpenAI-compatible API fronting vLLM and
   Strata, including profile/runtime extension notes.
+- [External TLS on nixos-webapp-vm](webapp-external-tls.md) — stable
+  self-signed certificate/key pair, HSTS behavior, renewal, and verification.
 
 ## Archived experiments
 

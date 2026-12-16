@@ -22,6 +22,14 @@
   # host-spoofing check happy, unlike $http_host.)
   uptimeKumaHostHeader = "proxy_set_header Host $host:$server_port;";
 
+  # A generated self-signed certificate changes every time its derivation is
+  # rebuilt, which invalidates HSTS-trusting browsers after a NixOS update.
+  # Prefer the persistent certificate/key pair in git-excluded when present;
+  # the private key stays outside Nix/git with restrictive permissions.
+  runtimeCert = "${config.local.configDir}/git-excluded/certs/homeserver040322.ddns.net.crt";
+  runtimeCertKey = "${config.local.configDir}/git-excluded/certs/homeserver040322.ddns.net.key";
+  useRuntimeCert = builtins.pathExists runtimeCert && builtins.pathExists runtimeCertKey;
+
   selfSignedCert =
     pkgs.runCommand "nixos-webapp-vm-self-signed-cert" {
       nativeBuildInputs = [pkgs.openssl];
@@ -72,8 +80,14 @@ in {
         }
       ];
 
-      sslCertificate = "${selfSignedCert}/cert.pem";
-      sslCertificateKey = "${selfSignedCert}/key.pem";
+      sslCertificate =
+        if useRuntimeCert
+        then runtimeCert
+        else "${selfSignedCert}/cert.pem";
+      sslCertificateKey =
+        if useRuntimeCert
+        then runtimeCertKey
+        else "${selfSignedCert}/key.pem";
 
       # 18081 is the TLS listener. Plain HTTP sent to it produces nginx's
       # 497 error. Non-root paths are redirected to HTTPS on the same
