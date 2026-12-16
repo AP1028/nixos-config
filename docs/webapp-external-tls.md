@@ -22,12 +22,21 @@ also tracked as `modules/security/certs/webapp-vm.crt` (the public certificate
 installed into trust stores by `modules/security/lan-vllm-certs.nix`) and
 should match the runtime certificate.
 
-`hosts/nixos-webapp-vm/services/nginx.nix` sets `sslCertificate` and
-`sslCertificateKey` to this persistent pair when both files exist. If either
-file is missing, it falls back to a generated self-signed certificate from the
-Nix store. The fallback certificate changes whenever its derivation is rebuilt,
-so only use it for fresh development/testing — not for the externally served
-VM.
+`hosts/nixos-webapp-vm/services/nginx.nix` reads this persistent pair when both
+files exist. Because the nginx service runs as the unprivileged `nginx` user
+with `ProtectHome=yes`, it cannot read paths under `/home` directly. During
+NixOS activation the module copies the pair to a stable runtime directory:
+
+```text
+/var/lib/webapp-tls/cert.pem   (nginx:nginx, 0644)
+/var/lib/webapp-tls/key.pem    (nginx:nginx, 0600)
+```
+
+nixos then points `sslCertificate` / `sslCertificateKey` at those files. If
+either source file is missing, the module falls back to a generated
+self-signed certificate from the Nix store. The fallback certificate changes
+whenever its derivation is rebuilt, so only use it for fresh
+development/testing — not for the externally served VM.
 
 ## Fixing/renewing
 

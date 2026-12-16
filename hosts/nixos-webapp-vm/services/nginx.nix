@@ -26,9 +26,21 @@
   # rebuilt, which invalidates HSTS-trusting browsers after a NixOS update.
   # Prefer the persistent certificate/key pair in git-excluded when present;
   # the private key stays outside Nix/git with restrictive permissions.
-  runtimeCert = "${config.local.configDir}/git-excluded/certs/homeserver040322.ddns.net.crt";
-  runtimeCertKey = "${config.local.configDir}/git-excluded/certs/homeserver040322.ddns.net.key";
-  useRuntimeCert = builtins.pathExists runtimeCert && builtins.pathExists runtimeCertKey;
+  # The nginx service runs as the unprivileged nginx user with
+  # ProtectHome=yes, so activation copies the pair to /var/lib/webapp-tls
+  # instead of pointing nginx at the checkout under /home.
+  runtimeCertDir = "/var/lib/webapp-tls";
+  runtimeCertSource = "${config.local.configDir}/git-excluded/certs/homeserver040322.ddns.net.crt";
+  runtimeCertKeySource = "${config.local.configDir}/git-excluded/certs/homeserver040322.ddns.net.key";
+  useRuntimeCert = builtins.pathExists runtimeCertSource && builtins.pathExists runtimeCertKeySource;
+  tlsCertificate =
+    if useRuntimeCert
+    then "${runtimeCertDir}/cert.pem"
+    else "${selfSignedCert}/cert.pem";
+  tlsCertificateKey =
+    if useRuntimeCert
+    then "${runtimeCertDir}/key.pem"
+    else "${selfSignedCert}/key.pem";
 
   selfSignedCert =
     pkgs.runCommand "nixos-webapp-vm-self-signed-cert" {
@@ -44,6 +56,15 @@
         >/dev/null 2>&1
     '';
 in {
+  system.activationScripts.webapp-tls = lib.mkIf useRuntimeCert {
+    deps = ["users"];
+    text = ''
+      ${pkgs.coreutils}/bin/install -d -m 700 -o nginx -g nginx ${runtimeCertDir}
+      ${pkgs.coreutils}/bin/install -m 644 -o nginx -g nginx ${runtimeCertSource} ${runtimeCertDir}/cert.pem
+      ${pkgs.coreutils}/bin/install -m 600 -o nginx -g nginx ${runtimeCertKeySource} ${runtimeCertDir}/key.pem
+    '';
+  };
+
   networking.firewall.allowedTCPPorts = [
     18080
     18081
@@ -80,14 +101,8 @@ in {
         }
       ];
 
-      sslCertificate =
-        if useRuntimeCert
-        then runtimeCert
-        else "${selfSignedCert}/cert.pem";
-      sslCertificateKey =
-        if useRuntimeCert
-        then runtimeCertKey
-        else "${selfSignedCert}/key.pem";
+      sslCertificate = tlsCertificate;
+      sslCertificateKey = tlsCertificateKey;
 
       # 18081 is the TLS listener. Plain HTTP sent to it produces nginx's
       # 497 error. Non-root paths are redirected to HTTPS on the same
