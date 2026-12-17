@@ -86,13 +86,14 @@
       context = "1M";
       capabilities = ["text" "image" "1M context" "DFlash2" "FP8 KV" "Unbound v1.4"];
       description = "nokeepai/Qwen4-35B-A3B-Unbound-NVFP4 v1.4 through weicj/vLLM-2080Ti-Definitive, TP=2, DFlash2 speculative decoding, 1M context.";
-      note = "Uncensored Qwen4 fine-tune using the same ModelOpt NVFP4 layout and DFlash2 draft as the base Qwen4 profile. Uses both GPUs; cold start can take several minutes.";
+      note = "Uncensored Qwen4 fine-tune using the same ModelOpt NVFP4 layout and DFlash2 draft as the base Qwen4 profile. Uses the Marlin MoE backend on SM75 because the Turing Humming path emits NaN logits with this checkpoint. Uses both GPUs; cold start can take several minutes.";
       start_timeout_s = 3600;
       stop_timeout_s = 240;
       env = {
         PORT = "9001";
         MODEL_DIR = "/home/${user}/models/Qwen4-35B-A3B-Unbound-NVFP4";
         SERVED_NAME = "qwen4-35b-a3b-unbound-nvfp4";
+        VLLM_SM75_PREFER_HUMMING = "0";
       };
     }
   ];

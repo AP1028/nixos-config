@@ -147,6 +147,30 @@ HF_ENDPOINT=https://hf-mirror.com HF_HUB_DISABLE_XET=1 \
 On this host the Xet path reported no progress for several minutes while the
 HTTP fallback finished the 790 MB file in under four minutes.
 
+### Unbound NVFP4 profile
+
+The model-control profile `qwen4-35b-a3b-unbound-nvfp4` serves
+`nokeepai/Qwen4-35B-A3B-Unbound-NVFP4` v1.4 from
+`/home/tianyixia/models/Qwen4-35B-A3B-Unbound-NVFP4` (11 shards,
+46,924,801,454 bytes; `sha256sum -c SHA256SUMS.txt` passed). It reuses the
+stock Qwen4 ModelOpt NVFP4 layout and the DFlash2 draft. Select it through the
+control panel, or a standalone run can override:
+
+```bash
+MODEL_DIR=/home/tianyixia/models/Qwen4-35B-A3B-Unbound-NVFP4 \
+SERVED_NAME=qwen4-35b-a3b-unbound-nvfp4 \
+VLLM_SM75_PREFER_HUMMING=0 \
+run-vllm-qwen4
+```
+
+`VLLM_SM75_PREFER_HUMMING=0` is required on this Turing host with Unbound:
+the launcher's default Humming MoE route produces NaN logits and repeated
+`duct` tokens for this checkpoint (even with speculative decoding disabled
+and the custom fusions turned off). Setting it to `0` adds
+`--moe-backend marlin`; the profile's `env` in model-control sets it
+automatically. With Marlin, the model loads normally and returns coherent
+text, completions and auto tool calls; DFlash2 stays enabled.
+
 ## Docker image
 
 ```bash
