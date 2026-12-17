@@ -26,6 +26,10 @@
         libGLU
         libgbm
         egl-wayland
+        # NVIDIA user-space tools (nvidia-smi etc.) so launchers can probe the
+        # dGPU for DLSS/frame-gen gating; the driver itself lives in
+        # /run/opengl-driver (bind-mounted below).
+        pkgs.linuxKernel.packages.linux_6_18.nvidiaPackages.stable
 
         # ── X11 ──
         libICE
