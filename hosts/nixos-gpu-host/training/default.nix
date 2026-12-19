@@ -1,27 +1,28 @@
 {
   config,
+  lib,
   pkgs,
   ...
 }: let
   user = config.local.username;
   home = "/home/${user}";
   image = "ghcr.io/weicj/vllm-2080ti-definitive:v0.3.5-post8";
-  dockerCommon = ''
-    --device nvidia.com/gpu=all \
-    --network host \
-    --ipc host \
-    --shm-size=8g \
-    --user "$(id -u):$(id -g)" \
-    --workdir /training \
-    --env HOME=/training \
-    --env HF_HOME=/training/hf-cache \
-    --env HF_HUB_OFFLINE=1 \
-    --env TRANSFORMERS_OFFLINE=1 \
-    --env PYTHONUNBUFFERED=1 \
-    --env PYTHONPATH=/training/scripts \
-    --mount "type=bind,source=${home}/training,target=/training" \
-    --mount "type=bind,source=${home}/models,target=${home}/models,readonly"
-  '';
+  dockerCommon = lib.concatStringsSep " " [
+    "--device nvidia.com/gpu=all"
+    "--network host"
+    "--ipc host"
+    "--shm-size=8g"
+    ''--user "$(id -u):$(id -g)"''
+    "--workdir /training"
+    "--env HOME=/training"
+    "--env HF_HOME=/training/hf-cache"
+    "--env HF_HUB_OFFLINE=1"
+    "--env TRANSFORMERS_OFFLINE=1"
+    "--env PYTHONUNBUFFERED=1"
+    "--env PYTHONPATH=/training/scripts"
+    ''--mount "type=bind,source=${home}/training,target=/training"''
+    ''--mount "type=bind,source=${home}/models,target=${home}/models,readonly"''
+  ];
 in {
   systemd.tmpfiles.rules = [
     "d ${home}/training 0755 ${user} users -"
