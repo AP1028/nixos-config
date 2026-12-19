@@ -60,11 +60,12 @@ Profiles live in `hosts/nixos-gpu-host/model-control/default.nix` under
 | `qwen3.8-flash-next-nvfp4` | Qwen3.8-Flash-Next NVFP4 | Strata | `qwen3.8-flash-next-nvfp4-nvfp4` | 1M | Default. 128 GB NVFP4 pack, 1M YaRN, text only, one request at a time. Startup about 100–150 s. |
 | `qwen3.8-flash-next-nvfp4-vision` | Qwen3.8-Flash-Next NVFP4 Vision | Strata | `qwen3.8-flash-next-nvfp4-vision` | 1M | Same model with Strata's 0.9 GB vision encoder on the host CPU; separate data dir, no extra VRAM. Images take seconds to encode. |
 | `qwen4-35b-a3b-nvfp4` | Qwen4-35B-A3B NVFP4 | vLLM | `qwen4-35b-a3b-nvfp4` | 1M | Text + image, TP=2, DFlash2/7, FP8 KV. Startup can take several minutes. |
+| `qwen4-35b-a3b-moe-scaling` | Qwen4-35B-A3B MoE Scaling | vLLM | `qwen4-35b-a3b-moe-scaling` | 8K | Same 1M Qwen4 checkpoint and DFlash2/FP8 KV setup, overridden to `MAX_NUM_SEQS=10 MAX_MODEL_LEN=8192` for multi-stream throughput/MoE scaling experiments. Uses `SERVED_NAME` so the public model name is `qwen4-35b-a3b-moe-scaling`. |
 | `qwen4-35b-a3b-unbound-nvfp4` | Qwen4-35B-A3B Unbound NVFP4 | vLLM | `qwen4-35b-a3b-unbound-nvfp4` | 1M | `nokeepai/Qwen4-35B-A3B-Unbound-NVFP4` v1.4, same ModelOpt NVFP4 layout and DFlash2 draft. Selected with `MODEL_DIR`/`SERVED_NAME` overrides; sets `VLLM_SM75_PREFER_HUMMING=0` so the launcher uses Marlin instead of the Turing Humming MoE path. |
 
 Each profile lists `capabilities` which the UI displays as chips. Other
 runtime-specific values can be passed through the optional `env` map; the
-vLLM profiles use it to set `PORT=9001` (and `MODEL_DIR`/`SERVED_NAME` plus
+vLLM profiles use it to set `PORT=9001` (and `SERVED_NAME`, `MAX_NUM_SEQS`/`MAX_MODEL_LEN` for the MoE scaling profile, plus `MODEL_DIR`/`SERVED_NAME` and
 `VLLM_SM75_PREFER_HUMMING=0` for Unbound), while the vision Strata profile sets `STRATA_VISION=cpu` and
 `STRATA_DATA_DIR`. A profile can also set `backend_model` to expose a public
 `served_name` that differs from the backend's internal model name; the proxy

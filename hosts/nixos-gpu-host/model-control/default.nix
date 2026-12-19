@@ -79,6 +79,24 @@
       };
     }
     {
+      id = "qwen4-35b-a3b-moe-scaling";
+      display_name = "Qwen4-35B-A3B MoE Scaling";
+      runtime = "vllm";
+      served_name = "qwen4-35b-a3b-moe-scaling";
+      context = "8K";
+      capabilities = ["text" "image" "8K context" "DFlash2" "FP8 KV" "10 concurrent sequences"];
+      description = "Multi-stream MoE scaling profile: same Qwen4-35B-A3B NVFP4 checkpoint at 8K context with MAX_NUM_SEQS=10, the verified maximum for the 2x2080Ti KV budget.";
+      note = "Lowers context from 1M to 8K and raises max concurrent sequences from 1 to 10. The launcher KV check needs 10 x 8192 = 81,920 tokens and measured 90,468 tokens available. Use the 1M profile for long-context work; this profile is for multi-stream/MoE scaling experiments. Uses both GPUs; a cold start can take several minutes.";
+      start_timeout_s = 3600;
+      stop_timeout_s = 240;
+      env = {
+        PORT = "9001";
+        SERVED_NAME = "qwen4-35b-a3b-moe-scaling";
+        MAX_NUM_SEQS = "10";
+        MAX_MODEL_LEN = "8192";
+      };
+    }
+    {
       id = "qwen4-35b-a3b-unbound-nvfp4";
       display_name = "Qwen4-35B-A3B Unbound NVFP4";
       runtime = "vllm";

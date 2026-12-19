@@ -209,6 +209,19 @@ auto tool choice is enabled.
 The profile sets the Qwen4 MoE NVFP4 route, FP8 KV cache, 1M context, 64K–1M
 image preprocessing, and DFlash2 speculative decoding (7 tokens).
 
+### MoE scaling profile
+
+The model-control profile `qwen4-35b-a3b-moe-scaling` runs the same
+Qwen4-35B-A3B NVFP4 checkpoint and DFlash2 draft, but overrides the 1x1M
+profile with `MAX_NUM_SEQS=10 MAX_MODEL_LEN=8192` so multiple streams can
+share the GPU. The launcher KV check requires 10 x 8192 = 81,920 tokens; this
+host measured 90,468 KV tokens available with the scaling configuration.
+That is the verified ceiling for 8K context here: 16x16K leaves 159,984 tokens
+(under 16 x 16,384), 32x8K leaves 88,687 tokens, and 64x8K fails CUDA graph
+capture. The 1M context profile remains single-stream (`MAX_NUM_SEQS=1`);
+1M context and multi-stream are mutually exclusive on this 2x2080Ti budget.
+Use the scaling profile only for short/multi-stream experiments.
+
 Preview the effective route without starting:
 
 ```bash
