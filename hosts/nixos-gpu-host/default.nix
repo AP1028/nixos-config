@@ -27,6 +27,7 @@
     ./vllm
     ./strata
     ./model-control
+    ./training
   ];
 
   # Passwordless sudo for the wheel group: this host is administered over SSH
