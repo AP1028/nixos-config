@@ -112,6 +112,9 @@
         SERVED_NAME = "qwen4-35b-a3b-capture";
         MAX_NUM_SEQS = "1";
         MAX_MODEL_LEN = "8192";
+        MAX_BATCHED_TOKENS = "1024";
+        SPECULATIVE_METHOD = "none";
+        ENFORCE_EAGER = "1";
       };
     }
     {
