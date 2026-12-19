@@ -27,9 +27,10 @@ def main():
             continue
         t = torch.load(p, weights_only=False)
         row = dict(ex)
-        row["teacher_ids"] = t["teacher_ids"]
-        row["teacher_lp"] = t["teacher_lp"]
-        row["tail"] = t["tail"]
+        A = int(ex["assistant_len"])
+        row["teacher_ids"] = t["teacher_ids"][:A]
+        row["teacher_lp"] = t["teacher_lp"][:A]
+        row["tail"] = t["tail"][:A]
         out.append(row)
     torch.save(out, args.out)
     meta = {

@@ -226,34 +226,43 @@ def main():
                     logits_to_keep=batch["keep_mask"],
                     use_cache=False,
                 )
-                logits = out.logits.float()
+                logits = out.logits
                 targets = batch["targets"]
-                logz = torch.logsumexp(logits, dim=-1)
-                ce = (logz - logits.gather(1, targets[:, None]).squeeze(1)).mean()
-                loss = ce
-                kd_val = torch.tensor(0.0, device=device)
-                if args.stage == "kd":
-                    tids = batch["teacher_ids"]
-                    tlp = batch["teacher_lp"]
-                    q_tail = batch["teacher_tail"]
-                    s_top = logits.gather(1, tids)
-                    s_logp = s_top - logz[:, None]
-                    p_top = torch.exp(s_logp)
-                    p_tail = (1.0 - p_top.sum(-1)).clamp_min(1e-7)
-                    log_p_tail = torch.log(p_tail)
-                    q = torch.exp(tlp)
-                    q = torch.where(tlp > -50.0, q, torch.zeros_like(q))
-                    kl = torch.where(
-                        q > 1e-12, q * (tlp - s_logp), torch.zeros_like(q)
-                    ).sum(-1)
-                    q_tail = q_tail.clamp_min(0.0)
-                    kl = kl + torch.where(
-                        q_tail > 1e-8,
-                        q_tail * (torch.log(q_tail.clamp_min(1e-12)) - log_p_tail),
-                        torch.zeros_like(q_tail),
-                    )
-                    kd_val = kl.mean()
-                    loss = args.ce_weight * ce + args.kd_weight * kd_val
+                N = targets.shape[0]
+                chunk = 512
+                ce_total = torch.zeros((), device=device)
+                kd_total = torch.zeros((), device=device)
+                for s in range(0, N, chunk):
+                    l = logits[s : s + chunk].float()
+                    t = targets[s : s + chunk]
+                    logz = torch.logsumexp(l, dim=-1)
+                    ce_total = ce_total + (
+                        logz - l.gather(1, t[:, None]).squeeze(1)
+                    ).sum()
+                    if args.stage == "kd":
+                        tids = batch["teacher_ids"][s : s + chunk]
+                        tlp = batch["teacher_lp"][s : s + chunk]
+                        q_tail = batch["teacher_tail"][s : s + chunk]
+                        s_top = l.gather(1, tids)
+                        s_logp = s_top - logz[:, None]
+                        p_top = torch.exp(s_logp)
+                        p_tail = (1.0 - p_top.sum(-1)).clamp_min(1e-7)
+                        log_p_tail = torch.log(p_tail)
+                        q = torch.exp(tlp)
+                        q = torch.where(tlp > -50.0, q, torch.zeros_like(q))
+                        kl = torch.where(
+                            q > 1e-12, q * (tlp - s_logp), torch.zeros_like(q)
+                        ).sum(-1)
+                        q_tail = q_tail.clamp_min(0.0)
+                        kl = kl + torch.where(
+                            q_tail > 1e-8,
+                            q_tail * (torch.log(q_tail.clamp_min(1e-12)) - log_p_tail),
+                            torch.zeros_like(q_tail),
+                        )
+                        kd_total = kd_total + kl.sum()
+                ce = ce_total / N
+                kd_val = kd_total / N if args.stage == "kd" else torch.zeros((), device=device)
+                loss = args.ce_weight * ce + args.kd_weight * kd_val
             if use_scaler:
                 scaler.scale(loss).backward()
             else:
