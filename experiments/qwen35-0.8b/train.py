@@ -89,7 +89,7 @@ def main():
     model.to(device)
     model.train()
     if distributed:
-        model = DDP(model, device_ids=[local_rank], find_unused_parameters=True)
+        model = DDP(model, device_ids=[local_rank], find_unused_parameters=False)
 
     class DS(Dataset):
         def __len__(self):
