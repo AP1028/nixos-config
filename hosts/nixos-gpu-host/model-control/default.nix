@@ -97,6 +97,24 @@
       };
     }
     {
+      id = "qwen4-35b-a3b-capture";
+      display_name = "Qwen4-35B-A3B Top-K Capture";
+      runtime = "vllm";
+      served_name = "qwen4-35b-a3b-capture";
+      context = "8K";
+      capabilities = ["text" "image" "8K context" "prompt_logprobs" "1 sequence"];
+      description = "Single-sequence 8K profile for teacher top-k prompt_logprobs capture. Frees the multi-stream KV cache so prompt_logprobs fits on 2x2080Ti.";
+      note = "Use for capture_teacher.py. One sequence, 8K context, same Qwen4-35B-A3B NVFP4 checkpoint. Slower than the 10-stream profile but leaves enough headroom for prompt logits.";
+      start_timeout_s = 3600;
+      stop_timeout_s = 240;
+      env = {
+        PORT = "9001";
+        SERVED_NAME = "qwen4-35b-a3b-capture";
+        MAX_NUM_SEQS = "1";
+        MAX_MODEL_LEN = "8192";
+      };
+    }
+    {
       id = "qwen4-35b-a3b-unbound-nvfp4";
       display_name = "Qwen4-35B-A3B Unbound NVFP4";
       runtime = "vllm";
