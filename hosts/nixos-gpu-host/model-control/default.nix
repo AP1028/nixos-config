@@ -112,10 +112,12 @@
         SERVED_NAME = "qwen4-35b-a3b-capture";
         MAX_NUM_SEQS = "1";
         MAX_MODEL_LEN = "8192";
-        MAX_BATCHED_TOKENS = "384";
+        MAX_BATCHED_TOKENS = "1024";
         SPECULATIVE_METHOD = "none";
         ENFORCE_EAGER = "1";
         PYTORCH_CUDA_ALLOC_CONF = "expandable_segments:True";
+        MESSAGE_TYPE = "text-only";
+        LANGUAGE_MODEL_ONLY = "1";
       };
     }
     {
