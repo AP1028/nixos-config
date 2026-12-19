@@ -173,7 +173,7 @@
       flake = false;
     };
     nixos-gpu-host-vllm-2080ti-src = {
-      url = "github:weicj/vLLM-2080Ti-Definitive/e6846ccd6cb7f1527a555e278054cd3c3d7b9b39";
+      url = "github:weicj/vLLM-2080Ti-Definitive/e2682f08c7a444830aed0653074f6fcffd584860";
       flake = false;
     };
 

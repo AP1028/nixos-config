@@ -21,8 +21,8 @@ remain available for recovery and standalone use.
 | Piece | Pin |
 | --- | --- |
 | `gpu-unlock-src` | [`RakkiPoni` fork of `zagitta/gpu-unlock`, PR #294 head `326ba8f2`](https://github.com/Zagitta/gpu-unlock/pull/294) |
-| `vllm-2080ti-src` | `weicj/vLLM-2080Ti-Definitive` `e6846ccd` (`v0.3.5-post7`) |
-| vLLM image | `ghcr.io/weicj/vllm-2080ti-definitive:v0.3.5-post7` |
+| `vllm-2080ti-src` | `weicj/vLLM-2080Ti-Definitive` `e2682f08` (`v0.3.5-post8`) |
+| vLLM image | `ghcr.io/weicj/vllm-2080ti-definitive:v0.3.5-post8` |
 | NVIDIA firmware | 610.43.03, extracted from the official `.run`/kernel source tarballs by `gpu-unlock/firmware.nix` |
 | Kernel | 6.18.67, NVIDIA driver 595.112.07, CUDA 13.2 compatible |
 
@@ -163,22 +163,31 @@ VLLM_SM75_PREFER_HUMMING=0 \
 run-vllm-qwen4
 ```
 
-`VLLM_SM75_PREFER_HUMMING=0` is required on this Turing host with Unbound:
-the launcher's default Humming MoE route produces NaN logits and repeated
-`duct` tokens for this checkpoint (even with speculative decoding disabled
-and the custom fusions turned off). Setting it to `0` adds
+`VLLM_SM75_PREFER_HUMMING=0` was required on this Turing host with Unbound on
+post7: the launcher's default Humming MoE route produced NaN logits and
+repeated `duct` tokens for this checkpoint (even with speculative decoding
+disabled and the custom fusions turned off). Setting it to `0` adds
 `--moe-backend marlin`; the profile's `env` in model-control sets it
-automatically. With Marlin, the model loads normally and returns coherent
-text, completions and auto tool calls; DFlash2 stays enabled.
+automatically. Upstream post8 includes a fix for that Humming gate/up overflow
+(#311/#312), but this profile keeps Marlin as the verified setting. With
+Marlin, the model loads normally and returns coherent text, completions and
+auto tool calls; DFlash2 stays enabled.
 
 ## Docker image
 
 ```bash
-docker pull ghcr.io/weicj/vllm-2080ti-definitive:v0.3.5-post7
+docker pull ghcr.io/weicj/vllm-2080ti-definitive:v0.3.5-post8
 ```
 
 The image is ~10 GB compressed (~50 layers); the pulled digest is
-`sha256:7c70760e9ce32d418fc2cdc5ea7917c68a27abde521596f7af1829a1b4198df7`.
+`sha256:17cfa8b05e53894943d7bec549c628661cf3faf3ba374a946149c88035568dbc`.
+`v0.3.5-post8` is the latest verified image while upstream's `v0.3.6` tag is
+incomplete: its Qwen4 legacy runtime patches do not apply to the new vLLM
+0.36.0rc1.dev217 baseline and no `v0.3.6` GHCR image has been published
+(upstream issue #315; the NemoChonk-only default build fix is PR #316).
+Post8 includes the Qwen4 prefix-cache state fix across reply block boundaries
+(#310) and the SM75 Humming NVFP4 gate/up overflow fix (#311/#312); upstream
+issue #296 for the Qwen4 loop-on-repeated-prefix case remains open.
 NixOS exposes both GPUs through
 the generated NVIDIA CDI spec (`/var/run/cdi/nvidia-container-toolkit.json`);
 `vllm-docker` translates the launcher's `--gpus "device=<uuid>,<uuid>"` into

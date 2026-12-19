@@ -14,7 +14,7 @@
 }: let
   user = config.local.username;
   vllmRuntime = inputs.vllm-2080ti-src;
-  vllmImage = "ghcr.io/weicj/vllm-2080ti-definitive:v0.3.5-post7";
+  vllmImage = "ghcr.io/weicj/vllm-2080ti-definitive:v0.3.5-post8";
 
   modelDir = "/home/${user}/models/Qwen4-35B-A3B-NVFP4";
   draftDir = "/home/${user}/models/Qwen4-35B-A3B-Dflash2";

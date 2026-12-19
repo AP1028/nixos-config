@@ -86,7 +86,7 @@
       context = "1M";
       capabilities = ["text" "image" "1M context" "DFlash2" "FP8 KV" "Unbound v1.4"];
       description = "nokeepai/Qwen4-35B-A3B-Unbound-NVFP4 v1.4 through weicj/vLLM-2080Ti-Definitive, TP=2, DFlash2 speculative decoding, 1M context.";
-      note = "Uncensored Qwen4 fine-tune using the same ModelOpt NVFP4 layout and DFlash2 draft as the base Qwen4 profile. Uses the Marlin MoE backend on SM75 because the Turing Humming path emits NaN logits with this checkpoint. Uses both GPUs; cold start can take several minutes.";
+      note = "Uncensored Qwen4 fine-tune using the same ModelOpt NVFP4 layout and DFlash2 draft as the base Qwen4 profile. Uses the Marlin MoE backend on SM75 as the verified workaround for the post7 Turing Humming NaN-logit bug; post8 includes the upstream Humming fix (#311/#312), but Marlin remains selected for this profile. Uses both GPUs; cold start can take several minutes.";
       start_timeout_s = 3600;
       stop_timeout_s = 240;
       env = {
@@ -114,7 +114,7 @@
     vllm = {
       kind = "vllm";
       label = "vLLM";
-      description = "weicj/vLLM-2080Ti-Definitive v0.3.5-post7 on the pinned CUDA/GPU stack";
+      description = "weicj/vLLM-2080Ti-Definitive v0.3.5-post8 on the pinned CUDA/GPU stack";
       start_command = ["/run/current-system/sw/bin/run-vllm-qwen4"];
       stop_command = ["/run/current-system/sw/bin/stop-vllm-qwen4"];
       health_url = "http://127.0.0.1:9001/health";
