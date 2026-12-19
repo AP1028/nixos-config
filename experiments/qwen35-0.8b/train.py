@@ -49,6 +49,7 @@ def main():
     ap.add_argument("--no-grad-checkpoint", action="store_true")
     ap.add_argument("--precision", choices=["fp32", "fp16", "bf16"], default="bf16")
     ap.add_argument("--grad-scale", type=float, default=65536.0)
+    ap.add_argument("--disable-kernels", action="store_true")
     ap.add_argument("--save-final", action="store_true")
     args = ap.parse_args()
 
@@ -78,7 +79,12 @@ def main():
     print(f"rank={rank} loading model {args.model}", flush=True)
     # Keep master parameters in FP32 and use FP16 autocast; GradScaler cannot
     # unscale FP16 gradients, and master weights also improve optimizer updates.
-    model = AutoModelForImageTextToText.from_pretrained(args.model, dtype=torch.float32)
+    model_kwargs = {}
+    if args.disable_kernels:
+        model_kwargs["use_kernels"] = False
+    model = AutoModelForImageTextToText.from_pretrained(
+        args.model, dtype=torch.float32, **model_kwargs
+    )
     model.config.use_cache = False
     if not args.no_grad_checkpoint:
         model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
