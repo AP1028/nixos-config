@@ -229,7 +229,7 @@ def main():
                 logits = out.logits
                 targets = batch["targets"]
                 N = targets.shape[0]
-                chunk = 512
+                chunk = 128
                 ce_total = torch.zeros((), device=device)
                 kd_total = torch.zeros((), device=device)
                 for s in range(0, N, chunk):
