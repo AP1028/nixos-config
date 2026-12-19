@@ -88,7 +88,7 @@ def extract_code(text: str):
     return text.strip()
 
 
-def exec_humaneval(code: str, tests: str, timeout: int = 5) -> bool:
+def exec_humaneval(code: str, tests: str, entry_point: str, timeout: int = 5) -> bool:
     script = (
         "import sys\n"
         "ns = {}\n"
@@ -96,6 +96,7 @@ def exec_humaneval(code: str, tests: str, timeout: int = 5) -> bool:
         "exec(code, ns)\n"
         "tests = " + repr(tests) + "\n"
         "exec(tests, ns)\n"
+        "ns['check'](ns[" + repr(entry_point) + "])\n"
         "print('OK')\n"
     )
     try:
@@ -323,7 +324,7 @@ def run_humaneval(model, tokenizer, limit, thinking, max_new_tokens):
     records = []
     for r, t in zip(rows, texts):
         code = extract_code(t)
-        ok = exec_humaneval(code, r["test"])
+        ok = exec_humaneval(code, r["test"], r["entry_point"])
         records.append(
             {
                 "task_id": r["task_id"],
