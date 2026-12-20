@@ -28,12 +28,16 @@
     x86.bzip2
     x86.glib
     x86.gdk-pixbuf
+    x86.librsvg
     x86.cairo
     x86.dbus
     x86.gtk3
     x86.libsoup_3
     x86.webkitgtk_4_1
   ];
+
+  x86GdkPixbuf = lib.getLib x86.gdk-pixbuf;
+  x86Librsvg = lib.getLib x86.librsvg;
 
   # Copy the whole runtime closure, not just direct /lib dirs, so transitive
   # NEEDED libraries (libsoup, gstreamer, ...) resolve under box64 too.
@@ -258,6 +262,12 @@
           if [ -d "$d" ]; then
             for f in "$d"/*.so "$d"/*.so.*; do
               [ -e "$f" ] || [ -L "$f" ] || continue
+              # Keep GL/EGL/GLX native-wrapped: x86 libglvnd would otherwise
+              # dlopen an x86 Mesa vendor lib (libGLX_mesa.so.0) that is not
+              # part of the library tree.
+              case "''${f##*/}" in
+                libEGL.so*|libGLX.so*|libGLdispatch.so*|libGLESv*.so*|libOpenGL.so*|libGL.so*) continue ;;
+              esac
               cp -af "$f" $out/usr/lib64/x86_64-linux-gnu/
             done
             chmod -R u+w $out/usr/lib64/x86_64-linux-gnu
@@ -270,10 +280,30 @@
               ${oldX86SystemdLibs}/lib/libudev.so* \
               $out/usr/lib64/x86_64-linux-gnu/
 
+      # x86_64 gdk-pixbuf loaders (including librsvg's SVG loader) and a
+      # combined loaders cache for box64 processes. Native GTK apps in the
+      # env keep using the host/aarch64 cache.
+      mkdir -p $out/usr/lib64/x86_64-linux-gnu/gdk-pixbuf-2.0/2.10.0/loaders
+      cp -af ${x86GdkPixbuf}/lib/gdk-pixbuf-2.0/2.10.0/loaders/. \
+              $out/usr/lib64/x86_64-linux-gnu/gdk-pixbuf-2.0/2.10.0/loaders/
+      chmod -R u+w $out/usr/lib64/x86_64-linux-gnu/gdk-pixbuf-2.0/2.10.0/loaders
+      cp -af ${x86Librsvg}/lib/gdk-pixbuf-2.0/2.10.0/loaders/. \
+              $out/usr/lib64/x86_64-linux-gnu/gdk-pixbuf-2.0/2.10.0/loaders/
+      {
+        ${pkgs.gnused}/bin/sed \
+          -e "s|${x86GdkPixbuf}/lib|/usr/lib/x86_64-linux-gnu|g" \
+          ${x86GdkPixbuf}/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache
+        ${pkgs.gnused}/bin/sed \
+          -e "s|${x86Librsvg}/lib|/usr/lib/x86_64-linux-gnu|g" \
+          ${x86Librsvg}/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache
+      } > $out/usr/lib64/x86_64-linux-gnu/gdk-pixbuf-loaders.cache
+
       # Drop Nix RPATHs from the copied x86_64 libraries so box64 resolves
       # their NEEDED libs from the multiarch tree (not directly from the
       # original store paths, which would bypass the systemd swap above).
-      for f in $out/usr/lib64/x86_64-linux-gnu/*; do
+      chmod -R u+w $out/usr/lib64/x86_64-linux-gnu
+      for f in $out/usr/lib64/x86_64-linux-gnu/* \
+               $out/usr/lib64/x86_64-linux-gnu/gdk-pixbuf-2.0/2.10.0/loaders/*; do
         if [ -f "$f" ] && [ ! -L "$f" ]; then
           ${pkgs.patchelf}/bin/patchelf --remove-rpath "$f" 2>/dev/null || true
         fi
@@ -300,6 +330,11 @@
         # falls back to wrapped native libs for anything not in the tree).
         export BOX64_LD_LIBRARY_PATH="/lib/x86_64-linux-gnu''${BOX64_LD_LIBRARY_PATH:+:$BOX64_LD_LIBRARY_PATH}"
         export BOX64_PREFER_EMULATED=1
+        # The host session exports an aarch64 GDK_PIXBUF_MODULE_FILE and
+        # GTK_PATH; point x86_64 processes at the x86_64 loaders cache and
+        # keep them from trying to dlopen aarch64 GTK modules.
+        export BOX64_ENV1="GDK_PIXBUF_MODULE_FILE=/usr/lib/x86_64-linux-gnu/gdk-pixbuf-loaders.cache"
+        export BOX64_ENV2="GTK_PATH="
       ''}
     '';
 
