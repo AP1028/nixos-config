@@ -225,7 +225,10 @@
     # Frozen pre-flake-update package set for the *-env sandboxes, one pin per
     # env so each can be bumped independently later (e.g. if a tool starts
     # needing a newer libc). They currently all point at the same proven rev.
-    # Only game-env is deliberately excluded and follows rolling nixpkgs.
+    # Only game-env's native package set is deliberately excluded and follows
+    # rolling nixpkgs. Its aarch64 x86_64/box64 helper library tree reuses
+    # nixpkgs-box64 (and nixos-23-11 for libudev/libsystemd, whose libudev has
+    # the LIBUDEV_247 tags symbol without pulling glibc's sigqueue).
     #
     # Cadence's emulated x86_64 tree additionally requires this rev's
     # toolchain: cross gcc 16.2.0 fails building libgomp
