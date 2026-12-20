@@ -28,7 +28,7 @@ def main():
         t = torch.load(p, weights_only=False)
         row = dict(ex)
         A = int(ex["assistant_len"])
-        if t["teacher_ids"].shape[0] != A:
+        if t["teacher_ids"].shape[0] < A:
             missing.append(ex["id"] + ":teacher_mismatch")
             continue
         row["teacher_ids"] = t["teacher_ids"][:A]
