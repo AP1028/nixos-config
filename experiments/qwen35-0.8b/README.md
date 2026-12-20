@@ -58,3 +58,23 @@ GPU during pilot, so 100M tokens is expected to take >30h on 2x2080Ti).
 - Teacher capture profile `qwen4-35b-a3b-capture` is in model-control.
 - `post_kd.sh` automatically runs GSM8K/HumanEval/Spider on KD and SFT models
   after KD finishes.
+
+## Final 100M-token demo results (2026-12-21)
+
+Training completed: SFT 796 steps (15.93M tokens), KD 4,196 steps
+(84.07M tokens), total ~100M tokens. Teacher: Qwen4-35B-A3B NVFP4.
+Context/sequence cap for training and logit capture: 2K.
+
+| model | GSM8K (200) | HumanEval (164) | Spider (100) |
+|---|---:|---:|---:|
+| Qwen3.5-0.8B baseline | 58.5% | 28.66% | 21.0% |
+| SFT | 36.5% | 14.63% | 13.0% |
+| SFT + top-20 KD | 47.5% | 18.90% | 19.0% |
+
+The 100M-token run did **not** improve over the base model on these
+non-thinking benchmarks. KD recovered part of the SFT loss relative to SFT
+but remained below baseline. Likely contributors: 2K truncation of long
+assistant traces, mixed thinking/non-thinking SFT data, aggressive KD epochs
+on 12.7K examples, and the fixed 2K evaluation context. This is a negative
+result for this recipe/configuration, not evidence that 100M tokens can never
+help.
