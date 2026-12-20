@@ -47,3 +47,14 @@ is roughly 1.7k prompt tok/s (~3.8h for the full 21.8M). Cache files are
 Installation of `flash-linear-attention`/`causal-conv1d` is not available in
 the image; reference PyTorch linear-attention kernels are used (~400 tok/s per
 GPU during pilot, so 100M tokens is expected to take >30h on 2x2080Ti).
+
+## Current run status (2026-12-20 16:50 CST)
+
+- SFT complete: 796 steps, loss ~0.59, saved at
+  `/home/tianyixia/training/runs/nvfp4/sft`.
+- KD running: step 860/4196, CE ~0.85, KD ~0.55, ~697 tok/s/rank.
+- Final dataset after teacher-length filtering: 12,718 examples,
+  15.93M total tokens (14.37M assistant). KD budget 4196 steps; ETA ~04:50 CST.
+- Teacher capture profile `qwen4-35b-a3b-capture` is in model-control.
+- `post_kd.sh` automatically runs GSM8K/HumanEval/Spider on KD and SFT models
+  after KD finishes.
