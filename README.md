@@ -1,5 +1,7 @@
 # NixOS Configuration
 
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
+
 Unified NixOS flake for a small home lab: two personal laptops, a bare-metal
 GPU host, and five service VMs. All machines are built from this repository and
 share host-agnostic modules under `modules/`.
@@ -163,3 +165,14 @@ Keep unrelated edits out of the checkout when rebuilding a machine.
   [YSM Java](packages/ysm-java/README.md),
   [archived scripts](scripts/attic/README.md),
   [macOS VM notes](vms/macos/README.md).
+
+## License
+
+This repository is licensed under the
+[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE), an MIT-style permissive
+license that excludes Anthropic, PBC and its affiliates from all rights.
+See [LICENSE](LICENSE) for the full terms. The SPDX identifier is
+`LicenseRef-MITNC-1.0`.
+
+Third-party components retain their own licenses; see the relevant upstream
+projects and package definitions.
