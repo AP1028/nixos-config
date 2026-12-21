@@ -98,3 +98,18 @@ SFT greatly improves GSM8K and Spider in thinking mode, but HumanEval
 collapses; KD recovers HumanEval only partially. Non-thinking baseline from
 the earlier run was 58.5% / 28.66% / 21.0%. These are not directly comparable
 because the modes differ; the base thinking model is much weaker.
+
+## HumanEval thinking-budget rerun (2026-12-22)
+
+Thinking mode, `--humaneval-max-new 2048`:
+
+| model | HE pass@1 (512) | HE pass@1 (2048) |
+|---|---:|---:|
+| Qwen3.5-0.8B baseline | 15.24% | 18.90% (31/164) |
+| SFT | 0.61% | 1.83% (3/164) |
+| SFT + top-20 KD | 6.10% | 6.10% (10/164) |
+
+Larger thinking budget improves base and SFT but does not close the gap:
+the HumanEval regression is real, not only a 512-token cap. SFT remains well
+below base; KD recovers only part. A code-specific SFT mix is the next
+data-side fix, but note the 0.8B model's thinking loops even on code.
