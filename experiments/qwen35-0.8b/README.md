@@ -78,3 +78,23 @@ assistant traces, mixed thinking/non-thinking SFT data, aggressive KD epochs
 on 12.7K examples, and the fixed 2K evaluation context. This is a negative
 result for this recipe/configuration, not evidence that 100M tokens can never
 help.
+
+## 6K thinking-mode rerun (2026-12-21)
+
+No-truncation 6K filter: 12,700 SFT examples / 21.64M tokens (24 >6K
+examples dropped; 99.81% of examples retained). FSDP + Adafactor used to fit
+6K; 7K/8K still OOM on 2x2080Ti. Training: 1 epoch SFT (21.64M tokens),
+1 epoch top-20 logit KD (21.63M tokens); ~8.7h total.
+
+Thinking-mode evaluation (`--thinking`, fixed Spider):
+
+| model | GSM8K (200) | HumanEval (164) | Spider (100) |
+|---|---:|---:|---:|
+| Qwen3.5-0.8B baseline | 30.0% | 15.24% | 7.0% |
+| SFT | **66.0%** | 0.61% | **25.0%** |
+| SFT + top-20 KD | 60.0% | 6.10% | 26.0% |
+
+SFT greatly improves GSM8K and Spider in thinking mode, but HumanEval
+collapses; KD recovers HumanEval only partially. Non-thinking baseline from
+the earlier run was 58.5% / 28.66% / 21.0%. These are not directly comparable
+because the modes differ; the base thinking model is much weaker.
