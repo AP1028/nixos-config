@@ -47,6 +47,10 @@ in {
     (pkgs.callPackage ../../../packages/ysm-java {})
     dsh
     dshTui
+    # Kimi Code CLI (MoonshotAI/kimi-code), via its upstream flake.
+    inputs.kimi-code.packages.${pkgs.stdenv.hostPlatform.system}.kimi-code
+    # Google Antigravity CLI (`agy`), from official nixpkgs.
+    antigravity-cli
     # Amulet pins numpy~=1.17 and unstable dropped numpy 1.x: keep the whole
     # Amulet Python stack on the stable track instead of mixing nixpkgs.
     ((import inputs.nixpkgs-stable {

@@ -79,6 +79,26 @@
         "type": "github"
       }
     },
+    "asusg16-kimi-code": {
+      "inputs": {
+        "nixpkgs": [
+          "asusg16-nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798012661,
+        "narHash": "sha256-QF4wOD4nCQLC3G7Wd2P0nXyJJQ4KDpzZh5L/7W2wit8=",
+        "owner": "MoonshotAI",
+        "repo": "kimi-code",
+        "rev": "d5587227cff0a6742ce3cee5d9faa2e9ae9014bd",
+        "type": "github"
+      },
+      "original": {
+        "owner": "MoonshotAI",
+        "repo": "kimi-code",
+        "type": "github"
+      }
+    },
     "asusg16-lanzaboote": {
       "inputs": {
         "crane": "crane",
@@ -1299,6 +1319,7 @@
         "asusg16-deepseek-harness-src": "asusg16-deepseek-harness-src",
         "asusg16-home-manager": "asusg16-home-manager",
         "asusg16-i915-sriov-dkms": "asusg16-i915-sriov-dkms",
+        "asusg16-kimi-code": "asusg16-kimi-code",
         "asusg16-lanzaboote": "asusg16-lanzaboote",
         "asusg16-nix-craftapps": "asusg16-nix-craftapps",
         "asusg16-nix-flatpak": "asusg16-nix-flatpak",

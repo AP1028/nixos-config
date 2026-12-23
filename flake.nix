@@ -93,6 +93,13 @@
       inputs.nixpkgs.follows = "asusg16-nixpkgs";
     };
 
+    # Kimi Code CLI (MoonshotAI): upstream flake with a native single-binary
+    # package. Follow our nixpkgs so its Node.js/pnpm toolchain matches the host.
+    asusg16-kimi-code = {
+      url = "github:MoonshotAI/kimi-code";
+      inputs.nixpkgs.follows = "asusg16-nixpkgs";
+    };
+
     # ------------------------------------------------------------------
     # macbook inputs (rolling nixos-unstable track)
     # ------------------------------------------------------------------
@@ -294,6 +301,7 @@
           nix-craftapps = inputs.asusg16-nix-craftapps;
           nix-gaming-edge = inputs.asusg16-nix-gaming-edge;
           pwsp = inputs.asusg16-pwsp;
+          kimi-code = inputs.asusg16-kimi-code;
         };
       macbook =
         pinnedInputs
