@@ -1,5 +1,6 @@
 {
   config,
+  lib,
   pkgs,
   ...
 }: let
@@ -100,7 +101,27 @@ in {
 
   virtualisation.waydroid.enable = true;
 
-  # The Asahi kernel sets CONFIG_NETFILTER_XTABLES_LEGACY=n: it ships
+  # Aurora's kernel configuration (like the old Asahi config) has
+  # CONFIG_ANDROID_BINDER_IPC/BINDERFS disabled; Waydroid mounts binderfs, so
+  # enable the Android binder drivers in the kernel.  The old DMABUF_HEAPS
+  # patch is no longer needed: Aurora's kernel already ships
+  # CONFIG_DMABUF_HEAPS=y + CONFIG_DMABUF_HEAPS_SYSTEM=y.
+  # This makes linux-aurora a local build (the Aurora cache only covers its
+  # stock config); remove this patch and ./waydroid.nix from ./default.nix if
+  # you prefer cached kernels over Waydroid.
+  boot.kernelPatches = [
+    {
+      name = "android-binder";
+      patch = null;
+      structuredExtraConfig = with lib.kernel; {
+        ANDROID_BINDER_IPC = yes;
+        ANDROID_BINDERFS = yes;
+        ANDROID_BINDER_DEVICES = freeform "binder,hwbinder,vndbinder";
+      };
+    }
+  ];
+
+  # The Asahi/Aurora kernel sets CONFIG_NETFILTER_XTABLES_LEGACY=n: it ships
   # nf_tables (plus nft_nat / nft_masq / nft_chain_nat) but no legacy
   # ip_tables modules, so the default build's `waydroid-net.sh start` dies
   # with "iptables ... can't initialize iptables table `filter': Table does
@@ -356,8 +377,10 @@ in {
   # does not exist, Waydroid's init logs "DMA-BUF system heap does not exist"
   # and Android's libdmabufheap logs "No ion heap of name system exists".
   # Only DMA-BUF/zero-copy (video) paths care -- the graphics path in use is
-  # minigbm_gbm_mesa on /dev/dri/renderD128.  Fixing it needs a linux-asahi
-  # rebuild; the boot.kernelPatches snippet is in docs/waydroid-asahi.md.
+  # minigbm_gbm_mesa on /dev/dri/renderD128.  Aurora's kernel now ships
+  # CONFIG_DMABUF_HEAPS=y + CONFIG_DMABUF_HEAPS_SYSTEM=y (so /dev/dma_heap/system
+  # exists without the old linux-asahi patch); the existing Waydroid LXC config
+  # may still need `waydroid init -f` to pick up the /dev/dma_heap bind.
 
   # ── /sdcard (emulated storage) ───────────────────────────────────────────
   #

@@ -2,8 +2,8 @@
   description = "Unified NixOS configuration for all machines";
 
   nixConfig = {
-    extra-substituters = ["https://nixos-apple-silicon.cachix.org"];
-    extra-trusted-public-keys = ["nixos-apple-silicon.cachix.org-1:8psDu5SA5dAD7qA0zMy5UT292TxeEPzIz8VVEr2Js20="];
+    extra-substituters = ["https://pkgs.aurorasilicon.org/nixos-aurora/cache"];
+    extra-trusted-public-keys = ["aurora-nixos-1:ZxmPNEWsrzgXai+W+dlTE8cachb1xaatfXKK8X8go14="];
   };
 
   inputs = {
@@ -114,21 +114,12 @@
 
     macbook-nix-flatpak.url = "github:gmodena/nix-flatpak";
 
-    macbook-apple-silicon = {
-      url = "github:nix-community/nixos-apple-silicon";
-      inputs.nixpkgs.follows = "macbook-nixpkgs";
-    };
-
-    # cpak (https://cpak.it): OCI-image application format. Used on the macbook
-    # for Bottles, whose only ARM64 packaging is the cpak release — Flathub's
-    # com.usebottles.bottles is x86_64-only, and nixpkgs' `bottles` cannot even
-    # evaluate on aarch64-linux (buildFHSEnv with multiArch = true needs the
-    # i686 package set). The flake ships a NixOS module providing
-    # services.cpak: the it.cpak.SystemAuthority1 D-Bus/polkit service and its
-    # systemd units. See docs/bottles-asahi.md.
-    macbook-cpak = {
-      url = "github:Containerpak/cpak/v2";
-      inputs.nixpkgs.follows = "macbook-nixpkgs";
+    # Aurora NixOS (hardware-only module for hosts that keep their own nixpkgs).
+    # Do NOT make its nixpkgs follow macbook-nixpkgs: Aurora's kernel, Mesa,
+    # firmware and platform packages must match Aurora's own pinned nixpkgs to
+    # hit its binary cache (https://pkgs.aurorasilicon.org/nixos-aurora/cache).
+    macbook-aurora = {
+      url = "github:aurora-silicon/nixos-aurora/channel-testing";
     };
 
     # ------------------------------------------------------------------
@@ -436,8 +427,7 @@
           ./hosts/macbook/hardware-configuration.nix
           ./hosts/macbook/default.nix
 
-          inputs.macbook-apple-silicon.nixosModules.default
-          inputs.macbook-cpak.nixosModules.default
+          inputs.macbook-aurora.nixosModules.hardware
           inputs.macbook-nix-flatpak.nixosModules.nix-flatpak
           inputs.macbook-home-manager.nixosModules.home-manager
         ];

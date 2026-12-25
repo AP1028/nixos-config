@@ -5,11 +5,20 @@ input updates, start with the [root README](../README.md).
 
 ## Current guides
 
-- [Bottles on Asahi](bottles-asahi.md) — Bottles/Wine setup on the MacBook.
-- [Steam on Asahi](steam-asahi.md) — Steam through a Bottles bottle.
-- [Waydroid on Asahi](waydroid-asahi.md) — Android apps on the MacBook.
+> The MacBook migrated from `nixos-apple-silicon` to Aurora NixOS (Aurora
+> kernel with per-process 4 KiB user pages via `user4k=on`). The old
+> muvm-based Steam/Bottles/Cadence stack is no longer included on the MacBook;
+> those guides are kept for reference and for the x86_64 host where relevant.
+
+- [Bottles on Asahi](bottles-asahi.md) — Bottles/Wine setup on the MacBook
+  (currently not included; muvm-based).
+- [Steam on Asahi](steam-asahi.md) — Steam through a Bottles bottle
+  (currently not included; muvm-based).
+- [Waydroid on Asahi](waydroid-asahi.md) — Android apps on the MacBook
+  (still enabled; Aurora kernel requires the binder config patch in
+  `hosts/macbook/waydroid.nix`).
 - [Cadence via FEX/muvm](cadence-fex.md) — running Cadence tools through
-  FEX/muvm.
+  FEX/muvm (currently not included on the MacBook; x86_64 host unaffected).
 - [Cadence Xwayland freeze](cadence-freeze.md) — root cause and fix notes.
 - [Cadence porting notes](cadence-porting.md) — library/packaging details.
 - [USC VPN with OpenConnect SSO](usc-vpn-openconnect-sso.md) — VPN login

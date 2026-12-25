@@ -28,15 +28,16 @@
 in {
   imports = [
     ../../../modules/packages/opencode.nix
-    ../../../modules/packages/steam-asahi.nix
-    ../../../modules/packages/bottles-asahi.nix
     ../../../modules/packages/flatpak-netease.nix
     ../../../modules/packages/apfs.nix
   ];
 
   programs.nix-ld.enable = true;
-  programs.steam-asahi.enable = true;
-  programs.bottles-asahi.enable = true;
+  # steam-asahi and bottles-asahi are intentionally not included on the
+  # macbook: both boot a 4K-page muvm microVM because the old FEX stack could
+  # not run on the 16K kernel.  Aurora runs FEX natively with per-process 4K
+  # user pages (user4k=on / userpages), so this stack can be replaced later
+  # with Aurora's native Steam/FEX instead of muvm.
   services.flatpak.enable = true;
 
   environment.systemPackages = with pkgs; [
@@ -116,7 +117,6 @@ in {
     openvpn
     tigervnc
     box64
-    muvm
     gamescope
     gdb
   ];

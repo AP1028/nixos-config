@@ -11,7 +11,7 @@ share host-agnostic modules under `modules/`.
 | Host | Platform | Role |
 | --- | --- | --- |
 | `asusg16` | x86_64, RTX 5080 Mobile | Daily-driver workstation; gaming, creative apps, iGPU SR-IOV, and the ASUS ROG hardware setup |
-| `macbook` | aarch64, Apple Silicon (Asahi) | NixOS-on-Apple-Silicon laptop; Cadence/FEX, Waydroid, Steam, Bottles |
+| `macbook` | aarch64, Apple Silicon (Aurora) | NixOS-on-Apple-Silicon laptop; Aurora kernel with per-process 4 KiB user pages (`user4k=on`), Waydroid, box64/game-env |
 | `nixos-gpu-host` | x86_64, 2× RTX 2080 Ti | GPU compute host: Turing tensor unlock, Docker vLLM (Qwen4-35B-A3B) and Strata (Qwen3.8-Flash-Next NVFP4, 1M context), fronted by model-control |
 | `nixos-service-vm` | x86_64 VM | Game servers (Factorio, JZMF, HelloNeo) |
 | `nixos-git-vm` | x86_64 VM | Gitea |
@@ -63,10 +63,11 @@ evaluation time. Never commit `local.nix`.
 
 ### Local assets and prerequisites
 
-- **MacBook firmware:** `hosts/macbook/firmware/` contains ~52 MB of Apple
-  firmware extracted from the macOS installer. It is not tracked; restore it
-  from a backup before evaluating or building `macbook`. The path is configured
-  in `hosts/macbook/hardware/default.nix`.
+- **MacBook firmware:** Aurora's hardware module reads the Mac's vendor
+  firmware from the EFI system partition at boot, so evaluation/building
+  `macbook` no longer depends on a local firmware copy. The old
+  `hosts/macbook/firmware/` backup (~52 MB, untracked) is now unused and kept
+  only for reference.
 - **Optional local assets:** `git-excluded/fonts/ms-fonts.zip` (optional
   Microsoft fonts) and `git-excluded/certs/` (the homeserver public
   certificate) are read through `/etc/nixos` when present. The certificate

@@ -1,12 +1,15 @@
-# Waydroid on aarch64 (Asahi) — Android 16 on a 16 KiB-page kernel
+# Waydroid on aarch64 (Aurora/Asahi) — Android 16 on a 16 KiB-page kernel
 
 `hosts/macbook/waydroid.nix` enables Waydroid (Android in an LXC container) on
 the macbook and pins Android images that actually run on Apple Silicon.
 
 ## Why stock Waydroid cannot work here
 
-* Asahi kernels use **16 KiB pages** — the IOMMUs and GPU only work with them,
-  so building a 4 KiB kernel is not an option (marcan, [waydroid#577]).
+* Apple Silicon kernels (Asahi and Aurora) use **16 KiB base pages** — the
+  IOMMUs and GPU require them, so building a 4 KiB kernel is not an option
+  (marcan, [waydroid#577]). Aurora's `user4k=on` mixed-userspace ABI is
+  per-process (used by FEX/Steam), not a global switch for the LXC Android
+  container; these Android images still need to be 16 KiB builds.
 * Waydroid does not boot its own kernel: the Android userspace runs directly on
   the host kernel inside an LXC container. The *images* must therefore be
   16 KiB builds. Waydroid's own OTA channel still tops out at LineageOS 20
@@ -24,17 +27,20 @@ the macbook and pins Android images that actually run on Apple Silicon.
 
 | piece | why |
 | --- | --- |
-| `virtualisation.waydroid.enable` | the nixpkgs module: Waydroid 1.6.3, LXC, gbinder, `waydroid-container.service`, `waydroid0` in the firewall's trusted interfaces, `psi=1`, and the `ANDROID_BINDER_IPC` / `ANDROID_BINDERFS` / `MEMFD_CREATE` kernel-config assertions. |
+| `virtualisation.waydroid.enable` | the nixpkgs module: Waydroid 1.6.3, LXC, gbinder, `waydroid-container.service`, `waydroid0` in the firewall's trusted interfaces, `psi=1`, and the `ANDROID_BINDER_IPC` / `ANDROID_BINDERFS` / `MEMFD_CREATE` kernel-config assertions. Aurora's stock kernel has binder disabled, so `waydroid.nix` adds a `boot.kernelPatches` entry enabling `ANDROID_BINDER_IPC`/`ANDROID_BINDERFS`; that makes the kernel a local build. |
 | `environment.etc."waydroid-extra/images/{system,vendor}.img"` | `/etc/waydroid-extra/images` is one of Waydroid's `preinstalled_images_paths`. When both images are present Waydroid skips `images.get()` entirely (it never contacts `ota.waydro.id`) and sets `waydroid.updater.disabled=true`, so the 16 KiB images can never be overwritten by upstream 4 KiB ones. |
 | `virtualisation.waydroid.package = pkgs.waydroid-nftables` | the Asahi kernel sets `CONFIG_NETFILTER_XTABLES_LEGACY=n`: it ships `nf_tables` (plus `nft_nat`, `nft_masq`, `nft_chain_nat`) but **no legacy `ip_tables` modules**, so the default build's `waydroid-net.sh start` dies with `iptables ... can't initialize iptables table 'filter': Table does not exist` and the container never boots. The nftables build flips the script's `LXC_USE_NFT` to true. nixpkgs only picks it automatically when `networking.nftables` is enabled, which would move the whole host firewall, so it is selected explicitly. |
 | `~/.config/autostart/waydroid-session.desktop` | the `Waydroid` desktop entry runs plain `waydroid`, which only *shows* an already running session — it never starts one. The session manager is therefore autostarted with the graphical session. |
 | `waydroid-data-image.service` + `systemd.mounts` | Android's vold/MediaProvider stamp project-quota IDs on `/data/media`; btrfs (this host's `/home`) refuses, so the emulated storage volume never comes up. The session data dir therefore lives on a sparse **ext4 loop image** (`/var/lib/waydroid/data.img`, `-O quota,project`, mounted `loop,prjquota`) created once and migrated by the oneshot — 128 GiB apparent by default (`dataImageSize`), since Android's `/data` *and* `/sdcard` share it and only written blocks cost host disk. The service re-enforces that size on every boot (`truncate` + `e2fsck -f -p` + `resize2fs`, grow-only), and `waydroid-sdcard-access.service` adds an ACL so the host user can copy files straight into `/sdcard`; the mount unit starts before `waydroid-container.service`, which requires it. |
 | `waydroid-storage.service` | vold does not mount the emulated storage volume on its own under Waydroid (see below), so this keeps `/sdcard` mounted while the container runs. |
 
-The Asahi kernel already has binder, binderfs and memfd built in, so no kernel
-modules are needed: Waydroid mounts binderfs itself at `/dev/binderfs` and only
-then creates `/dev/binder`, `/dev/hwbinder` and `/dev/vndbinder`. AppArmor is
-disabled on this host, so Waydroid's LXC profile runs unconfined.
+The old Asahi kernel had binder, binderfs and memfd built in. Aurora's kernel
+has `CONFIG_ANDROID_BINDER_IPC`/`BINDERFS` disabled, so `hosts/macbook/waydroid.nix`
+enables them through `boot.kernelPatches` (structuredExtraConfig); `memfd` is
+already enabled in Aurora's config. Waydroid mounts binderfs itself at
+`/dev/binderfs` and only then creates `/dev/binder`, `/dev/hwbinder` and
+`/dev/vndbinder`. AppArmor is disabled on this host, so Waydroid's LXC profile
+runs unconfined.
 
 ## Android storage
 
@@ -91,8 +97,8 @@ $ zcat /proc/config.gz | grep DMABUF
 # CONFIG_DMABUF_HEAPS is not set
 ```
 
-The Asahi kernel is built without the DMA-BUF heaps framework, so
-`/dev/dma_heap/system` does not exist on the host; Waydroid's LXC config binds
+The old Asahi kernel was built without the DMA-BUF heaps framework, so
+`/dev/dma_heap/system` did not exist on the host; Waydroid's LXC config binds
 the `/dev/dma_heap/*` glob and therefore binds nothing, and Android's
 `libdmabufheap` finds no heap. It does **not** affect what works: the container
 allocates graphics buffers through `ro.hardware.gralloc=minigbm_gbm_mesa` on
@@ -100,35 +106,24 @@ allocates graphics buffers through `ro.hardware.gralloc=minigbm_gbm_mesa` on
 zero-copy paths (video) are affected — and these images have no hardware video
 codecs anyway, so playback is software-decoded regardless.
 
-**Fixed (2026-10).** `hosts/macbook/hardware/default.nix` now builds
-`linux-asahi` with the patch below, so the host has `/dev/dma_heap/system`
-(`0666 root root`) and the `waydroid-init` / `DMABUFHEAPS` messages are gone.
-Two things to know if you redo this:
+**Aurora migration:** Aurora's kernel already ships `CONFIG_DMABUF_HEAPS=y`
+and `CONFIG_DMABUF_HEAPS_SYSTEM=y`, so the host has `/dev/dma_heap/system`
+without any DMA-BUF kernel patch. Keep in mind:
 
-* It needs a full `linux-asahi` build (~30–60 min here) and a reboot.
-* **Re-run `waydroid init -f` afterwards.** Waydroid writes the LXC device
-  entries in `set_lxc_config()`, which only runs at init time — a container
-  started from an older config keeps a `config_nodes` with no `dma_heap` line,
-  so the container still has no `/dev/dma_heap` and Android keeps logging the
-  warning even though the kernel now provides the heap. After re-initialising,
-  `config_nodes` contains
+* The old `linux-asahi` DMA-BUF patch was removed from
+  `hosts/macbook/hardware/default.nix`; Aurora's stock kernel provides it.
+* **Re-run `waydroid init -f` once after moving to Aurora.** Waydroid writes
+  the LXC device entries in `set_lxc_config()`, which only runs at init time —
+  a container started from an older config keeps a `config_nodes` with no
+  `dma_heap` line, so the container still has no `/dev/dma_heap` and Android
+  keeps logging the warning even though the kernel now provides the heap. After
+  re-initialising, `config_nodes` contains
   `lxc.mount.entry = /dev/dma_heap/system dev/dma_heap/system none bind,create=file,optional 0 0`
   and the node appears in the container as `/dev/dma_heap/system`
   (`0444 system system`, which is the image's own `/system/etc/ueventd.rc`
   rule and normal for the heap API).
-
-```nix
-boot.kernelPatches = [
-  {
-    name = "dmabuf-heaps";
-    patch = null;
-    structuredExtraConfig = with lib.kernel; {
-      DMABUF_HEAPS = yes;
-      DMABUF_HEAPS_SYSTEM = yes; # provides /dev/dma_heap/system
-    };
-  }
-];
-```
+* The binder kernel patch described above still makes `linux-aurora` a local
+  build on the current Aurora kernel configuration.
 
 It still does not give hardware video decode on this image (no hardware
 codecs), and the graphics path in use remains
