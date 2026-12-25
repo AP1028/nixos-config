@@ -561,6 +561,27 @@
         "type": "github"
       }
     },
+    "macbook-cpak": {
+      "inputs": {
+        "nixpkgs": [
+          "macbook-nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798207948,
+        "narHash": "sha256-5TLi0RrmEDbZWmmsGbJf6Glo12T/q/YtugEH1JfdZmI=",
+        "owner": "Containerpak",
+        "repo": "cpak",
+        "rev": "b73540a898e20f2f83380c4dfd66a88ce3233565",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Containerpak",
+        "ref": "v2",
+        "repo": "cpak",
+        "type": "github"
+      }
+    },
     "macbook-deepseek-harness-src": {
       "flake": false,
       "locked": {
@@ -1292,6 +1313,7 @@
         "asusg16-winapps": "asusg16-winapps",
         "comfyui-nix": "comfyui-nix",
         "macbook-aurora": "macbook-aurora",
+        "macbook-cpak": "macbook-cpak",
         "macbook-deepseek-harness-src": "macbook-deepseek-harness-src",
         "macbook-home-manager": "macbook-home-manager",
         "macbook-nix-flatpak": "macbook-nix-flatpak",

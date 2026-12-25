@@ -1,4 +1,5 @@
 {
+  lib,
   pkgs,
   inputs,
   ...
@@ -28,16 +29,28 @@
 in {
   imports = [
     ../../../modules/packages/opencode.nix
+    ../../../modules/packages/bottles-asahi.nix
     ../../../modules/packages/flatpak-netease.nix
     ../../../modules/packages/apfs.nix
   ];
 
   programs.nix-ld.enable = true;
-  # steam-asahi and bottles-asahi are intentionally not included on the
-  # macbook: both boot a 4K-page muvm microVM because the old FEX stack could
-  # not run on the 16K kernel.  Aurora runs FEX natively with per-process 4K
-  # user pages (user4k=on / userpages), so this stack can be replaced later
-  # with Aurora's native Steam/FEX instead of muvm.
+
+  # Native ARM64 Steam from Aurora, plugged into the upstream NixOS
+  # programs.steam module.  Aurora's package wraps Valve's ARM64 client in
+  # its own 4 KiB/userpages launcher and bundles Aurora Proton/FEX, so the
+  # old steam-asahi muvm stack is gone.  The upstream module assumes an x86
+  # host and forces 32-bit graphics/audio; Aurora's own module turns those
+  # off on aarch64 (see its modules/steam.nix).
+  programs.steam = {
+    enable = true;
+    package = inputs.aurora.packages.${pkgs.stdenv.hostPlatform.system}.steam;
+  };
+  hardware.graphics.enable32Bit = lib.mkForce false;
+  services.pipewire.alsa.support32Bit = lib.mkForce false;
+  services.pulseaudio.support32Bit = lib.mkForce false;
+
+  programs.bottles-asahi.enable = true;
   services.flatpak.enable = true;
 
   environment.systemPackages = with pkgs; [

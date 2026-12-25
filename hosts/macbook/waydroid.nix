@@ -14,6 +14,14 @@
   # image is `truncate` + `losetup -c` + `resize2fs` (ext4 cannot shrink).
   dataImageSize = "128G";
 
+  # Aurora renamed the Apple GPU DRM driver from "asahi" to "aurora", which
+  # the pinned waydroid-on-asahi image's guest waydroid-init does not know.
+  # Patch host Waydroid's prop generator so it keeps the hardware gralloc/EGL
+  # properties instead of letting the guest fall back to software rendering.
+  waydroidPackage = pkgs.waydroid-nftables.overrideAttrs (old: {
+    patches = (old.patches or []) ++ [./waydroid-aurora-gpu.patch];
+  });
+
   # One way to bring the UI up that copes with every state Android can be left
   # in.  Android's own power menu "Shut down" stops the *container* but leaves
   # the session manager running, and in that state `show-full-ui` just waits for
@@ -128,7 +136,7 @@ in {
   # not exist".  nixpkgs only picks the nftables build when
   # networking.nftables is enabled; select it explicitly instead of moving
   # the whole host firewall to the nftables backend.
-  virtualisation.waydroid.package = pkgs.waydroid-nftables;
+  virtualisation.waydroid.package = waydroidPackage;
 
   environment.etc."waydroid-extra/images/system.img".source = pkgs.fetchurl {
     url = "https://github.com/UtkarshVerma/waydroid-on-asahi/releases/download/lineage-23.0/system.img";

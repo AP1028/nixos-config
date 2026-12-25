@@ -114,6 +114,13 @@
 
     macbook-nix-flatpak.url = "github:gmodena/nix-flatpak";
 
+    # cpak (https://cpak.it): provision of the system authority/broker used by
+    # Bottles' upstream ARM64 cpak package on the macbook.
+    macbook-cpak = {
+      url = "github:Containerpak/cpak/v2";
+      inputs.nixpkgs.follows = "macbook-nixpkgs";
+    };
+
     # Aurora NixOS (hardware-only module for hosts that keep their own nixpkgs).
     # Do NOT make its nixpkgs follow macbook-nixpkgs: Aurora's kernel, Mesa,
     # firmware and platform packages must match Aurora's own pinned nixpkgs to
@@ -294,6 +301,7 @@
           nixpkgs = inputs.macbook-nixpkgs;
           nixpkgs-master = inputs.macbook-nixpkgs-master;
           deepseek-harness-src = inputs.macbook-deepseek-harness-src;
+          aurora = inputs.macbook-aurora;
         };
       nixos-service-vm =
         pinnedInputs
@@ -428,6 +436,7 @@
           ./hosts/macbook/default.nix
 
           inputs.macbook-aurora.nixosModules.hardware
+          inputs.macbook-cpak.nixosModules.default
           inputs.macbook-nix-flatpak.nixosModules.nix-flatpak
           inputs.macbook-home-manager.nixosModules.home-manager
         ];

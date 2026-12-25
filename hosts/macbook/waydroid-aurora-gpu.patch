@@ -1,0 +1,24 @@
+--- a/tools/helpers/images.py	2026-12-26 01:05:59.072328043 +0800
++++ b/tools/helpers/images.py	2026-12-26 01:05:59.073328034 +0800
+@@ -154,6 +154,21 @@
+     if dpi != "0":
+         props.append("ro.sf.lcd_density=" + dpi)
+ 
++    # Aurora names the Apple GPU DRM driver "aurora" instead of "asahi".  The
++    # pinned waydroid-on-asahi image's waydroid-init only knows "asahi" and
++    # otherwise falls back to gralloc=default / EGL=angle (software
++    # rendering).  Pin the hardware properties it would choose for an Apple
++    # GPU and disable its automatic property overrides.
++    overrides = {
++        "ro.waydroid.override_props": "false",
++        "ro.hardware.egl": "mesa",
++        "ro.hardware.gralloc": "minigbm_gbm_mesa",
++        "ro.hardware.vulkan": "pastel",
++    }
++    props = [p for p in props if p.split("=", 1)[0] not in overrides]
++    for key, value in overrides.items():
++        props.append(key + "=" + value)
++
+     with open(full_props_path, "w") as f:
+         for prop in props:
+             f.write(prop + "\n")
