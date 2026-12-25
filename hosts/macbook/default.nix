@@ -20,7 +20,7 @@
     ./waydroid.nix
 
     ../../modules/system/local.nix
-    (import ../../modules/system/generation-limit.nix {keep = 10;})
+    (import ../../modules/system/generation-limit.nix {keep = 5;})
     (import ../../modules/system/rebuild-scripts.nix {host = "macbook";})
 
     ../../modules/users/main-user.nix
