@@ -400,6 +400,47 @@
         fi
     done
 
+    # ── Drop stale NVIDIA PCI entries left over across a reboot ──
+    # gpu-off (ASUS method) sets dgpu_disable=1, which persists across
+    # reboots. On the next boot the firmware can still enumerate the GPU in
+    # the PCI tree while leaving it powered off / stuck in D3cold, with an
+    # unreadable config space (lspci: "Unknown header type 7f"). A plain
+    # rescan never replaces an already-enumerated device, so nvidia probe
+    # would fail forever with "Unable to change power state from D3cold to
+    # D0". Remove any such unreachable functions first so the rescan below
+    # creates fresh ones in D0.
+    stale_busdevs=()
+    while IFS= read -r line; do
+        dev=$(echo "$line" | awk '{print $1}')
+        [ -n "$dev" ] || continue
+        drv=$(readlink "/sys/bus/pci/devices/$dev/driver" 2>/dev/null | xargs basename 2>/dev/null || echo none)
+        [ "$drv" = "nvidia" ] && continue
+        # Reading config space from a powered-off device yields 0xff bytes,
+        # so a healthy NVIDIA function must report vendor 10de (bytes de 10).
+        cfg_vendor=$(od -An -tx1 -N2 "/sys/bus/pci/devices/$dev/config" 2>/dev/null | tr -d ' \n')
+        power_state=$(cat "/sys/bus/pci/devices/$dev/power_state" 2>/dev/null || echo "?")
+        if [ "$cfg_vendor" != "de10" ] || { [ "$drv" = "none" ] && [ "$power_state" = "D3cold" ]; }; then
+            stale_busdevs+=("''${dev%.*}")
+        fi
+    done < <(${pciutils}/bin/lspci -D -d 10DE: 2>/dev/null)
+
+    if [ "''${#stale_busdevs[@]}" -gt 0 ]; then
+        info "Removing stale NVIDIA PCI entries from a previous power-off..."
+        # Remove every function of the affected device(s), audio included, so
+        # the rescan re-creates the whole device with fresh power state.
+        for busdev in $(printf '%s\n' "''${stale_busdevs[@]}" | sort -u); do
+            while IFS= read -r line; do
+                dev=$(echo "$line" | awk '{print $1}')
+                [ -n "$dev" ] || continue
+                if [ -e "/sys/bus/pci/devices/$dev/remove" ]; then
+                    echo 1 > "/sys/bus/pci/devices/$dev/remove" 2>/dev/null || true
+                    ok "Removed stale $dev from PCI tree"
+                fi
+            done < <(${pciutils}/bin/lspci -D -s "$busdev.*" -d 10DE: 2>/dev/null | tac)
+        done
+        sleep 0.5
+    fi
+
     # ── Rescan and wait for the GPU to appear ────────────────────
     info "Rescanning PCI bus..."
     GPU_BDF=""
