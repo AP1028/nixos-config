@@ -99,22 +99,6 @@
         "type": "github"
       }
     },
-    "asusg16-krkr2-src": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1798182423,
-        "narHash": "sha256-LBlABCKBseCilhs/YF6ob1br4HhuV0oRLaY3y2wHEu4=",
-        "owner": "2468785842",
-        "repo": "krkr2",
-        "rev": "78d116c98daabc807e7d0a13bc0aa1a23480e9e8",
-        "type": "github"
-      },
-      "original": {
-        "owner": "2468785842",
-        "repo": "krkr2",
-        "type": "github"
-      }
-    },
     "asusg16-lanzaboote": {
       "inputs": {
         "crane": "crane",
@@ -1336,7 +1320,6 @@
         "asusg16-home-manager": "asusg16-home-manager",
         "asusg16-i915-sriov-dkms": "asusg16-i915-sriov-dkms",
         "asusg16-kimi-code": "asusg16-kimi-code",
-        "asusg16-krkr2-src": "asusg16-krkr2-src",
         "asusg16-lanzaboote": "asusg16-lanzaboote",
         "asusg16-nix-craftapps": "asusg16-nix-craftapps",
         "asusg16-nix-flatpak": "asusg16-nix-flatpak",

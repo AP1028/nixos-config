@@ -100,14 +100,6 @@
       inputs.nixpkgs.follows = "asusg16-nixpkgs";
     };
 
-    # KrKr2 (2468785842/krkr2): native KiriKiri2 runtime (SDL3 host + engine).
-    # Upstream has no flake.nix, so flake = false exposes the source tree as a
-    # pinned input for packaging in this repository.
-    asusg16-krkr2-src = {
-      url = "github:2468785842/krkr2";
-      flake = false;
-    };
-
     # ------------------------------------------------------------------
     # macbook inputs (rolling nixos-unstable track)
     # ------------------------------------------------------------------
@@ -310,7 +302,6 @@
           nix-gaming-edge = inputs.asusg16-nix-gaming-edge;
           pwsp = inputs.asusg16-pwsp;
           kimi-code = inputs.asusg16-kimi-code;
-          krkr2-src = inputs.asusg16-krkr2-src;
         };
       macbook =
         pinnedInputs
