@@ -42,4 +42,11 @@ in {
 
   hardware.nvidia.open = true;
   hardware.nvidia.package = nvidiaPackage config.boot.kernelPackages {userspace = "580.178.04";};
+
+  # On this 2080 Ti setup nvdriver's default force_p2p=0x11 advertises all-pair
+  # PCIe P2P, but CUDA peer enable / IPC then fails with cudaErrorIllegalState
+  # (401) in PyTorch copy_ and NCCL (cudaIpcOpenMemHandle). Disable the
+  # capability so CUDA/NCCL fall back to host-staged SHM, as on the stock
+  # cross-pair path, instead of failing at communication setup.
+  hardware.nvdriver.moduleParams.force_p2p = 0;
 }
