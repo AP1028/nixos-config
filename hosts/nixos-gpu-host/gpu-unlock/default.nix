@@ -21,5 +21,12 @@ in {
     (config.boot.kernelPackages.callPackage ./kernel-module.nix {inherit src;})
   ];
   boot.initrd.kernelModules = ["gpu_unlock"];
-  boot.kernelParams = ["gpu_unlock.targets=all"];
+  boot.kernelParams = [
+    "gpu_unlock.targets=all"
+    # Allow PCIe P2P through the external PEX880xx switch. Its downstream
+    # ports enable ACS P2P redirect by default, which sends cross-pair TLPs
+    # upstream to the root complex (NVIDIA reports those pairs as CNS) and
+    # limits cross-pair traffic to the shared host-memory path.
+    "pci=disable_acs_redir=0000:82:00.0;0000:82:04.0;0000:82:08.0;0000:82:0c.0;0000:84:00.0;0000:84:10.0;0000:88:00.0;0000:8b:00.0;0000:8b:10.0;0000:8f:14.0;0000:8f:15.0"
+  ];
 }
