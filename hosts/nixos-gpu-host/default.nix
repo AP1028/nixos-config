@@ -24,6 +24,7 @@
     (import ../../modules/services/iptables-clash-openwrt.nix {interface = "eno1";})
 
     ./gpu-unlock
+    ./bar1-resize
     ./vllm
     ./nvdriver
     ./strata
@@ -42,10 +43,9 @@
     nvidiaSettings = false;
   };
 
-  # Mode D baseline: nvdriver without gpu_unlock. The stock fallback entry
-  # below explicitly re-enables gpu_unlock, so stock+boot stays the known-good
-  # state with tensor unlock.
-  local.gpuUnlock.enable = false;
+  # Keep the tensor-core unlock on in the default nvdriver entry again after
+  # the mode D (nvdriver without unlock) baseline run.
+  local.gpuUnlock.enable = true;
 
   # Keep the known-good stock NVIDIA 595 + gpu_unlock stack as an explicit
   # systemd-boot entry next to the default nvdriver entry. The previous
