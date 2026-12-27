@@ -1,15 +1,16 @@
 # Docker runtime for upstream Strata on nixos-gpu-host.
 #
-# Strata v0.2.32 ships a ready-made CUDA 13 engine with sm_75 (Turing)
+# Strata v0.2.44 ships a ready-made CUDA 13 engine with sm_75 (Turing)
 # code. The current model is Qwen3.8-Flash-Next NVFP4 in Strata's own
-# data folder, prepared for 1M context and one request at a time.
+# data folder, layer-split across all four RTX 2080 Ti cards, prepared for
+# 1M context and one request at a time.
 {
   config,
   pkgs,
   ...
 }: let
   user = config.local.username;
-  strataImage = "ghcr.io/niko1221/strata:0.2.32-cuda13";
+  strataImage = "ghcr.io/niko1221/strata:0.2.44-cuda13";
   containerName = "strata-qwen38";
   dataDir = "/home/${user}/models/strata-data";
   keyFile = "/home/${user}/models/strata-api-key";
@@ -88,6 +89,7 @@
       -v "$KEY_FILE:/run/secrets/strata-api-key:ro" \
       -e FAMILY=nvfp4 \
       -e MODEL=NVFP4 \
+      -e GPU_ROLES="''${STRATA_GPU_ROLES:-0=helper,1=helper,2=helper,3=main}" \
       -e VISION="$VISION" \
       -e DRAFTING=off \
       -e CONTEXT=1m \
@@ -96,7 +98,7 @@
       -e API_KEY_FILE=/run/secrets/strata-api-key \
       -e PORT=8080 \
       "$IMAGE" >/dev/null
-    echo "Started $CONTAINER (Qwen3.8-Flash-Next NVFP4, 1M context, vision=$VISION) on port $PORT."
+    echo "Started $CONTAINER (Qwen3.8-Flash-Next NVFP4, 4-GPU layer split over GPUs 0-3, 1M context, vision=$VISION) on port $PORT."
     echo "API key file: $KEY_FILE"
     echo "Follow startup: docker logs -f $CONTAINER"
   '';

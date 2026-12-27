@@ -978,17 +978,17 @@
     "nixos-gpu-host-vllm-2080ti-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1797518995,
-        "narHash": "sha256-IXGJWFaln3OEtq0gOVMWo0xu4UwkIaHfOY6pEQXatHo=",
+        "lastModified": 1798018068,
+        "narHash": "sha256-91xWusSwhvBtxqtkmanvr9V588EW4qhyp5qi6Bmncbg=",
         "owner": "weicj",
         "repo": "vLLM-2080Ti-Definitive",
-        "rev": "e2682f08c7a444830aed0653074f6fcffd584860",
+        "rev": "fb4c151689a71274100b4269e517faa2a7218f85",
         "type": "github"
       },
       "original": {
         "owner": "weicj",
         "repo": "vLLM-2080Ti-Definitive",
-        "rev": "e2682f08c7a444830aed0653074f6fcffd584860",
+        "rev": "fb4c151689a71274100b4269e517faa2a7218f85",
         "type": "github"
       }
     },

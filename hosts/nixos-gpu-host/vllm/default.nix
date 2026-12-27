@@ -1,10 +1,16 @@
 # Docker runtime for weicj/vLLM-2080Ti-Definitive on nixos-gpu-host.
 #
 # The upstream launcher is pinned as a flake input and runs from the Nix store.
-# Docker receives the two GPUs through NixOS's generated NVIDIA CDI spec; the
-# small vllm-docker wrapper translates the launcher's Docker `--gpus` requests
-# into CDI `--device nvidia.com/gpu=<UUID>` arguments so no legacy
+# Docker receives all four RTX 2080 Ti GPUs through NixOS's generated NVIDIA CDI
+# spec; the small vllm-docker wrapper translates the launcher's Docker `--gpus`
+# requests into CDI `--device nvidia.com/gpu=<UUID>` arguments so no legacy
 # nvidia-container-runtime wrapper is needed.
+#
+# Topology: GPU0-GPU1 and GPU2-GPU3 are the two NVLink pairs. The default
+# TP2 x PP2 layout therefore runs PP stage 0 on the NVLink pair (0,1) and
+# PP stage 1 on the NVLink pair (2,3), keeping tensor-parallel all-reduce on
+# NVLink. Cross-stage (same TP rank) traffic is over PCIe via host memory
+# because P2P between the two pairs is not supported on this chipset.
 {
   config,
   lib,
@@ -14,7 +20,7 @@
 }: let
   user = config.local.username;
   vllmRuntime = inputs.vllm-2080ti-src;
-  vllmImage = "ghcr.io/weicj/vllm-2080ti-definitive:v0.3.5-post8";
+  vllmImage = "ghcr.io/weicj/vllm-2080ti-definitive:v0.3.7-post3";
 
   modelDir = "/home/${user}/models/Qwen4-35B-A3B-NVFP4";
   draftDir = "/home/${user}/models/Qwen4-35B-A3B-Dflash2";
@@ -80,9 +86,14 @@
     export SPECULATIVE_MODEL="''${SPECULATIVE_MODEL:-${draftDir}}"
     export PROFILE="''${PROFILE:-${launcherProfile}}"
     export MODE="''${MODE:-fast}"
-    export GPU_DEVICES="''${GPU_DEVICES:-0,1}"
+    export GPU_DEVICES="''${GPU_DEVICES:-0,1,2,3}"
     export TP_SIZE="''${TP_SIZE:-2}"
-    export PP_SIZE="''${PP_SIZE:-1}"
+    export PP_SIZE="''${PP_SIZE:-2}"
+    # 4x RTX 2080 Ti (2 NVLink pairs, TP2 x PP2) gives roughly 2x the KV
+    # capacity of the old 2x card setup; the default 1M profile keeps two
+    # concurrent sequences (MoE scaling) instead of one.
+    export MAX_MODEL_LEN="''${MAX_MODEL_LEN:-1048576}"
+    export MAX_NUM_SEQS="''${MAX_NUM_SEQS:-2}"
     # The public model API is model-control's unified proxy on :8001 (nginx
     # TLS). vLLM keeps an internal host port so it does not collide with the
     # control panel's nginx listener on :8000.
