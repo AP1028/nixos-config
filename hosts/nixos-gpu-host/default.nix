@@ -76,6 +76,45 @@
     local.gpuUnlock.enable = lib.mkForce true;
   };
 
+  # Benchmark / diagnostic driver configurations. These are explicit
+  # systemd-boot entries so the six driver states (stock/nvdriver x P2P
+  # on/off x gpu_unlock on/off) can be measured without rebuilding each time.
+  specialisation.stock.configuration = {
+    config,
+    lib,
+    ...
+  }: {
+    hardware.nvidia.package = lib.mkForce config.boot.kernelPackages.nvidiaPackages.stable;
+    hardware.nvidia.open = lib.mkForce false;
+    local.gpuUnlock.enable = lib.mkForce false;
+  };
+
+  specialisation.nvdriver-p2p-off.configuration = {
+    config,
+    lib,
+    ...
+  }: {
+    hardware.nvdriver.moduleParams.force_p2p = lib.mkForce 0;
+    local.gpuUnlock.enable = lib.mkForce false;
+  };
+
+  specialisation.nvdriver-p2p-off-gpu-unlock.configuration = {
+    config,
+    lib,
+    ...
+  }: {
+    hardware.nvdriver.moduleParams.force_p2p = lib.mkForce 0;
+    local.gpuUnlock.enable = lib.mkForce true;
+  };
+
+  specialisation.nvdriver-p2p-on.configuration = {
+    config,
+    lib,
+    ...
+  }: {
+    local.gpuUnlock.enable = lib.mkForce false;
+  };
+
   environment.systemPackages = with pkgs; [
     config.hardware.nvidia.package
     cudaPackages.cudatoolkit
