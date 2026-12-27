@@ -17,12 +17,12 @@ log() { printf '[%s] %s\n' "$(date '+%H:%M:%S')" "$*" | tee -a "$OUT/runner.log"
 
 find_vllm_source() {
   local p
-  for p in $(ls -dt /nix/store/*-source 2>/dev/null); do
+  while IFS= read -r p; do
     if [[ -f "$p/tools/profile_request.py" && -f "$p/launcher.sh" && -d "$p/profiles/4xT10/qwen4-35b-a3b" ]]; then
       printf '%s\n' "$p"
       return 0
     fi
-  done
+  done < <(ls -dt /nix/store/*-source 2>/dev/null)
   return 1
 }
 VLLM_SRC=${VLLM_SRC:-$(find_vllm_source)}
@@ -151,9 +151,15 @@ run_vllm_layout() {
   stop_vllm
   log "starting vLLM layout $label (TP$tp PP$pp profile=$profile)"
   local env_args=(
-    PROFILE="$profile" GPU_DEVICES=0,1,2,3 TP_SIZE="$tp" PP_SIZE="$pp"
-    MAX_MODEL_LEN=262144 MAX_NUM_SEQS=4 SERVED_NAME="$SERVED_NAME" PORT="$PORT"
-    START_TIMEOUT=1800
+    "PROFILE=$profile"
+    "GPU_DEVICES=0,1,2,3"
+    "TP_SIZE=$tp"
+    "PP_SIZE=$pp"
+    "MAX_MODEL_LEN=262144"
+    "MAX_NUM_SEQS=4"
+    "SERVED_NAME=$SERVED_NAME"
+    "PORT=$PORT"
+    "START_TIMEOUT=1800"
   )
   if [[ -n "$extra" ]]; then
     # shellcheck disable=SC2206
