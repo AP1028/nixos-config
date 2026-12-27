@@ -42,6 +42,11 @@
     nvidiaSettings = false;
   };
 
+  # Mode D baseline: nvdriver without gpu_unlock. The stock fallback entry
+  # below explicitly re-enables gpu_unlock, so stock+boot stays the known-good
+  # state with tensor unlock.
+  local.gpuUnlock.enable = false;
+
   # Keep the known-good stock NVIDIA 595 + gpu_unlock stack as an explicit
   # systemd-boot entry next to the default nvdriver entry. The previous
   # generation also remains in systemd-boot, but this named entry survives
@@ -49,6 +54,7 @@
   specialisation.stock-nvidia.configuration = {config, lib, ...}: {
     hardware.nvidia.package = lib.mkForce config.boot.kernelPackages.nvidiaPackages.stable;
     hardware.nvidia.open = lib.mkForce false;
+    local.gpuUnlock.enable = lib.mkForce true;
   };
 
   environment.systemPackages = with pkgs; [
