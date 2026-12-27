@@ -350,6 +350,15 @@ and the 256K row was re-measured under mode E.
 > result is therefore **underperforming / not a correct four-card TP2×PP2
 > result**, and is not evidence of TP2×PP2 parity with the two-card TP2
 > baseline. This still needs Qwen4 DFlash2/PP support or another runtime fix.
+>
+> Also note the bandwidth expectations for A3B: PP4 with one GPU's
+> ~600 GB/s aggregate bandwidth should be around ~200 TPS decode, while
+> TP2×PP2 with the TP2 pair's ~1.2 TB/s should be around ~400 TPS,
+> matching the two-card TP2 result (~400 TPS in vllm-2080Ti-definitive;
+> our historical baseline measured 426.92). The measured no-spec numbers
+> (PP4 ~67.8, TP2×PP2 ~89.1) fall well short, so both four-card pipeline
+> layouts are underperforming, not just TP2×PP2's comparison against a
+> speculative two-card baseline.
 
 The C8 concurrency run (`--concurrency 8 --prompt-tokens 128 --gen-tokens
 2048`, aggregate 1362.91 prefill / 604.17 decode tok/s) was measured during

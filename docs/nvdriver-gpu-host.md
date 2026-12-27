@@ -230,6 +230,16 @@ best-performing supported layout (TP4 PP1 + DCP2 + DFlash2/7).
 > evidence that TP2×PP2 works properly on four cards; the layout needs
 > Qwen4 DFlash2/PP support in the runtime (or another fix) before it can
 > match the two-card TP2 baseline.
+>
+> Bandwidth sanity check (A3B active weights): PP4 only uses one card's
+> ~600 GB/s aggregate bandwidth per token and should be around ~200 TPS
+> decode; TP2×PP2 uses the TP2 pair's ~1.2 TB/s and should be around
+> ~400 TPS decode, matching the ~400 TPS two-card TP2 result from
+> vllm-2080Ti-definitive (our historical two-card DFlash2/7 baseline:
+> 426.92 decode tok/s). The measured four-card no-spec decode numbers
+> (PP4 ~67–68 tok/s, TP2×PP2 ~88–89 tok/s) are far below those
+> expectations: PP4 and TP2×PP2 are both underperforming on four cards,
+> not merely the speculative-decoding comparison.
 
 | Layout | Mode A | Mode B | Mode C | Mode D | Mode E (P2P) |
 | --- | --- | --- | --- | --- | --- |
@@ -264,9 +274,10 @@ Key comparisons:
 The TP2×PP2 numbers are also much slower than the historical two-card TP2
 DFlash2 baseline in both prefill (4K/128 ~4307 vs 7215 tok/s) and decode
 (~88 vs 427 tok/s), confirming that the four-card TP2×PP2 layout is not
-currently performing correctly; this is a runtime/layout issue, not a P2P
-bandwidth issue (P2P only accounts for the small difference between modes
-C and E).
+currently performing correctly; PP4 (~67 decode vs the ~200 TPS
+single-card-bandwidth expectation) is also underperforming. This is a
+runtime/layout issue, not a P2P bandwidth issue (P2P only accounts for the
+small difference between modes C and E).
 
 ### Strata 4-GPU results
 
