@@ -17,11 +17,12 @@
 in {
   hardware.firmware = [firmware];
 
-  # gpu_unlock is intentionally disabled for the stock-driver (mode B)
-  # benchmark baseline. The module/firmware files remain for the nvdriver
-  # configuration, but neither the initrd module nor the target opt-in is
-  # loaded here.
+  boot.extraModulePackages = [
+    (config.boot.kernelPackages.callPackage ./kernel-module.nix {inherit src;})
+  ];
+  boot.initrd.kernelModules = ["gpu_unlock"];
   boot.kernelParams = [
+    "gpu_unlock.targets=all"
     # Allow PCIe P2P through the external PEX880xx switch. Its downstream
     # ports enable ACS P2P redirect by default, which sends cross-pair TLPs
     # upstream to the root complex (NVIDIA reports those pairs as CNS) and

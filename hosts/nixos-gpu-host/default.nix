@@ -25,6 +25,7 @@
 
     ./gpu-unlock
     ./vllm
+    ./nvdriver
     ./strata
     ./model-control
     ./training
@@ -38,13 +39,20 @@
   hardware.graphics.enable = true;
   services.xserver.videoDrivers = ["nvidia"];
   hardware.nvidia = {
-    package = config.boot.kernelPackages.nvidiaPackages.stable;
-    open = false;
     nvidiaSettings = false;
   };
 
+  # Keep the known-good stock NVIDIA 595 + gpu_unlock stack as an explicit
+  # systemd-boot entry next to the default nvdriver entry. The previous
+  # generation also remains in systemd-boot, but this named entry survives
+  # generation pruning and is easy to pick after a failed nvdriver bring-up.
+  specialisation.stock-nvidia.configuration = {config, lib, ...}: {
+    hardware.nvidia.package = lib.mkForce config.boot.kernelPackages.nvidiaPackages.stable;
+    hardware.nvidia.open = lib.mkForce false;
+  };
+
   environment.systemPackages = with pkgs; [
-    config.boot.kernelPackages.nvidiaPackages.stable
+    config.hardware.nvidia.package
     cudaPackages.cudatoolkit
     git
     git-lfs

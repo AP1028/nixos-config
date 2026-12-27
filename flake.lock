@@ -975,6 +975,44 @@
         "type": "github"
       }
     },
+    "nixos-gpu-host-nvdriver-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798363944,
+        "narHash": "sha256-DtH+CfLG9Rt/c6saYo4Ty+qAi4eq7VFp303l4bRQsLg=",
+        "owner": "nvdriver",
+        "repo": "nvdriver",
+        "rev": "4b7278a59ec6c0260c93656e50ace534ba3fb3f6",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nvdriver",
+        "repo": "nvdriver",
+        "rev": "4b7278a59ec6c0260c93656e50ace534ba3fb3f6",
+        "type": "github"
+      }
+    },
+    "nixos-gpu-host-rust-overlay": {
+      "inputs": {
+        "nixpkgs": [
+          "nixos-gpu-host-nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796037704,
+        "narHash": "sha256-RPXxaeH+QYru3gHcECgrhECLiFpFBjnzrg+/bXbpNQQ=",
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "rev": "b444040d9bdb292abbd223922d24d57f7ee8b7cd",
+        "type": "github"
+      },
+      "original": {
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "rev": "b444040d9bdb292abbd223922d24d57f7ee8b7cd",
+        "type": "github"
+      }
+    },
     "nixos-gpu-host-vllm-2080ti-src": {
       "flake": false,
       "locked": {
@@ -1422,6 +1460,8 @@
         "nixos-gpu-host-gpu-unlock-src": "nixos-gpu-host-gpu-unlock-src",
         "nixos-gpu-host-home-manager": "nixos-gpu-host-home-manager",
         "nixos-gpu-host-nixpkgs": "nixos-gpu-host-nixpkgs",
+        "nixos-gpu-host-nvdriver-src": "nixos-gpu-host-nvdriver-src",
+        "nixos-gpu-host-rust-overlay": "nixos-gpu-host-rust-overlay",
         "nixos-gpu-host-vllm-2080ti-src": "nixos-gpu-host-vllm-2080ti-src",
         "nixos-service-vm-home-manager": "nixos-service-vm-home-manager",
         "nixos-service-vm-nixpkgs": "nixos-service-vm-nixpkgs",

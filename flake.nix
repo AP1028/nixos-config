@@ -193,6 +193,18 @@
       url = "github:weicj/vLLM-2080Ti-Definitive/fb4c151689a71274100b4269e517faa2a7218f85";
       flake = false;
     };
+    # nvdriver (clean-room nvidia_rs.ko) source pinned to master, paired with
+    # the NixOS packaging from unmerged PR #113. The flake input is source
+    # only; hosts/nixos-gpu-host/nvdriver owns the packaging and pins the
+    # NVIDIA 580.178.04 userspace/GSP firmware that the Turing path needs.
+    nixos-gpu-host-nvdriver-src = {
+      url = "github:nvdriver/nvdriver/4b7278a59ec6c0260c93656e50ace534ba3fb3f6";
+      flake = false;
+    };
+    nixos-gpu-host-rust-overlay = {
+      url = "github:oxalica/rust-overlay/b444040d9bdb292abbd223922d24d57f7ee8b7cd";
+      inputs.nixpkgs.follows = "nixos-gpu-host-nixpkgs";
+    };
 
     nixos-webapp-vm-nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
     nixos-webapp-vm-home-manager = {
@@ -341,6 +353,8 @@
           nixpkgs = inputs.nixos-gpu-host-nixpkgs;
           gpu-unlock-src = inputs.nixos-gpu-host-gpu-unlock-src;
           vllm-2080ti-src = inputs.nixos-gpu-host-vllm-2080ti-src;
+          nvdriver-src = inputs.nixos-gpu-host-nvdriver-src;
+          rust-overlay = inputs.nixos-gpu-host-rust-overlay;
         };
       nixos-webapp-vm =
         pinnedInputs
