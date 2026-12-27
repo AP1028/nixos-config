@@ -28,7 +28,5 @@ in {
     # upstream to the root complex (NVIDIA reports those pairs as CNS) and
     # limits cross-pair traffic to the shared host-memory path.
     "pci=disable_acs_redir=0000:82:00.0;0000:82:04.0;0000:82:08.0;0000:82:0c.0;0000:84:00.0;0000:84:10.0;0000:88:00.0;0000:8b:00.0;0000:8b:10.0;0000:8f:14.0;0000:8f:15.0"
-    # Test whether the stock driver's CNS result is IOMMU-related.
-    "amd_iommu=off"
   ];
 }

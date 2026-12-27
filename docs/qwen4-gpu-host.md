@@ -364,6 +364,17 @@ prefill with no speculation), but TP2×PP2 cannot use Qwen4 DFlash2 in this
 vLLM version (PP must be 1). Multi-stream traffic will increasingly contend
 on this shared cross-pair path; decode at C8 was still ~604 tok/s aggregate.
 
+The host adds `pci=disable_acs_redir=...` for the PEX880xx downstream ports in
+`hosts/nixos-gpu-host/gpu-unlock/default.nix`. After a 2026-12-27 reboot the
+`ACSCtl` redirect bits on all those ports read clear, but the stock NVIDIA
+595.112.07 GeForce driver still reports cross-pair P2P as `CNS` and
+`torch.cuda.can_device_access_peer` remains false; testing with
+`amd_iommu=off` (IOMMU groups 0) did not change the result. The switch now
+permits P2P, but enabling CUDA P2P on these GeForce cards requires a patched
+open kernel driver (experimental, with known Turing lockup limits); the
+launcher patch keeps NVLink P2P enabled and will use cross-pair P2P
+automatically if the driver offers it.
+
 ### Historical 2-GPU baseline (2026-12-16)
 
 Measured 2026-12-16 on `nixos-gpu-host` with `MODE=fast`, TP2, DFlash2/7, FP8 KV
