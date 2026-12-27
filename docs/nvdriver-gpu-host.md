@@ -218,6 +218,19 @@ Prefill / decode tok/s from the same runner (`tp4pp1-nospec`,
 `tp2pp2-nospec`, `pp4-nospec`, `tp4pp1-dcp2-dflash`). The last column is the
 best-performing supported layout (TP4 PP1 + DCP2 + DFlash2/7).
 
+> **TP2×PP2 caveat (2026-12-28):** the TP2×PP2 rows above are the
+> `tp2pp2-nospec` layout: vLLM v0.3.7-post3 rejects Qwen4 DFlash2 when
+> `pipeline_parallel_size > 1`, so speculation had to be disabled for
+> TP2×PP2. The earlier two-card TP2 DFlash2/7 baseline measured 426.92
+> decode tok/s at 4K/128 (and 6075.93 prefill at 32K/512). A correctly
+> working four-card TP2×PP2 with equivalent speculation should be roughly
+> the same speed (~400 TPS decode, somewhat less), so these four-card
+> TP2×PP2 numbers (88–89 decode tok/s, ~4300 prefill) are **underperforming
+> and not a correct four-card TP2×PP2 result**. They must not be cited as
+> evidence that TP2×PP2 works properly on four cards; the layout needs
+> Qwen4 DFlash2/PP support in the runtime (or another fix) before it can
+> match the two-card TP2 baseline.
+
 | Layout | Mode A | Mode B | Mode C | Mode D | Mode E (P2P) |
 | --- | --- | --- | --- | --- | --- |
 | TP4 PP1 no-spec, 4K/128 | 1917.57 / 81.86 | 1861.53 / 81.29 | 1239.93 / 70.38 | 1217.79 / 71.23 | 4041.95 / 78.91 |
@@ -239,13 +252,21 @@ Key comparisons:
   faster prefill and 2.2× faster decode than mode C (P2P-disabled nvdriver),
   and faster than the stock NVLink-pair-only mode A (8256 vs 2099 prefill,
   489 vs 293 decode at 4K/128).
-- TP2×PP2 catches up to the stock mode A performance (4222 vs 4307 prefill,
-  89.05 vs 88.48 decode) even though nvdriver has no NVLink; its cross-pair
-  all-reduce now uses the ~12 GB/s switch path instead of 1.45 GB/s SHM.
+- The TP2×PP2 no-spec rows match the stock mode A no-spec rows (both are
+  non-speculative), but that is not a valid four-card TP2×PP2 comparison; see
+  the TP2×PP2 caveat above. Its prefill/decode is far below the two-card TP2
+  DFlash2 baseline (~427 decode tok/s).
 - TP4 no-spec improves from ~1240/1218 prefill (C/D) to ~4042 prefill (E),
   showing P2P also matters for the non-speculative TP4 layout.
 - `gpu_unlock` remains a separate ~1.8× FP16 uplift (A vs B; C vs D/E);
   P2P changes communication, not GEMM throughput.
+
+The TP2×PP2 numbers are also much slower than the historical two-card TP2
+DFlash2 baseline in both prefill (4K/128 ~4307 vs 7215 tok/s) and decode
+(~88 vs 427 tok/s), confirming that the four-card TP2×PP2 layout is not
+currently performing correctly; this is a runtime/layout issue, not a P2P
+bandwidth issue (P2P only accounts for the small difference between modes
+C and E).
 
 ### Strata 4-GPU results
 

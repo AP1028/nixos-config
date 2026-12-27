@@ -342,6 +342,15 @@ and the 256K row was re-measured under mode E.
 | TP2×PP2 no-spec, 4K/128 mean | 4221.64 | 89.05 |
 | PP4 no-spec, 4K/128 mean | 3798.02 | 67.77 |
 
+> **TP2×PP2 caveat (2026-12-28):** the TP2×PP2 row is `tp2pp2-nospec`,
+> because vLLM v0.3.7-post3 rejects Qwen4 DFlash2 with `PP > 1`. The earlier
+> two-card TP2 DFlash2/7 baseline reached 426.92 decode tok/s at 4K/128;
+> a correctly working four-card TP2×PP2 should be roughly comparable
+> (~400 TPS decode, slightly less). The ~89 decode tok/s four-card TP2×PP2
+> result is therefore **underperforming / not a correct four-card TP2×PP2
+> result**, and is not evidence of TP2×PP2 parity with the two-card TP2
+> baseline. This still needs Qwen4 DFlash2/PP support or another runtime fix.
+
 The C8 concurrency run (`--concurrency 8 --prompt-tokens 128 --gen-tokens
 2048`, aggregate 1362.91 prefill / 604.17 decode tok/s) was measured during
 the earlier stock 595 validation; it has not been rerun under mode E.
@@ -384,8 +393,9 @@ cross-pair all-reduce is far below it. TP4 puts cross-pair all-reduce on the
 critical path every layer; with P2P fixed (mode E), TP4 PP1 DCP2 DFlash2
 reaches ~8.3K tok/s prefill and ~489 tok/s decode at 4K/128, while TP2×PP2
 no-spec is ~4.2K prefill / ~89 decode. TP2×PP2 cannot use Qwen4 DFlash2 in
-this vLLM version (PP must be 1), so the TP4 DFlash2 profile is the fastest
-supported configuration.
+this vLLM version (PP must be 1), and its measured four-card result is below
+the two-card TP2 DFlash2 baseline (~427 decode); see the TP2×PP2 caveat
+above. The TP4 DFlash2 profile is the fastest supported configuration.
 
 The host adds `pci=disable_acs_redir=...` for the PEX880xx downstream ports in
 `hosts/nixos-gpu-host/gpu-unlock/default.nix`. After a 2026-12-27 reboot the
