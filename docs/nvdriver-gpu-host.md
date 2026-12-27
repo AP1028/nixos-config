@@ -160,16 +160,24 @@ guides were not required.
 sudo bootctl list | grep -E 'default|selected|Generation'
 ```
 
-The current default is `nixos-generation-95.conf` (nvdriver 580.178.04 +
+The current default is `nixos-generation-97.conf` (nvdriver 580.178.04 +
 `gpu_unlock` + BAR1 32 GiB + P2P). The explicit fallback entry is
-`NixOS (stock-nvidia)` (`nixos-generation-95-specialisation-stock-nvidia.conf`):
-it was booted on 2026-12-27 and verified to bring up stock NVIDIA 595.112.07,
-`gpu_unlock`, the same 32 GiB BAR1 layout, and normal SSH. Selecting it from
-systemd-boot is the safe recovery if a future nvdriver/boot experiment fails;
-generation 95's nvdriver entry remains the default. If a layout experiment
+`NixOS (stock-nvidia)` (`nixos-generation-97-specialisation-stock-nvidia.conf`):
+the same layout was booted on generation 95 specialisation and verified to
+bring up stock NVIDIA 595.112.07, `gpu_unlock`, the same 32 GiB BAR1 layout,
+and normal SSH. Selecting it from systemd-boot is the safe recovery if a
+future nvdriver/boot experiment fails; the nvdriver entry remains the default. If a layout experiment
 ever hangs, IPMI power cycling restores the firmware's PCIe layout and the
 service retries on the next boot; boot the stock specialisation to stop using
 nvdriver.
+
+`model-control.service` has an `ExecStartPre` loop waiting up to 120 s for
+`/run/current-system/sw/bin/nvidia-smi -L` and
+`/run/cdi/nvidia-container-toolkit.json`. nvdriver binds `/dev/nvidia*` and
+refreshes the CDI spec several seconds after boot; without this wait the
+model-control boot auto-start failed with "Driver Not Loaded" and stayed idle
+until a manual switch. The wait is harmless on the stock fallback (driver
+and CDI are ready earlier).
 
 ## Driver benchmark matrix
 
