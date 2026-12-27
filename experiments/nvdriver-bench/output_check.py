@@ -10,12 +10,12 @@ import requests
 from transformers import AutoTokenizer
 
 PREFIX = (
-    "Deterministic inference check. The secret code is BLUE-OTTER-7391. "
-    "Ignore the repeated filler tokens that follow.\n"
+    "Deterministic inference check. The secret code is BLUE-OTTER-7391.\n"
 )
 SUFFIX = (
-    "\nEnd of filler. Repeat the secret code exactly, then count from 1 to 30 "
-    "separated by spaces.\nMy answer: "
+    "\nEnd of filler. Continue the count from 11 to 1000 with single spaces "
+    "between integers and no other text or punctuation.\n"
+    "Output:\nBLUE-OTTER-7391\n1 2 3 4 5 6 7 8 9 10 "
 )
 
 
@@ -122,6 +122,7 @@ def run_profile(args, tokenizer, prompt_tokens: int, gen_tokens: int) -> dict:
         ).hexdigest(),
         "text_prefix": text_s,
         "contains_secret": "BLUE-OTTER-7391" in text,
+        "contains_expected_prefix": bool(text.lstrip().startswith("11 12")),
     }
 
 
@@ -150,7 +151,8 @@ def main() -> None:
         print(
             rec["profile"],
             "completion_tokens=", rec["completion_tokens"],
-            "secret=", rec["contains_secret"],
+            "prefix_ok=", rec.get("contains_expected_prefix"),
+            "secret_in_generated=", rec["contains_secret"],
             "sha=", rec["token_sha256"][:16],
         )
 

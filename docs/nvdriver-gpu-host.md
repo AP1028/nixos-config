@@ -11,6 +11,17 @@ This runbook records the configuration that makes all-to-all CUDA/NCCL P2P
 work on these four Turing cards, the measurements that led to it, and the
 exact failure reported for nvdriver when BAR1 was left at its stock 256 MiB.
 
+> **Runtime provenance (not stock vLLM / stock Strata):** the serving stack is
+> `weicj/vLLM-2080Ti-Definitive` (`ghcr.io/weicj/vllm-2080ti-definitive:v0.3.7-post3`)
+> with our local Qwen4 DFlash2 PP patch (`hosts/nixos-gpu-host/vllm/dflash2-pp/`),
+> and the Strata fork/image `ghcr.io/niko1221/strata:0.2.44-cuda13` used here
+> (not upstream/stock vLLM or stock Strata). All numbers below are from that
+> stack.
+> **Link summary:** nvdriver never brings NVLink up on Turing (`nvidia-smi
+> nvlink -s`: all links inactive; topo `PXB`/`PIX`); the 32 GiB BAR1 work is
+> PCIe P2P through the PEX880xx switch. Stock 595 still activates NVLink on
+> the two pairs (0-1 and 2-3) with PCIe cross-pair P2P off.
+
 ## Why P2P needed extra work
 
 The four RTX 2080 Ti 22 GB cards (`10de:1e07` / `10de:1e04`, TU102) sit behind
@@ -160,16 +171,17 @@ guides were not required.
 sudo bootctl list | grep -E 'default|selected|Generation'
 ```
 
-The current default is `nixos-generation-97.conf` (nvdriver 580.178.04 +
-`gpu_unlock` + BAR1 32 GiB + P2P). The explicit fallback entry is
-`NixOS (stock-nvidia)` (`nixos-generation-97-specialisation-stock-nvidia.conf`):
-the same layout was booted on generation 95 specialisation and verified to
-bring up stock NVIDIA 595.112.07, `gpu_unlock`, the same 32 GiB BAR1 layout,
-and normal SSH. Selecting it from systemd-boot is the safe recovery if a
-future nvdriver/boot experiment fails; the nvdriver entry remains the default. If a layout experiment
-ever hangs, IPMI power cycling restores the firmware's PCIe layout and the
-service retries on the next boot; boot the stock specialisation to stop using
-nvdriver.
+The current default is `nixos-generation-99.conf` (nvdriver 580.178.04 +
+`gpu_unlock` + BAR1 32 GiB + P2P on). Generation 99 also provides explicit
+systemd-boot entries for the benchmark/fallback driver states:
+`stock` (stock 595, no gpu_unlock), `stock-nvidia` (stock 595 +
+`gpu_unlock`), `nvdriver-p2p-off` (nvdriver, `force_p2p=0`, no gpu_unlock),
+`nvdriver-p2p-off-gpu-unlock`, and `nvdriver-p2p-on` (nvdriver P2P on, no
+gpu_unlock). Selecting `stock-nvidia` from systemd-boot is the safe recovery
+if a future nvdriver/boot experiment fails; the nvdriver entry remains the
+default. If a layout experiment ever hangs, IPMI power cycling restores the
+firmware's PCIe layout and the service retries on the next boot; boot the
+stock specialisation to stop using nvdriver.
 
 `model-control.service` has an `ExecStartPre` loop waiting up to 120 s for
 `/run/current-system/sw/bin/nvidia-smi -L` and
@@ -181,19 +193,41 @@ and CDI are ready earlier).
 
 ## Driver benchmark matrix
 
-All modes ran on 2026-12-27 with `vLLM v0.3.7-post3`, Qwen4-35B-A3B NVFP4,
-260K-class profiles (TP4/PP1 DCP2 DFlash2, TP2×PP2/PP4 no-spec), and Strata
-0.2.44 (4-GPU layer split). Raw results are under
-`/home/tianyixia/Projects/local_ai/work/bench-results/mode-{a,b,c,d,e-p2p}`;
-the scripts are in `experiments/nvdriver-bench/`.
+On 2026-12-28 the full **60-profile** matrix was run (all single-stream,
+deterministic-output test prompt with `temperature=0`, `seed=0`):
+6 driver configurations × 4 vLLM layouts × 2 I/O profiles = 48 vLLM
+profiles, plus 6 driver configurations × 2 Strata profiles = 12 Strata
+profiles. Every output was checked for exact token/text identity and
+coherent continuation.
 
-| Mode | Driver | `gpu_unlock` | P2P | BAR1 |
-| --- | --- | --- | --- | --- |
-| A | stock 595.112.07 | on | stock (NVLink pairs only) | 256 MiB |
-| B | stock 595.112.07 | off | stock (NVLink pairs only) | 256 MiB |
-| C | nvdriver 580.178.04 | on | disabled (`force_p2p=0`, matching stock failure workaround) | 256 MiB |
-| D | nvdriver 580.178.04 | off | disabled | 256 MiB |
-| E | nvdriver 580.178.04 | on | all pairs (`force_p2p=0x11`, `iommu=pt`) | 32 GiB |
+Driver configurations and link states:
+
+| Label | Driver | `gpu_unlock` | PCIe P2P | NVLink | Boot entry |
+| --- | --- | --- | --- | --- | --- |
+| stock | stock 595.112.07 | off | cross-pair off | on for pairs 0-1 / 2-3 | `nixos-generation-99-specialisation-stock.conf` |
+| stock + gpu_unlock | stock 595.112.07 | on | cross-pair off | on for pairs 0-1 / 2-3 | `nixos-generation-99-specialisation-stock-nvidia.conf` |
+| nvdriver P2P off | nvdriver 580.178.04 (`force_p2p=0`) | off | off (all pairs) | off | `nixos-generation-99-specialisation-nvdriver-p2p-off.conf` |
+| nvdriver P2P off + gpu_unlock | nvdriver 580.178.04 (`force_p2p=0`) | on | off (all pairs) | off | `nixos-generation-99-specialisation-nvdriver-p2p-off-gpu-unlock.conf` |
+| nvdriver P2P on | nvdriver 580.178.04 (`force_p2p=0x11`, BAR1 32 GiB) | off | on (all pairs via PEX880xx) | off | `nixos-generation-99-specialisation-nvdriver-p2p-on.conf` |
+| nvdriver P2P on + gpu_unlock | nvdriver 580.178.04 (`force_p2p=0x11`, BAR1 32 GiB) | on | on (all pairs via PEX880xx) | off | `nixos-generation-99.conf` (default) |
+
+**P2P workaround required on nvdriver Turing:** default 256 MiB BAR1 gives an
+`OK` topo matrix and working raw `cudaMemcpyPeerAsync`, but PyTorch/NCCL P2P
+fail with `cudaErrorIllegalState` (401) because the static peer BAR1 window is
+only ~130 MiB. The working stack needs `iommu=pt`, the `pci=disable_acs_redir`
+list, `xhci_pci` blacklisted (keep it available in initrd), `pcie_port_pm=off`,
+boot-time BAR1 resize to 32 GiB (`geforce-bar1-resize` + `gbr_layout`), and
+`force_p2p=0x11` (default). Full details are in the sections above.
+
+**NVLink:** nvdriver does not bring NVLink up on Turing (links remain inactive;
+not just a settings toggle in the current nvdriver build). Only stock 595
+activates the two physical NVLink pairs. The nvdriver "P2P on" configuration
+means PCIe P2P through the PEX880xx switch, ~12–13 GB/s NCCL / ~13 GB/s
+torch D2D, not NVLink (~35 GB/s NCCL / ~47 GB/s D2D on stock pairs).
+
+The earlier A-E mode labels are retained only for the historical
+microbenchmarks below; the full current matrix is the six driver states in the
+table above.
 
 ### GPU microbenchmarks
 
@@ -212,93 +246,138 @@ GPU0–3 in modes A/B are the four cards; "pair" for stock is the NVLink pairs
 new BAR1 and P2P enabled; all 12 torch copies and NCCL reductions verified
 their outputs.
 
-### vLLM Qwen4 results (4K/128 and 32K/512)
+### Full 60-profile matrix results (2026-12-28)
 
-Prefill / decode tok/s from the same runner (`tp4pp1-nospec`,
-`tp2pp2-nospec`, `pp4-nospec`, `tp4pp1-dcp2-dflash`). The last column is the
-best-performing supported layout (TP4 PP1 + DCP2 + DFlash2/7).
+#### Deterministic output validation
 
-> **TP2×PP2 caveat (2026-12-28):** the TP2×PP2 rows above are the
-> `tp2pp2-nospec` layout: vLLM v0.3.7-post3 rejects Qwen4 DFlash2 when
-> `pipeline_parallel_size > 1`, so speculation had to be disabled for
-> TP2×PP2. The earlier two-card TP2 DFlash2/7 baseline measured 426.92
-> decode tok/s at 4K/128 (and 6075.93 prefill at 32K/512). A correctly
-> working four-card TP2×PP2 with equivalent speculation should be roughly
-> the same speed (~400 TPS decode, somewhat less), so these four-card
-> TP2×PP2 numbers (88–89 decode tok/s, ~4300 prefill) are **underperforming
-> and not a correct four-card TP2×PP2 result**. They must not be cited as
-> evidence that TP2×PP2 works properly on four cards; the layout needs
-> Qwen4 DFlash2/PP support in the runtime (or another fix) before it can
-> match the two-card TP2 baseline.
->
-> Bandwidth sanity check (A3B active weights): PP4 only uses one card's
-> ~600 GB/s aggregate bandwidth per token and should be around ~200 TPS
-> decode; TP2×PP2 uses the TP2 pair's ~1.2 TB/s and should be around
-> ~400 TPS decode, matching the ~400 TPS two-card TP2 result from
-> vllm-2080Ti-definitive (our historical two-card DFlash2/7 baseline:
-> 426.92 decode tok/s). The measured four-card no-spec decode numbers
-> (PP4 ~67–68 tok/s, TP2×PP2 ~88–89 tok/s) are far below those
-> expectations: PP4 and TP2×PP2 are both underperforming on four cards,
-> not merely the speculative-decoding comparison.
+All 48 vLLM profiles (6 drivers × 4 layouts × 2 I/O profiles) and all 12
+Strata profiles (6 drivers × 2 I/O profiles) were run with identical prompts
+and identical random seed (`temperature=0`, `seed=0`, greedy, single stream).
+The deterministic prompt ends with `BLUE-OTTER-7391\n1 2 3 4 5 6 7 8 9 10 `
+and asks the model to continue counting from 11 to 1000; the prefill is part
+of the prompt to eliminate leading newline/space tokenization ties observed
+with the first prompt variant (those outputs were text-identical after
+whitespace normalization but differed in the first token). vLLM generated
+128/512 tokens with `contains_expected_prefix=True`; Strata generated 128/512
+tokens with `contains_secret=True` and built-in suffix drafting (`draft_n` >
+0). Every vLLM profile produced identical token hashes within its I/O profile
+(24/24 configs), and every Strata profile produced identical hashes (6/6
+configs).
 
-| Layout | Mode A | Mode B | Mode C | Mode D | Mode E (P2P) |
-| --- | --- | --- | --- | --- | --- |
-| TP4 PP1 no-spec, 4K/128 | 1917.57 / 81.86 | 1861.53 / 81.29 | 1239.93 / 70.38 | 1217.79 / 71.23 | 4041.95 / 78.91 |
-| TP4 PP1 no-spec, 32K/512 | 1766.60 / 80.82 | 1813.71 / 80.28 | 1137.57 / 69.38 | 1140.38 / 70.23 | 3644.50 / 77.58 |
-| TP2×PP2 no-spec, 4K/128 | 4307.20 / 88.48 | 4064.50 / 88.31 | 2348.75 / 73.03 | 2274.99 / 73.04 | 4221.64 / 89.05 |
-| TP2×PP2 no-spec, 32K/512 | 6246.95 / 87.35 | 5843.65 / 87.14 | 2636.12 / 72.22 | 2569.86 / 72.11 | 6156.05 / 87.88 |
-| PP4 no-spec, 4K/128 | 3714.27 / 67.50 | 3464.65 / 67.47 | 3605.47 / 66.38 | 3376.81 / 66.62 | 3798.02 / 67.77 |
-| PP4 no-spec, 32K/512 | 6465.61 / 66.91 | 6050.93 / 66.86 | 6148.36 / 65.75 | 5802.32 / 65.96 | 6722.06 / 67.07 |
-| TP4 PP1 DCP2 DFlash2, 4K/128 | 2099.17 / 292.92 | 2035.06 / 292.19 | 1106.06 / 225.48 | 1086.81 / 225.77 | **8255.97 / 488.89** |
-| TP4 PP1 DCP2 DFlash2, 32K/512 | 2066.59 / 291.57 | 2010.95 / 292.10 | 1065.77 / 224.99 | 1048.33 / 225.09 | **7136.70 / 483.29** |
+- vLLM 4K/128: identical prompt token count 4096; output SHA-256
+  `3da62d4860f7a0a8936f2244bd25e4549cbbcabf37228d5f8a03f5ea571f20fd` (24/24)
+- vLLM 32K/512: identical prompt token count 32768; output SHA-256
+  `2e263b9f2487a48a3edc78dfe96feabf7c7df6b36d82c535567d99ec54b58d5c` (24/24)
+- Strata 4K/128: identical prompt token count 4128; output SHA-256
+  `0c1025cf8fee20447360636b01d4b00578545af9ff3d6888bb9a5a7d6c75624a` (6/6)
+- Strata 32K/512: identical prompt token count 32800; output SHA-256
+  `33c077c1a793a2361a6e1c92ad7b667abb495b4076959b7cbfa383915475def8` (6/6)
 
-KV cache / concurrency at 256K/8: mode E measured 2,750,069 KV tokens
-(10.49× concurrency) for TP4 PP1 DCP2 DFlash2 versus 2,455,361 (9.37×) in mode C; TP4 no-spec
-1,983,905 (7.57×), TP2×PP2 4,595,345 (17.53×), PP4 3,785,437 (14.44×).
+The tables below are the deterministic single-stream timings from those
+requests.
 
-Key comparisons:
 
-- The 32 GiB BAR1 + all-pair P2P makes TP4 PP1 DCP2 DFlash2 roughly 7.5×
-  faster prefill and 2.2× faster decode than mode C (P2P-disabled nvdriver),
-  and faster than the stock NVLink-pair-only mode A (8256 vs 2099 prefill,
-  489 vs 293 decode at 4K/128).
-- The TP2×PP2 no-spec rows match the stock mode A no-spec rows (both are
-  non-speculative), but that is not a valid four-card TP2×PP2 comparison; see
-  the TP2×PP2 caveat above. Its prefill/decode is far below the two-card TP2
-  DFlash2 baseline (~427 decode tok/s).
-- TP4 no-spec improves from ~1240/1218 prefill (C/D) to ~4042 prefill (E),
-  showing P2P also matters for the non-speculative TP4 layout.
-- `gpu_unlock` remains a separate ~1.8× FP16 uplift (A vs B; C vs D/E);
-  P2P changes communication, not GEMM throughput.
+#### vLLM deterministic output + single-request timings
 
-The TP2×PP2 numbers are also much slower than the historical two-card TP2
-DFlash2 baseline in both prefill (4K/128 ~4307 vs 7215 tok/s) and decode
-(~88 vs 427 tok/s), confirming that the four-card TP2×PP2 layout is not
-currently performing correctly; PP4 (~67 decode vs the ~200 TPS
-single-card-bandwidth expectation) is also underperforming. This is a
-runtime/layout issue, not a P2P bandwidth issue (P2P only accounts for the
-small difference between modes C and E).
+Prompt: identical deterministic prompt per I/O profile; `temperature=0`, `seed=0`, greedy; 4K/128 and 32K/512. Prefill/decode tok/s are from the streaming response.
 
-### Strata 4-GPU results
+##### 4K/128
 
-Strata's 4-GPU layer split (text profile, 1M context) was measured with
-`strata_bench.py` (3× 4K/128 with unique cold prompts + 32K/512). Values are
-tok/s:
+| Driver config | Layout | Prefill tok/s | Decode tok/s | Tokens | Out SHA | Prefix OK |
+|---|---|---:|---:|---:|---|---|
+| stock | TP2 + dspark | 4820.1 | 426.0 | 128 | 3da62d4860f7 | True |
+| stock | TP4 + dspark | 1916.6 | 294.7 | 128 | 3da62d4860f7 | True |
+| stock | TP2xPP2 + dspark | 3895.9 | 395.4 | 128 | 3da62d4860f7 | True |
+| stock | PP4 + dspark | 3283.3 | 276.3 | 128 | 3da62d4860f7 | True |
+| stock + gpu_unlock | TP2 + dspark | 5235.9 | 427.7 | 128 | 3da62d4860f7 | True |
+| stock + gpu_unlock | TP4 + dspark | 1975.0 | 292.8 | 128 | 3da62d4860f7 | True |
+| stock + gpu_unlock | TP2xPP2 + dspark | 4190.7 | 398.1 | 128 | 3da62d4860f7 | True |
+| stock + gpu_unlock | PP4 + dspark | 3542.7 | 278.4 | 128 | 3da62d4860f7 | True |
+| nvdriver P2P off | TP2 + dspark | 1939.1 | 301.0 | 128 | 3da62d4860f7 | True |
+| nvdriver P2P off | TP4 + dspark | 639.8 | 223.2 | 128 | 3da62d4860f7 | True |
+| nvdriver P2P off | TP2xPP2 + dspark | 2221.9 | 285.7 | 128 | 3da62d4860f7 | True |
+| nvdriver P2P off | PP4 + dspark | 3177.8 | 276.2 | 128 | 3da62d4860f7 | True |
+| nvdriver P2P off + gpu_unlock | TP2 + dspark | 2035.6 | 303.8 | 128 | 3da62d4860f7 | True |
+| nvdriver P2P off + gpu_unlock | TP4 + dspark | 1069.9 | 227.5 | 128 | 3da62d4860f7 | True |
+| nvdriver P2P off + gpu_unlock | TP2xPP2 + dspark | 2291.9 | 305.4 | 128 | 3da62d4860f7 | True |
+| nvdriver P2P off + gpu_unlock | PP4 + dspark | 3415.7 | 294.5 | 128 | 3da62d4860f7 | True |
+| nvdriver P2P on | TP2 + dspark | 4298.5 | 422.2 | 128 | 3da62d4860f7 | True |
+| nvdriver P2P on | TP4 + dspark | 5383.9 | 463.5 | 128 | 3da62d4860f7 | True |
+| nvdriver P2P on | TP2xPP2 + dspark | 3788.4 | 390.2 | 128 | 3da62d4860f7 | True |
+| nvdriver P2P on | PP4 + dspark | 3415.6 | 294.5 | 128 | 3da62d4860f7 | True |
+| nvdriver P2P on + gpu_unlock | TP2 + dspark | 4734.3 | 423.8 | 128 | 3da62d4860f7 | True |
+| nvdriver P2P on + gpu_unlock | TP4 + dspark | 5711.1 | 459.6 | 128 | 3da62d4860f7 | True |
+| nvdriver P2P on + gpu_unlock | TP2xPP2 + dspark | 4045.3 | 391.9 | 128 | 3da62d4860f7 | True |
+| nvdriver P2P on + gpu_unlock | PP4 + dspark | 3612.1 | 296.6 | 128 | 3da62d4860f7 | True |
 
-| Mode | 4K/128 prefill mean (median) | 4K/128 decode mean (median) | 32K/512 prefill / decode |
-| --- | ---: | ---: | ---: |
-| A stock + unlock | 883.77 (887.1) | 66.67 (70.2) | 2587.6 / 50.9 |
-| B stock no-unlock | 831.47 (832.6) | 55.60 (56.3) | 2405.2 / 65.8 |
-| C nvdriver P2P off | 912.37 (911.9) | 60.13 (57.8) | 2760.7 / 50.9 |
-| D nvdriver no-unlock | 851.00 (849.3) | 58.87 (53.1) | 2524.5 / 51.2 |
-| E nvdriver P2P | 909.33 (907.7) | 63.07 (66.9) | 2760.2 / 51.1 |
+###### 4K/128 output validation
 
-Strata is layer-split, so its pipeline is not dominated by all-to-all
-all-reduce in the way TP4 vLLM is; P2P moves Strata from mode C to
-~stock-A performance (4K decode mean 63.1 vs 60.1, median 66.9 vs 57.8;
-32K prefill/decode essentially unchanged). The full 4-GPU configuration is
-still required for the 1M-context/22 GB-per-card fit; see
-`docs/strata-gpu-host.md`.
+- identical prompt token count: 4096
+- all available configs identical: 24/24
+
+##### 32K/512
+
+| Driver config | Layout | Prefill tok/s | Decode tok/s | Tokens | Out SHA | Prefix OK |
+|---|---|---:|---:|---:|---|---|
+| stock | TP2 + dspark | 5889.5 | 411.3 | 512 | 2e263b9f2487 | True |
+| stock | TP4 + dspark | 2220.1 | 290.1 | 512 | 2e263b9f2487 | True |
+| stock | TP2xPP2 + dspark | 6128.1 | 411.9 | 512 | 2e263b9f2487 | True |
+| stock | PP4 + dspark | 6208.2 | 283.8 | 512 | 2e263b9f2487 | True |
+| stock + gpu_unlock | TP2 + dspark | 6523.3 | 419.4 | 512 | 2e263b9f2487 | True |
+| stock + gpu_unlock | TP4 + dspark | 2288.1 | 288.5 | 512 | 2e263b9f2487 | True |
+| stock + gpu_unlock | TP2xPP2 + dspark | 6549.9 | 412.7 | 512 | 2e263b9f2487 | True |
+| stock + gpu_unlock | PP4 + dspark | 6561.6 | 290.9 | 512 | 2e263b9f2487 | True |
+| nvdriver P2P off | TP2 + dspark | 2068.2 | 291.3 | 512 | 2e263b9f2487 | True |
+| nvdriver P2P off | TP4 + dspark | 1103.6 | 221.1 | 512 | 2e263b9f2487 | True |
+| nvdriver P2P off | TP2xPP2 + dspark | 2721.0 | 292.7 | 512 | 2e263b9f2487 | True |
+| nvdriver P2P off | PP4 + dspark | 5940.5 | 288.9 | 512 | 2e263b9f2487 | True |
+| nvdriver P2P off + gpu_unlock | TP2 + dspark | 2162.9 | 297.9 | 512 | 2e263b9f2487 | True |
+| nvdriver P2P off + gpu_unlock | TP4 + dspark | 1176.8 | 226.1 | 512 | 2e263b9f2487 | True |
+| nvdriver P2P off + gpu_unlock | TP2xPP2 + dspark | 2946.8 | 299.4 | 512 | 2e263b9f2487 | True |
+| nvdriver P2P off + gpu_unlock | PP4 + dspark | 6275.2 | 286.7 | 512 | 2e263b9f2487 | True |
+| nvdriver P2P on | TP2 + dspark | 5327.9 | 406.5 | 512 | 2e263b9f2487 | True |
+| nvdriver P2P on | TP4 + dspark | 7193.6 | 480.2 | 512 | 2e263b9f2487 | True |
+| nvdriver P2P on | TP2xPP2 + dspark | 6021.4 | 405.8 | 512 | 2e263b9f2487 | True |
+| nvdriver P2P on | PP4 + dspark | 6422.0 | 290.2 | 512 | 2e263b9f2487 | True |
+| nvdriver P2P on + gpu_unlock | TP2 + dspark | 5857.8 | 414.6 | 512 | 2e263b9f2487 | True |
+| nvdriver P2P on + gpu_unlock | TP4 + dspark | 7745.9 | 479.5 | 512 | 2e263b9f2487 | True |
+| nvdriver P2P on + gpu_unlock | TP2xPP2 + dspark | 6463.7 | 407.5 | 512 | 2e263b9f2487 | True |
+| nvdriver P2P on + gpu_unlock | PP4 + dspark | 6788.1 | 287.0 | 512 | 2e263b9f2487 | True |
+
+###### 32K/512 output validation
+
+- identical prompt token count: 32768
+- all available configs identical: 24/24
+
+#### Strata (built-in suffix drafting, 2 I/O profiles x 6 drivers)
+
+Built-in suffix drafting active (`--spec 4`); `enable_thinking: false`, `temperature=0`, `seed=0`; identical deterministic prompts.
+
+| Driver config | I/O profile | Prefill tok/s | Decode tok/s | Completion tokens | Draft/Accepted | Content chars | Out SHA | Secret |
+|---|---|---:|---:|---:|---|---:|---|---|
+| stock | 4K/128 | 828.1 | 51.3 | 128 | 22/7 | 134 | 0c1025cf8fee | True |
+| stock | 32K/512 | 2453.6 | 47.8 | 512 | 45/6 | 518 | 33c077c1a793 | True |
+| stock + gpu_unlock | 4K/128 | 865.8 | 51.3 | 128 | 22/7 | 134 | 0c1025cf8fee | True |
+| stock + gpu_unlock | 32K/512 | 2686.2 | 47.7 | 512 | 45/6 | 518 | 33c077c1a793 | True |
+| nvdriver P2P off | 4K/128 | 844.5 | 51.5 | 128 | 22/7 | 134 | 0c1025cf8fee | True |
+| nvdriver P2P off | 32K/512 | 2581.0 | 47.8 | 512 | 45/6 | 518 | 33c077c1a793 | True |
+| nvdriver P2P off + gpu_unlock | 4K/128 | 890.3 | 51.3 | 128 | 22/7 | 134 | 0c1025cf8fee | True |
+| nvdriver P2P off + gpu_unlock | 32K/512 | 2827.4 | 47.6 | 512 | 51/7 | 518 | 33c077c1a793 | True |
+| nvdriver P2P on | 4K/128 | 833.8 | 51.3 | 128 | 22/7 | 134 | 0c1025cf8fee | True |
+| nvdriver P2P on | 32K/512 | 2580.3 | 47.8 | 512 | 45/6 | 518 | 33c077c1a793 | True |
+| nvdriver P2P on + gpu_unlock | 4K/128 | 899.8 | 51.4 | 128 | 22/7 | 134 | 0c1025cf8fee | True |
+| nvdriver P2P on + gpu_unlock | 32K/512 | 2824.0 | 47.7 | 512 | 45/6 | 518 | 33c077c1a793 | True |
+
+##### Strata 4K/128 output validation
+- all available configs identical: 6/6; prompt tokens: stock=4128, stock-gpu-unlock=4128, nvdriver-p2p-off=4128, nvdriver-p2p-off-gpu-unlock=4128, nvdriver-p2p-on=4128, nvdriver-p2p-on-gpu-unlock=4128
+
+##### Strata 32K/512 output validation
+- all available configs identical: 6/6; prompt tokens: stock=32800, stock-gpu-unlock=32800, nvdriver-p2p-off=32800, nvdriver-p2p-off-gpu-unlock=32800, nvdriver-p2p-on=32800, nvdriver-p2p-on-gpu-unlock=32800
+
+#### Validation summary
+
+ALL CHECKS PASSED: **True**
+
 
 ## Reproducing
 
@@ -309,6 +388,16 @@ The benchmark runner and scripts live in `experiments/nvdriver-bench/`:
   `RUN_GPU_BENCH=0 RUN_NCCL=0` skips the microbenchmarks when reusing an
   existing mode directory.
 - `gpu_bench.py`, `nccl_bench.py`, `strata_bench.py` — standalone tests.
+- `run_output_matrix.sh <mode> <layouts...>`, `output_check.py`,
+  `strata_output_check.py`, `run_strata_output.sh`,
+  `capture_driver_state.sh` — the deterministic 60-profile matrix used above
+  (prompts are built inside the vLLM/Strata containers with the model
+  tokenizer; results on the host are under
+  `/home/tianyixia/models/bench-results/outputs-<mode>/`).
+- `analyze_campaign.py` — validates identical prompt tokens and output hashes
+  across all driver/layout configurations and generates the tables in this
+  section; `run_moe_scaling_tp4.sh` — optional multi-stream MoE scaling
+  benchmark on the best layout (TP4 PP1 DCP2 DFlash2).
 
 Checks after boot:
 
@@ -345,3 +434,7 @@ and an all-`OK` P2P matrix.
 3. The stock-fallback path (`NixOS (stock-nvidia)`, 595.112.07) continues to
    work with the same 32 GiB BAR1 layout and `gpu_unlock`; stock cross-pair
    P2P remains `CNS` (the known GeForce limitation).
+4. A PR-template-based field report draft is in
+   `docs/FIELD-REPORT-4x-rtx2080ti-tu102-pex880xx-nixos.md`; upstream
+   nvdriver field-report examples and `.github/PULL_REQUEST_TEMPLATE.md` were
+   used for its structure.

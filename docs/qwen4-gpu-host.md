@@ -22,6 +22,14 @@ supervises the Docker container and keeps its PID/token state under
 `/var/lib/vllm/run-logs`. The `run-vllm-qwen4` / `stop-vllm-qwen4` wrappers
 remain available for recovery and standalone use.
 
+> **Runtime provenance (not stock vLLM / stock Strata):** Qwen4 is served by the
+> `weicj/vLLM-2080Ti-Definitive` fork/image
+> (`ghcr.io/weicj/vllm-2080ti-definitive:v0.3.7-post3`) with the local Qwen4
+> DFlash2 PP patch in `hosts/nixos-gpu-host/vllm/dflash2-pp/`; Qwen3.8-Flash-Next
+> is served by the Strata fork/image `ghcr.io/niko1221/strata:0.2.44-cuda13`.
+> These are deliberately not stock vLLM or stock Strata.
+
+
 ## Pinned things
 
 | Piece | Pin |
@@ -237,10 +245,13 @@ The six 4-GPU serving profiles in `model-control` are:
 | `qwen4-35b-a3b-unbound-nvfp4-{256k,500k,1m}` | same | same | same | same |
 
 The base and Unbound variants share the same layout;
-`VLLM_SM75_PREFER_HUMMING=0` selects Marlin for Unbound. Qwen4 DFlash2 is
-only accepted by vLLM with PP=1, so TP2×PP2 is not usable for Qwen4 with this
-draft model; TP4×PP1 with DCP2 is both supported and fits the 8/4/2-sequence
-KV budget (measured ~2.4M KV tokens at 256K/8).
+`VLLM_SM75_PREFER_HUMMING=0` selects Marlin for Unbound. Upstream vLLM
+v0.3.7-post3 only accepts Qwen4 DFlash2 with PP=1; this host carries the local
+DFlash2-PP patch in `hosts/nixos-gpu-host/vllm/dflash2-pp/` (bind-mounted by
+the `vllm-docker` wrapper in `hosts/nixos-gpu-host/vllm/default.nix`), so
+TP2×PP2 and PP4 can use DFlash2 too. TP4×PP1 with DCP2 remains the fastest
+single-stream layout and fits the 8/4/2-sequence KV budget (measured ~2.4M KV
+tokens at 256K/8).
 
 The research profile `qwen4-35b-a3b-moe-scaling` remains on the original
 2-GPU layout (GPUs 0,1): same Qwen4-35B-A3B NVFP4 checkpoint and DFlash2
@@ -310,19 +321,26 @@ prefill/decode tok/s. Raw JSON records are written to
 bench-vllm-qwen4
 ```
 
-### 4-GPU results (2026-12-27)
+### 4-GPU results (2026-12-28)
 
-Measured through the benchmark runner on `nixos-gpu-host` with
-`v0.3.7-post3`, TP4 × PP1 + DCP2, DFlash2/7, FP8 KV. The numbers below use
-the default nvdriver 580.178.04 + `gpu_unlock` + 32 GiB BAR1 all-pair P2P
-stack (mode E); the stock 595 fallback, P2P-disabled nvdriver baselines, and
-the full mode A–E comparison are in
-[nvdriver-gpu-host.md](nvdriver-gpu-host.md). At 256K/8 the engine allocated
-**2,750,069 KV tokens** and reported `10.49x` concurrency for 262,144-token
-requests (mode C without P2P allocated 2,455,361 / 9.37x; stock mode A
-2,404,886 / 9.17x).
+All 48 vLLM profiles (6 driver configurations × 4 layouts × 2 I/O profiles)
+and 12 Strata profiles were run in the 60-profile deterministic matrix; see
+[nvdriver-gpu-host.md](nvdriver-gpu-host.md#full-60-profile-matrix-results-2026-12-28)
+for the cross-driver validation and full tables. The deterministic validation
+used one identical prompt per I/O profile with `temperature=0`, `seed=0`,
+greedy decoding, and a prefilled `BLUE-OTTER-7391\n1 2 3 4 5 6 7 8 9 10 `
+prefix followed by "continue from 11 to 1000"; every vLLM configuration
+produced the same token SHA within each I/O profile (24/24 each):
+4K/128 `3da62d4860f7a0a8936f2244bd25e4549cbbcabf37228d5f8a03f5ea571f20fd`;
+32K/512 `2e263b9f2487a48a3edc78dfe96feabf7c7df6b36d82c535567d99ec54b58d5c`.
+The earlier TP2×PP2 caveat is **obsolete**: the local DFlash2-PP patch makes
+TP2×PP2 and PP4 speculative runs valid; fixed standardized-suite results on
+the default nvdriver P2P+unlock stack are TP2×PP2 DFlash2 4409.29 / 413.8
+(prefill/decode at 4K/128) and 6140.7 / 408.86 at 32K/512, PP4 DFlash2
+3920.65 / 289.51 and 6553.4 / 292.94, TP4 PP1 DCP2 DFlash2 8239.04 / 490.77
+and 7151.77 / 483.41, and TP2 DFlash2 6152.24 / 392.26.
 
-All three base profiles started successfully through model-control:
+KV cache / concurrency at 256K/8 on the 4-GPU profiles:
 
 | Profile | Requested concurrency / context | Engine KV tokens | Reported max concurrency |
 | --- | --- | ---: | ---: |
@@ -330,43 +348,113 @@ All three base profiles started successfully through model-control:
 | 500K | 4 × 524,288 | 2,844,500 | 5.43x |
 | 1M | 2 × 1,048,576 | 3,183,251 | 3.04x |
 
-The 500K and 1M KV figures above were recorded during the earlier stock 595
+The 500K and 1M KV figures were recorded during the earlier stock 595
 profile-start validation; the same profile definitions started successfully
-and the 256K row was re-measured under mode E.
+under the current stack and the 256K row was re-measured under mode E.
 
-| Profile / workload | Prefill (tok/s) | Decode (tok/s) |
-| --- | ---: | ---: |
-| 256K, 4K/128 mean (3 samples) | 8255.97 | 488.89 |
-| 256K, 32K/512 | 7136.70 | 483.29 |
-| TP4 PP1 no-spec, 4K/128 mean | 4041.95 | 78.91 |
-| TP2×PP2 no-spec, 4K/128 mean | 4221.64 | 89.05 |
-| PP4 no-spec, 4K/128 mean | 3798.02 | 67.77 |
+### Full 6-driver × 4-layout × 2-profile vLLM matrix (2026-12-28)
 
-> **TP2×PP2 caveat (2026-12-28):** the TP2×PP2 row is `tp2pp2-nospec`,
-> because vLLM v0.3.7-post3 rejects Qwen4 DFlash2 with `PP > 1`. The earlier
-> two-card TP2 DFlash2/7 baseline reached 426.92 decode tok/s at 4K/128;
-> a correctly working four-card TP2×PP2 should be roughly comparable
-> (~400 TPS decode, slightly less). The ~89 decode tok/s four-card TP2×PP2
-> result is therefore **underperforming / not a correct four-card TP2×PP2
-> result**, and is not evidence of TP2×PP2 parity with the two-card TP2
-> baseline. This still needs Qwen4 DFlash2/PP support or another runtime fix.
->
-> Also note the bandwidth expectations for A3B: PP4 with one GPU's
-> ~600 GB/s aggregate bandwidth should be around ~200 TPS decode, while
-> TP2×PP2 with the TP2 pair's ~1.2 TB/s should be around ~400 TPS,
-> matching the two-card TP2 result (~400 TPS in vllm-2080Ti-definitive;
-> our historical baseline measured 426.92). The measured no-spec numbers
-> (PP4 ~67.8, TP2×PP2 ~89.1) fall well short, so both four-card pipeline
-> layouts are underperforming, not just TP2×PP2's comparison against a
-> speculative two-card baseline.
+Single-stream deterministic-prompt timings; `TP2`, `TP4`, `TP2xPP2`, `PP4`
+all use DFlash2/7. Driver link states: stock has NVLink pairs on and PCIe
+cross-pair P2P off; nvdriver has NVLink off always, with PCIe P2P off
+(`force_p2p=0`) or on for all pairs through the PEX880xx switch (`force_p2p=0x11`,
+32 GiB BAR1). `gpu_unlock` is orthogonal. Full validation output is in
+`/home/tianyixia/Projects/local_ai/work/campaign_report.md` and raw JSON under
+`/home/tianyixia/models/bench-results/outputs-<mode>/`.
 
-The C8 concurrency run (`--concurrency 8 --prompt-tokens 128 --gen-tokens
-2048`, aggregate 1362.91 prefill / 604.17 decode tok/s) was measured during
-the earlier stock 595 validation; it has not been rerun under mode E.
-The Unbound 256K/8 profile also started successfully with TP4 × PP1 + DCP2
-(`GPU KV cache size: 2,382,091 tokens, 9.09x`), the Marlin MoE backend and
-DFlash2 enabled, and answered a smoke completion with `UNBOUND4 OK` (stock
-595 validation; the profile definition is unchanged).
+### vLLM deterministic output + single-request timings
+
+Prompt: identical deterministic prompt per I/O profile; `temperature=0`, `seed=0`, greedy; 4K/128 and 32K/512. Prefill/decode tok/s are from the streaming response.
+
+#### 4K/128
+
+| Driver config | Layout | Prefill tok/s | Decode tok/s | Tokens | Out SHA | Prefix OK |
+|---|---|---:|---:|---:|---|---|
+| stock | TP2 + dspark | 4820.1 | 426.0 | 128 | 3da62d4860f7 | True |
+| stock | TP4 + dspark | 1916.6 | 294.7 | 128 | 3da62d4860f7 | True |
+| stock | TP2xPP2 + dspark | 3895.9 | 395.4 | 128 | 3da62d4860f7 | True |
+| stock | PP4 + dspark | 3283.3 | 276.3 | 128 | 3da62d4860f7 | True |
+| stock + gpu_unlock | TP2 + dspark | 5235.9 | 427.7 | 128 | 3da62d4860f7 | True |
+| stock + gpu_unlock | TP4 + dspark | 1975.0 | 292.8 | 128 | 3da62d4860f7 | True |
+| stock + gpu_unlock | TP2xPP2 + dspark | 4190.7 | 398.1 | 128 | 3da62d4860f7 | True |
+| stock + gpu_unlock | PP4 + dspark | 3542.7 | 278.4 | 128 | 3da62d4860f7 | True |
+| nvdriver P2P off | TP2 + dspark | 1939.1 | 301.0 | 128 | 3da62d4860f7 | True |
+| nvdriver P2P off | TP4 + dspark | 639.8 | 223.2 | 128 | 3da62d4860f7 | True |
+| nvdriver P2P off | TP2xPP2 + dspark | 2221.9 | 285.7 | 128 | 3da62d4860f7 | True |
+| nvdriver P2P off | PP4 + dspark | 3177.8 | 276.2 | 128 | 3da62d4860f7 | True |
+| nvdriver P2P off + gpu_unlock | TP2 + dspark | 2035.6 | 303.8 | 128 | 3da62d4860f7 | True |
+| nvdriver P2P off + gpu_unlock | TP4 + dspark | 1069.9 | 227.5 | 128 | 3da62d4860f7 | True |
+| nvdriver P2P off + gpu_unlock | TP2xPP2 + dspark | 2291.9 | 305.4 | 128 | 3da62d4860f7 | True |
+| nvdriver P2P off + gpu_unlock | PP4 + dspark | 3415.7 | 294.5 | 128 | 3da62d4860f7 | True |
+| nvdriver P2P on | TP2 + dspark | 4298.5 | 422.2 | 128 | 3da62d4860f7 | True |
+| nvdriver P2P on | TP4 + dspark | 5383.9 | 463.5 | 128 | 3da62d4860f7 | True |
+| nvdriver P2P on | TP2xPP2 + dspark | 3788.4 | 390.2 | 128 | 3da62d4860f7 | True |
+| nvdriver P2P on | PP4 + dspark | 3415.6 | 294.5 | 128 | 3da62d4860f7 | True |
+| nvdriver P2P on + gpu_unlock | TP2 + dspark | 4734.3 | 423.8 | 128 | 3da62d4860f7 | True |
+| nvdriver P2P on + gpu_unlock | TP4 + dspark | 5711.1 | 459.6 | 128 | 3da62d4860f7 | True |
+| nvdriver P2P on + gpu_unlock | TP2xPP2 + dspark | 4045.3 | 391.9 | 128 | 3da62d4860f7 | True |
+| nvdriver P2P on + gpu_unlock | PP4 + dspark | 3612.1 | 296.6 | 128 | 3da62d4860f7 | True |
+
+##### 4K/128 output validation
+
+- identical prompt token count: 4096
+- all available configs identical: 24/24
+
+#### 32K/512
+
+| Driver config | Layout | Prefill tok/s | Decode tok/s | Tokens | Out SHA | Prefix OK |
+|---|---|---:|---:|---:|---|---|
+| stock | TP2 + dspark | 5889.5 | 411.3 | 512 | 2e263b9f2487 | True |
+| stock | TP4 + dspark | 2220.1 | 290.1 | 512 | 2e263b9f2487 | True |
+| stock | TP2xPP2 + dspark | 6128.1 | 411.9 | 512 | 2e263b9f2487 | True |
+| stock | PP4 + dspark | 6208.2 | 283.8 | 512 | 2e263b9f2487 | True |
+| stock + gpu_unlock | TP2 + dspark | 6523.3 | 419.4 | 512 | 2e263b9f2487 | True |
+| stock + gpu_unlock | TP4 + dspark | 2288.1 | 288.5 | 512 | 2e263b9f2487 | True |
+| stock + gpu_unlock | TP2xPP2 + dspark | 6549.9 | 412.7 | 512 | 2e263b9f2487 | True |
+| stock + gpu_unlock | PP4 + dspark | 6561.6 | 290.9 | 512 | 2e263b9f2487 | True |
+| nvdriver P2P off | TP2 + dspark | 2068.2 | 291.3 | 512 | 2e263b9f2487 | True |
+| nvdriver P2P off | TP4 + dspark | 1103.6 | 221.1 | 512 | 2e263b9f2487 | True |
+| nvdriver P2P off | TP2xPP2 + dspark | 2721.0 | 292.7 | 512 | 2e263b9f2487 | True |
+| nvdriver P2P off | PP4 + dspark | 5940.5 | 288.9 | 512 | 2e263b9f2487 | True |
+| nvdriver P2P off + gpu_unlock | TP2 + dspark | 2162.9 | 297.9 | 512 | 2e263b9f2487 | True |
+| nvdriver P2P off + gpu_unlock | TP4 + dspark | 1176.8 | 226.1 | 512 | 2e263b9f2487 | True |
+| nvdriver P2P off + gpu_unlock | TP2xPP2 + dspark | 2946.8 | 299.4 | 512 | 2e263b9f2487 | True |
+| nvdriver P2P off + gpu_unlock | PP4 + dspark | 6275.2 | 286.7 | 512 | 2e263b9f2487 | True |
+| nvdriver P2P on | TP2 + dspark | 5327.9 | 406.5 | 512 | 2e263b9f2487 | True |
+| nvdriver P2P on | TP4 + dspark | 7193.6 | 480.2 | 512 | 2e263b9f2487 | True |
+| nvdriver P2P on | TP2xPP2 + dspark | 6021.4 | 405.8 | 512 | 2e263b9f2487 | True |
+| nvdriver P2P on | PP4 + dspark | 6422.0 | 290.2 | 512 | 2e263b9f2487 | True |
+| nvdriver P2P on + gpu_unlock | TP2 + dspark | 5857.8 | 414.6 | 512 | 2e263b9f2487 | True |
+| nvdriver P2P on + gpu_unlock | TP4 + dspark | 7745.9 | 479.5 | 512 | 2e263b9f2487 | True |
+| nvdriver P2P on + gpu_unlock | TP2xPP2 + dspark | 6463.7 | 407.5 | 512 | 2e263b9f2487 | True |
+| nvdriver P2P on + gpu_unlock | PP4 + dspark | 6788.1 | 287.0 | 512 | 2e263b9f2487 | True |
+
+##### 32K/512 output validation
+
+- identical prompt token count: 32768
+- all available configs identical: 24/24
+
+
+### Additional multi-stream MoE scaling benchmark (2026-12-28)
+
+After the 60-profile single-stream matrix, the best layout (TP4 PP1 + DCP2 +
+DFlash2/7) was benchmarked with the default nvdriver PCIe-P2P-on + `gpu_unlock`
+driver configuration at `MAX_MODEL_LEN=8192`, `MAX_NUM_SEQS=10`, prompt
+4096 tokens / generation 1024 tokens (helper `profile_request.py` with
+`--repeat-text " 1 2 3 4"`), varying concurrency. Aggregate decode tok/s is
+the helper's shared-window aggregate across all concurrent streams:
+
+| Concurrency | Aggregate prefill tok/s | Aggregate decode tok/s |
+| ---: | ---: | ---: |
+| 1 | 5770.5 | 494.8 |
+| 2 | 2271.2 | 829.9 |
+| 4 | 3866.4 | 918.9 |
+| 8 | 4241.2 | 1199.1 |
+| 10 | 5192.9 | 1225.1 |
+
+This is the extra MoE-scaling measurement; the 60-profile matrix above is
+single-stream. Script: `experiments/nvdriver-bench/run_moe_scaling_tp4.sh`;
+raw record: `/home/tianyixia/models/bench-results/moe-scaling-tp4/moe.jsonl`.
 
 ### 4-GPU topology and communication measurements
 
@@ -400,11 +488,10 @@ ceiling. The cross-pair NCCL result is the relevant GPU-to-GPU limit here:
 the switch's shared uplink is the upper bound, and in practice SHM-staged
 cross-pair all-reduce is far below it. TP4 puts cross-pair all-reduce on the
 critical path every layer; with P2P fixed (mode E), TP4 PP1 DCP2 DFlash2
-reaches ~8.3K tok/s prefill and ~489 tok/s decode at 4K/128, while TP2×PP2
-no-spec is ~4.2K prefill / ~89 decode. TP2×PP2 cannot use Qwen4 DFlash2 in
-this vLLM version (PP must be 1), and its measured four-card result is below
-the two-card TP2 DFlash2 baseline (~427 decode); see the TP2×PP2 caveat
-above. The TP4 DFlash2 profile is the fastest supported configuration.
+reaches ~8.3K tok/s prefill and ~489 tok/s decode at 4K/128; TP2×PP2 and PP4
+also use DFlash2 via the local PP patch (~412 and ~293 decode at 32K/512 in the
+fixed standardized suite; ~396 and ~287 in the deterministic matrix).
+TP4 PP1 DCP2 DFlash2 is the fastest single-stream layout overall.
 
 The host adds `pci=disable_acs_redir=...` for the PEX880xx downstream ports in
 `hosts/nixos-gpu-host/gpu-unlock/default.nix`. After a 2026-12-27 reboot the

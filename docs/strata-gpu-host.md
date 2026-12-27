@@ -1,7 +1,9 @@
 # Strata and Qwen3.8-Flash-Next on nixos-gpu-host
 
-`nixos-gpu-host` runs upstream [Strata](https://github.com/Niko1221/Strata)
-v0.2.44 with Qwen3.8-Flash-Next **NVFP4** across all four RTX 2080 Ti 22 GB
+`nixos-gpu-host` runs the Strata fork/image used for this deployment
+(`ghcr.io/niko1221/strata:0.2.44-cuda13`, repository
+[Niko1221/Strata](https://github.com/Niko1221/Strata), not stock/unmodified
+Strata) with Qwen3.8-Flash-Next **NVFP4** across all four RTX 2080 Ti 22 GB
 cards (layer-split; main GPU3, helpers GPU0-2) at a 1M-token context. The host module is `hosts/nixos-gpu-host/strata/`; it
 installs the `run-strata-qwen38` and `stop-strata-qwen38` wrappers. The runtime
 is Docker-based, like the vLLM module next to it, and is managed by
@@ -11,20 +13,21 @@ on port 8001; the wrappers remain available for recovery and standalone use.
 The current default driver is nvdriver 580.178.04 + `gpu_unlock` + a 32 GiB
 BAR1 layout (see [nvdriver-gpu-host.md](nvdriver-gpu-host.md)).
 
-## Why upstream, not a fork
+## Runtime provenance: Strata fork, not stock Strata
 
-Turing support is in upstream Strata: it was added in v0.1.27 by
-[PR #87](https://github.com/Niko1221/Strata/pull/87), and the v0.2.44 `cuda13`
-engine package advertises `sm_75` among its architectures
+The deployment uses the Strata fork/image (`ghcr.io/niko1221/strata:0.2.44-cuda13`,
+repository `Niko1221/Strata`) — not stock/unmodified Strata. The paired Qwen4
+vLLM runtime is likewise the `weicj/vLLM-2080Ti-Definitive` fork/image (with
+our local Qwen4 DFlash2-PP patch), not stock vLLM.
+
+Turing support is present in this Strata v0.2.44 `cuda13` build: the engine
+package advertises `sm_75` among its architectures
 (`strata components engine --output json`). `docs/OLDER_GPUS.md` lists RTX 20
 as supported with the ready-made engine, with optional `STRATA_BF16_TC=1` and
-`STRATA_SELECT_SIMT=1` tuning.
-
-The Turing-specific fork [`sergqwer/strata-nvfp4`](https://github.com/sergqwer/strata-nvfp4)
-was evaluated, but is not needed for this deployment. It is based on upstream
-0.2.15 and requires a Linux source build; upstream v0.2.44 already runs the same
-NVFP4 GPTQ pack on Turing cards (non-RTX 50 NVIDIA cards run NVFP4 at 8-bit
-precision), using the upstream image with no source build.
+`STRATA_SELECT_SIMT=1` tuning. The separate
+[`sergqwer/strata-nvfp4`](https://github.com/sergqwer/strata-nvfp4) fork was
+evaluated but is not used; this deployment uses the `niko1221` Strata image
+pinned above with no source build.
 
 ## Pinned things
 
@@ -307,6 +310,48 @@ vLLM: enabling P2P brings Strata from mode C to roughly stock-A performance
 (4K decode mean 63.1 vs 60.1, median 66.9 vs 57.8; 32K prefill/decode
 essentially unchanged). The 4-GPU configuration is still required to fit the
 1M-context model across four 22 GB cards (~20 GiB VRAM per card).
+
+## 6-driver × 2-profile deterministic matrix (2026-12-28)
+
+Six driver configurations × 2 I/O profiles = 12 Strata profiles, all with
+built-in suffix drafting active (`draft_n` > 0), `enable_thinking=false`,
+`temperature=0`, `seed=0` and identical prompts per profile. All 12 outputs
+matched within each I/O profile (6/6; SHA-256 `0c1025cf8fee...` for 4K/128 and
+`33c077c1a793...` for 32K/512). Full vLLM matrix and cross-driver validation
+are in [nvdriver-gpu-host.md](nvdriver-gpu-host.md#full-60-profile-matrix-results-2026-12-28).
+Driver link states: stock has NVLink pairs on/PCIe cross-pair off; nvdriver
+has NVLink off always and PCIe P2P off (`force_p2p=0`) or on for all pairs
+(`force_p2p=0x11`, 32 GiB BAR1); `gpu_unlock` is orthogonal.
+
+### Strata (built-in suffix drafting, 2 I/O profiles x 6 drivers)
+
+Built-in suffix drafting active (`--spec 4`); `enable_thinking: false`, `temperature=0`, `seed=0`; identical deterministic prompts.
+
+| Driver config | I/O profile | Prefill tok/s | Decode tok/s | Completion tokens | Draft/Accepted | Content chars | Out SHA | Secret |
+|---|---|---:|---:|---:|---|---:|---|---|
+| stock | 4K/128 | 828.1 | 51.3 | 128 | 22/7 | 134 | 0c1025cf8fee | True |
+| stock | 32K/512 | 2453.6 | 47.8 | 512 | 45/6 | 518 | 33c077c1a793 | True |
+| stock + gpu_unlock | 4K/128 | 865.8 | 51.3 | 128 | 22/7 | 134 | 0c1025cf8fee | True |
+| stock + gpu_unlock | 32K/512 | 2686.2 | 47.7 | 512 | 45/6 | 518 | 33c077c1a793 | True |
+| nvdriver P2P off | 4K/128 | 844.5 | 51.5 | 128 | 22/7 | 134 | 0c1025cf8fee | True |
+| nvdriver P2P off | 32K/512 | 2581.0 | 47.8 | 512 | 45/6 | 518 | 33c077c1a793 | True |
+| nvdriver P2P off + gpu_unlock | 4K/128 | 890.3 | 51.3 | 128 | 22/7 | 134 | 0c1025cf8fee | True |
+| nvdriver P2P off + gpu_unlock | 32K/512 | 2827.4 | 47.6 | 512 | 51/7 | 518 | 33c077c1a793 | True |
+| nvdriver P2P on | 4K/128 | 833.8 | 51.3 | 128 | 22/7 | 134 | 0c1025cf8fee | True |
+| nvdriver P2P on | 32K/512 | 2580.3 | 47.8 | 512 | 45/6 | 518 | 33c077c1a793 | True |
+| nvdriver P2P on + gpu_unlock | 4K/128 | 899.8 | 51.4 | 128 | 22/7 | 134 | 0c1025cf8fee | True |
+| nvdriver P2P on + gpu_unlock | 32K/512 | 2824.0 | 47.7 | 512 | 45/6 | 518 | 33c077c1a793 | True |
+
+#### Strata 4K/128 output validation
+- all available configs identical: 6/6; prompt tokens: stock=4128, stock-gpu-unlock=4128, nvdriver-p2p-off=4128, nvdriver-p2p-off-gpu-unlock=4128, nvdriver-p2p-on=4128, nvdriver-p2p-on-gpu-unlock=4128
+
+#### Strata 32K/512 output validation
+- all available configs identical: 6/6; prompt tokens: stock=32800, stock-gpu-unlock=32800, nvdriver-p2p-off=32800, nvdriver-p2p-off-gpu-unlock=32800, nvdriver-p2p-on=32800, nvdriver-p2p-on-gpu-unlock=32800
+
+### Validation summary
+
+ALL CHECKS PASSED: **True**
+
 
 ## Historical 2-GPU benchmark (2026-12-16)
 

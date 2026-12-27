@@ -23,7 +23,7 @@ stop-strata-qwen38 >/dev/null 2>&1 || true
 stop-vllm-qwen4 >/dev/null 2>&1 || true
 
 run_layout() {
-  local label=$1 tp=$2 pp=$3 profile=$4 extra=$5 gpus=$6
+  local label=$1 tp=$2 pp=$3 profile=$4 extra=$5 gpus=$6 max_seqs=${7:-4}
   local out_json="$OUT/$label.json"
   local startlog="$OUT/$label-start.log"
   if [[ "${SKIP_EXISTING:-0}" == 1 && -s "$out_json" ]]; then
@@ -34,7 +34,7 @@ run_layout() {
   sleep 1
   env_args=(
     "GPU_DEVICES=$gpus" "TP_SIZE=$tp" "PP_SIZE=$pp" "PROFILE=$profile"
-    "MAX_MODEL_LEN=262144" "MAX_NUM_SEQS=4"
+    "MAX_MODEL_LEN=262144" "MAX_NUM_SEQS=$max_seqs"
     "SERVED_NAME=output-$MODE_LABEL-$label" "PORT=$PORT" "START_TIMEOUT=1800"
   )
   if [[ -n "$extra" ]]; then
@@ -84,8 +84,8 @@ else
 fi
 for layout in "${layouts[@]}"; do
   case "$layout" in
-    tp2pp1-dflash) run_layout tp2pp1-dflash 2 1 "$BASE_PROFILE" "" "0,1" ;;
-    tp2pp1-nospec) run_layout tp2pp1-nospec 2 1 "$BASE_PROFILE" "$NO_SPEC" "0,1" ;;
+    tp2pp1-dflash) run_layout tp2pp1-dflash 2 1 "$BASE_PROFILE" "" "0,1" 2 ;;
+    tp2pp1-nospec) run_layout tp2pp1-nospec 2 1 "$BASE_PROFILE" "$NO_SPEC" "0,1" 2 ;;
     tp4pp1-dcp2-dflash) run_layout tp4pp1-dcp2-dflash 4 1 "4xT10/qwen4-35b-a3b/nvfp4/dflash2-fp8kv-4x262K-text-image.env" "" "0,1,2,3" ;;
     tp4pp1-nospec) run_layout tp4pp1-nospec 4 1 "$BASE_PROFILE" "$NO_SPEC" "0,1,2,3" ;;
     tp2pp2-dflash) run_layout tp2pp2-dflash 2 2 "$BASE_PROFILE" "" "0,1,2,3" ;;

@@ -55,7 +55,11 @@ API. The `run-vllm-qwen4` and `bench-vllm-qwen4` defaults follow the move.
 Profiles live in `hosts/nixos-gpu-host/model-control/default.nix` under
 `profiles`. The UI and API render whatever is registered there. All profiles
 run under the default nvdriver 580.178.04 + `gpu_unlock` + 32 GiB BAR1
-all-pair P2P stack; see
+all-pair **PCIe** P2P stack; NVLink is inactive under nvdriver (only the
+stock 595 boot entries use the physical NVLink pairs). The vLLM runtime is
+the `weicj/vLLM-2080Ti-Definitive` fork/image (with the local Qwen4
+DFlash2-PP patch), and Strata uses the fork/image
+`ghcr.io/niko1221/strata:0.2.44-cuda13`; neither is stock vLLM/Strata. See
 [nvdriver-gpu-host.md](nvdriver-gpu-host.md) for the driver and
 boot-fallback configuration.
 
@@ -63,7 +67,7 @@ boot-fallback configuration.
 | --- | --- | --- | --- | --- | --- |
 | `qwen3.8-flash-next-nvfp4` | Qwen3.8-Flash-Next NVFP4 | Strata | `qwen3.8-flash-next-nvfp4-nvfp4` | 1M | Default. 128 GB NVFP4 pack, layer-split across all four RTX 2080 Ti cards (GPU 0-3), 1M YaRN, text only, one request at a time. Startup about 100–200 s. |
 | `qwen3.8-flash-next-nvfp4-vision` | Qwen3.8-Flash-Next NVFP4 Vision | Strata | `qwen3.8-flash-next-nvfp4-vision` | 1M | Same model and 4-GPU layer split with Strata's 0.9 GB vision encoder on the host CPU; separate data dir, no extra VRAM. Images take seconds to encode. |
-| `qwen4-35b-a3b-nvfp4-256k` | Qwen4-35B-A3B NVFP4 256K | vLLM | `qwen4-35b-a3b-nvfp4-256k` | 256K | Text + image, TP=4 × PP=1 with DCP2, DFlash2/7, FP8 KV, 8 concurrent sequences (~2.1M KV tokens). NVLink pairs 0-1/2-3, cross-pair traffic over the PCIe switch. |
+| `qwen4-35b-a3b-nvfp4-256k` | Qwen4-35B-A3B NVFP4 256K | vLLM | `qwen4-35b-a3b-nvfp4-256k` | 256K | Text + image, TP=4 × PP=1 with DCP2, DFlash2/7, FP8 KV, 8 concurrent sequences (~2.1M KV tokens). Under nvdriver: PCIe P2P all pairs through the PEX880xx switch (32 GiB BAR1), NVLink off; under stock 595: NVLink pairs 0-1/2-3 on, cross-pair PCIe P2P off. |
 | `qwen4-35b-a3b-nvfp4-500k` | Qwen4-35B-A3B NVFP4 500K | vLLM | `qwen4-35b-a3b-nvfp4-500k` | 500K | Same stack, 4 concurrent sequences at 524,288 tokens (~2.1M KV tokens). |
 | `qwen4-35b-a3b-nvfp4-1m` | Qwen4-35B-A3B NVFP4 1M | vLLM | `qwen4-35b-a3b-nvfp4-1m` | 1M | Same stack, 2 concurrent sequences at 1,048,576 tokens (~2.1M KV tokens). |
 | `qwen4-35b-a3b-unbound-nvfp4-256k` | Qwen4-35B-A3B Unbound NVFP4 256K | vLLM | `qwen4-35b-a3b-unbound-nvfp4-256k` | 256K | `nokeepai/Qwen4-35B-A3B-Unbound-NVFP4` v1.4, same TP=4 × PP=1 + DCP2 DFlash2 setup, 8 concurrent sequences. Sets `VLLM_SM75_PREFER_HUMMING=0` for the Marlin MoE path. |
