@@ -257,7 +257,7 @@
     strata = {
       kind = "strata";
       label = "Strata";
-      description = "Strata v0.2.32, upstream CUDA 13 container (Turing sm_75)";
+      description = "Strata v0.2.44, upstream CUDA 13 container (Turing sm_75)";
       start_command = ["/run/current-system/sw/bin/run-strata-qwen38"];
       stop_command = ["/run/current-system/sw/bin/stop-strata-qwen38"];
       health_url = "http://127.0.0.1:8080/health";

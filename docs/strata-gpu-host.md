@@ -1,8 +1,8 @@
 # Strata and Qwen3.8-Flash-Next on nixos-gpu-host
 
 `nixos-gpu-host` runs upstream [Strata](https://github.com/Niko1221/Strata)
-v0.2.32 with Qwen3.8-Flash-Next **NVFP4** on its two RTX 2080 Ti 22 GB cards at
-a 1M-token context. The host module is `hosts/nixos-gpu-host/strata/`; it
+v0.2.44 with Qwen3.8-Flash-Next **NVFP4** across all four RTX 2080 Ti 22 GB
+cards (layer-split; main GPU3, helpers GPU0-2) at a 1M-token context. The host module is `hosts/nixos-gpu-host/strata/`; it
 installs the `run-strata-qwen38` and `stop-strata-qwen38` wrappers. The runtime
 is Docker-based, like the vLLM module next to it, and is managed by
 `model-control` (`hosts/nixos-gpu-host/model-control/`). The control service
@@ -12,7 +12,7 @@ on port 8001; the wrappers remain available for recovery and standalone use.
 ## Why upstream, not a fork
 
 Turing support is in upstream Strata: it was added in v0.1.27 by
-[PR #87](https://github.com/Niko1221/Strata/pull/87), and the v0.2.32 `cuda13`
+[PR #87](https://github.com/Niko1221/Strata/pull/87), and the v0.2.44 `cuda13`
 engine package advertises `sm_75` among its architectures
 (`strata components engine --output json`). `docs/OLDER_GPUS.md` lists RTX 20
 as supported with the ready-made engine, with optional `STRATA_BF16_TC=1` and
@@ -20,7 +20,7 @@ as supported with the ready-made engine, with optional `STRATA_BF16_TC=1` and
 
 The Turing-specific fork [`sergqwer/strata-nvfp4`](https://github.com/sergqwer/strata-nvfp4)
 was evaluated, but is not needed for this deployment. It is based on upstream
-0.2.15 and requires a Linux source build; upstream v0.2.32 already runs the same
+0.2.15 and requires a Linux source build; upstream v0.2.44 already runs the same
 NVFP4 GPTQ pack on Turing cards (non-RTX 50 NVIDIA cards run NVFP4 at 8-bit
 precision), using the upstream image with no source build.
 
@@ -28,15 +28,15 @@ precision), using the upstream image with no source build.
 
 | Piece | Pin |
 | --- | --- |
-| Strata image | `ghcr.io/niko1221/strata:0.2.32-cuda13` |
-| Image digest | `sha256:fd373ddaab5b4714d2b2b7788bd1f1286a8147ffba366c911df8d128f1dfdc20` |
-| Strata engine | `0.1.81` (CUDA 13; archs `sm_75`, `sm_86`, `sm_89`, `sm_120`) |
+| Strata image | `ghcr.io/niko1221/strata:0.2.44-cuda13` |
+| Image digest | `sha256:c6a2b2c6eb7f17d853a7995134919591e33f4783f224986b9dd2ad866462cc47` |
+| Strata engine | `0.1.94` (CUDA 13; archs `sm_75`, `sm_86`, `sm_89`, `sm_120`) |
 | Model | `Maximilian228/Qwen3.8-Flash-Next-NVFP4-GPTQ-Strata` (NVFP4 GPTQ) |
 | Model revision (HF) | `640a1db97446ddd5e89d2b70ecd0297987192c93` |
-| Host GPU | 2× RTX 2080 Ti 22 GB (Turing, `sm_75`) |
+| Host GPU | 4× RTX 2080 Ti 22 GB (Turing, `sm_75`), two NVLink pairs + PCIe switch |
 | Model context | 1M tokens (YaRN factor 4; trained at 256K; Strata flags 1M as experimental) |
-| Runtime options | text profile `VISION=off`; vision profile `VISION=cpu`; `DRAFTING=off`, `PARALLEL=1`, MTP off |
-| Serving memory | ~85 GiB Docker memory at idle; ~21 GiB VRAM per GPU |
+| Runtime options | text profile `VISION=off`; vision profile `VISION=cpu`; `DRAFTING=off`, `PARALLEL=1`, MTP off; `GPU_ROLES=0=helper,1=helper,2=helper,3=main` |
+| Serving memory | ~85 GiB Docker memory at idle; ~20 GiB VRAM per GPU |
 
 The model is the ready-made NVFP4 pack that Strata installs for family
 `nvfp4`, model `NVFP4`. It is 128 GB and consists of 12 required files.
@@ -114,11 +114,10 @@ printf 'sha256 %s\n' 37f89b8ce5a3425932763257c40229ec02723ad2ab14b4bbfc26a486f47
 ### First-time setup (workaround for upstream MTP fetch)
 
 The initial installation was written directly by `setup.py`, not by the normal
-container entrypoint. Upstream v0.2.32's launcher only forwards `--mtp off` to
-setup for some families; for `family nvfp4` it omits the flag, so a fresh
-start with `DRAFTING=off` starts downloading the ~5 GB MTP draft layer anyway.
-The wrapper therefore refuses to start until `install/strata-nvfp4-nvfp4.json`
-exists.
+container entrypoint. Upstream v0.2.44's launcher was verified with this
+`family nvfp4` setup; the wrapper still refuses to start until
+`install/strata-nvfp4-nvfp4.json` exists, and the configs are regenerated with
+`--gpu-roles 0=helper,1=helper,2=helper,3=main` for the four-GPU host.
 
 `setup.py` must be run with the installer environment (`STRATA_CONTROL_INSTALL=1`
 and `STRATA_INSTALL_DIR=/data/install`), otherwise it tries to install Python
@@ -130,9 +129,10 @@ docker run --rm --device nvidia.com/gpu=all --ulimit memlock=-1:-1 --shm-size 2g
   -e PYTHONNOUSERSITE=1 \
   -v /home/tianyixia/models/strata-data:/data \
   --entrypoint /opt/strata/terminal/python/bin/python3 \
-  ghcr.io/niko1221/strata:0.2.32-cuda13 \
+  ghcr.io/niko1221/strata:0.2.44-cuda13 \
   /opt/strata/terminal/setup.py --yes --no-start --family nvfp4 --model NVFP4 \
   --context 1048576 --vision no --mtp off --drafter off --parallel 1 \
+  --gpu-roles 0=helper,1=helper,2=helper,3=main \
   --data-dir /data/Strata-data
 ```
 
@@ -153,7 +153,7 @@ KV cache, KV streaming, and no `--ple-io ram`. No MTP draft layer is fetched.
 Pull the image while the host gateway is `.2`:
 
 ```bash
-docker pull ghcr.io/niko1221/strata:0.2.32-cuda13
+docker pull ghcr.io/niko1221/strata:0.2.44-cuda13
 ```
 
 The image is 6.05 GB on disk. Docker gets both GPUs through the NixOS NVIDIA
@@ -180,8 +180,9 @@ reboot start only the runtime you want, then restart it with
 `run-strata-qwen38` or `run-vllm-qwen4`.
 
 The wrapper launches with `FAMILY=nvfp4`, `MODEL=NVFP4`,
-`VISION=${STRATA_VISION:-off}`, `DRAFTING=off`, `CONTEXT=1m`, `PARALLEL=1`, and
-`STRATA_PLE_AUTO_RAM=0`. The last variable makes the engine read the 51.2 GB
+`VISION=${STRATA_VISION:-off}`, `DRAFTING=off`, `CONTEXT=1m`, `PARALLEL=1`,
+`GPU_ROLES=0=helper,1=helper,2=helper,3=main`, and `STRATA_PLE_AUTO_RAM=0`.
+The last variable makes the engine read the 51.2 GB
 PLE table directly instead of letting the residency policy lock it in RAM and
 later release it when the expert arena needs the memory. Before starting the
 container the wrapper syncs and drops the Linux page cache when it has root or
@@ -189,9 +190,10 @@ passwordless sudo; a previous run leaves model pages cached, and with only
 about 50 GiB available then, the 63 GiB expert arena stalled for minutes during
 allocation. With clean caches the wrapper load took about 90 seconds (the
 first successful load without the cache drop took about 150 seconds). On this
-host Strata splits layers 0–23 on GPU 0 and 24–47 on GPU 1 and streams the KV
-cache with `--kv-resident 32768`. While serving, Docker uses about 85 GiB of
-host memory and each GPU uses about 21 GiB of VRAM; after a 30K-token request
+host Strata splits the layers automatically across GPUs 0–3, with GPU3 as the
+main GPU and GPUs 0–2 as helpers, and streams the KV cache with
+`--kv-resident 32768`. While serving, Docker uses about 85 GiB of
+host memory and each GPU uses about 20 GiB of VRAM; after a 30K-token request
 the container's memory figure rose to about 99 GiB while the host still had
 about 36 GiB available.
 
@@ -205,7 +207,7 @@ and vision run configs do not overwrite each other. The model files in that
 directory are hardlinks to the same files (no extra disk space); the only new
 payload is the 0.9 GB `mmproj-Qwen3.8-Flash-Next-BF16.gguf` encoder.
 
-The vision config was generated with setup once:
+The vision config was regenerated for the four-GPU configuration:
 
 ```bash
 docker run --rm --device nvidia.com/gpu=all --ulimit memlock=-1:-1 --shm-size 2g \
@@ -213,13 +215,16 @@ docker run --rm --device nvidia.com/gpu=all --ulimit memlock=-1:-1 --shm-size 2g
   -e PYTHONNOUSERSITE=1 \
   -v /home/tianyixia/models/strata-vision-data:/data \
   --entrypoint /opt/strata/terminal/python/bin/python3 \
-  ghcr.io/niko1221/strata:0.2.32-cuda13 \
+  ghcr.io/niko1221/strata:0.2.44-cuda13 \
   /opt/strata/terminal/setup.py --yes --no-start --family nvfp4 --model NVFP4 \
   --context 1048576 --vision cpu --mtp off --drafter off --parallel 1 \
+  --gpu-roles 0=helper,1=helper,2=helper,3=main \
   --data-dir /data/Strata-data
 ```
 
-This writes `install/strata-nvfp4-nvfp4.json` with a `vision` section
+This writes `install/strata-nvfp4-nvfp4.json` with the four-GPU layer split
+(`gpu: [0,1,2,3]`, `gpu_roles: {0: helper, 1: helper, 2: helper, 3: main}`)
+and a `vision` section
 (`gpu: false`, `max_tokens: 300`, `threads: 16`) and appends `--vision` to the
 engine arguments. The wrapper selects it through profile env:
 `STRATA_VISION=cpu` and `STRATA_DATA_DIR=/home/tianyixia/models/strata-vision-data`.
@@ -277,7 +282,14 @@ port 8080 directly. `model-control` probes this runtime at
 container logs in the control panel. The old vLLM control URL redirects to
 `/private/model-control/`.
 
-## Benchmark
+## Historical 2-GPU benchmark (2026-12-16)
+
+The table below was measured on the earlier 2-GPU configuration; the
+2026-12-27 upgrade regenerated both run configs for a four-GPU layer split
+(main GPU3, helpers GPU0-2). Both the text and vision profiles were verified
+to load with ~20 GiB VRAM on each GPU through model-control; the vision
+profile answered a red-circle test image through the unified API. Re-run the
+table after validating the new four-GPU tuning.
 
 Measured on 2026-12-16 against the running NVFP4 container with `PARALLEL=1`,
 `temperature: 0`, non-streaming `/v1/chat/completions`, and values reported by

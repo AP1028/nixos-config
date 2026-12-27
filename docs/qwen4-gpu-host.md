@@ -1,7 +1,9 @@
 # Qwen4-35B-A3B on nixos-gpu-host
 
-`nixos-gpu-host` is the bare-metal GPU host (2× RTX 2080 Ti 22 GB, Turing
-`10de:1e04`, NVLink). This runbook covers the two host modules added for it:
+`nixos-gpu-host` is the bare-metal GPU host (4× RTX 2080 Ti 22 GB, Turing
+`10de:1e04`; GPU0-GPU1 and GPU2-GPU3 are NVLink pairs, and both pairs hang
+off an external Broadcom PEX880xx PCIe switch). This runbook covers the two
+host modules added for it:
 
 - `hosts/nixos-gpu-host/gpu-unlock/` — the upstream `gpu-unlock` kernel module
   and extracted NVIDIA 610.43.03 firmware, loaded from initramfs before the
@@ -21,8 +23,8 @@ remain available for recovery and standalone use.
 | Piece | Pin |
 | --- | --- |
 | `gpu-unlock-src` | [`RakkiPoni` fork of `zagitta/gpu-unlock`, PR #294 head `326ba8f2`](https://github.com/Zagitta/gpu-unlock/pull/294) |
-| `vllm-2080ti-src` | `weicj/vLLM-2080Ti-Definitive` `e2682f08` (`v0.3.5-post8`) |
-| vLLM image | `ghcr.io/weicj/vllm-2080ti-definitive:v0.3.5-post8` |
+| `vllm-2080ti-src` | `weicj/vLLM-2080Ti-Definitive` `fb4c151` (`v0.3.7-post3`) |
+| vLLM image | `ghcr.io/weicj/vllm-2080ti-definitive:v0.3.7-post3` |
 | NVIDIA firmware | 610.43.03, extracted from the official `.run`/kernel source tarballs by `gpu-unlock/firmware.nix` |
 | Kernel | 6.18.67, NVIDIA driver 595.112.07, CUDA 13.2 compatible |
 
@@ -147,9 +149,9 @@ HF_ENDPOINT=https://hf-mirror.com HF_HUB_DISABLE_XET=1 \
 On this host the Xet path reported no progress for several minutes while the
 HTTP fallback finished the 790 MB file in under four minutes.
 
-### Unbound NVFP4 profile
+### Unbound NVFP4 profiles
 
-The model-control profile `qwen4-35b-a3b-unbound-nvfp4` serves
+The model-control profiles `qwen4-35b-a3b-unbound-nvfp4-{256k,500k,1m}` serve
 `nokeepai/Qwen4-35B-A3B-Unbound-NVFP4` v1.4 from
 `/home/tianyixia/models/Qwen4-35B-A3B-Unbound-NVFP4` (11 shards,
 46,924,801,454 bytes; `sha256sum -c SHA256SUMS.txt` passed). It reuses the
@@ -157,8 +159,12 @@ stock Qwen4 ModelOpt NVFP4 layout and the DFlash2 draft. Select it through the
 control panel, or a standalone run can override:
 
 ```bash
+GPU_DEVICES=0,1,2,3 \
+TP_SIZE=4 PP_SIZE=1 \
+PROFILE=4xT10/qwen4-35b-a3b/nvfp4/dflash2-fp8kv-4x262K-text-image.env \
+MAX_MODEL_LEN=262144 MAX_NUM_SEQS=8 \
 MODEL_DIR=/home/tianyixia/models/Qwen4-35B-A3B-Unbound-NVFP4 \
-SERVED_NAME=qwen4-35b-a3b-unbound-nvfp4 \
+SERVED_NAME=qwen4-35b-a3b-unbound-nvfp4-256k \
 VLLM_SM75_PREFER_HUMMING=0 \
 run-vllm-qwen4
 ```
@@ -176,30 +182,32 @@ auto tool calls; DFlash2 stays enabled.
 ## Docker image
 
 ```bash
-docker pull ghcr.io/weicj/vllm-2080ti-definitive:v0.3.5-post8
+docker pull ghcr.io/weicj/vllm-2080ti-definitive:v0.3.7-post3
 ```
 
-The image is ~10 GB compressed (~50 layers); the pulled digest is
-`sha256:17cfa8b05e53894943d7bec549c628661cf3faf3ba374a946149c88035568dbc`.
-`v0.3.5-post8` is the latest verified image while upstream's `v0.3.6` tag is
-incomplete: its Qwen4 legacy runtime patches do not apply to the new vLLM
-0.36.0rc1.dev217 baseline and no `v0.3.6` GHCR image has been published
-(upstream issue #315; the NemoChonk-only default build fix is PR #316).
-Post8 includes the Qwen4 prefix-cache state fix across reply block boundaries
-(#310) and the SM75 Humming NVFP4 gate/up overflow fix (#311/#312); upstream
-issue #296 for the Qwen4 loop-on-repeated-prefix case remains open.
-NixOS exposes both GPUs through
+`v0.3.7-post3` (image `ghcr.io/weicj/vllm-2080ti-definitive:v0.3.7-post3`,
+pinned source `fb4c151`) is the current verified image. It keeps the Qwen4
+NVFP4/DFlash2/FP8 KV route and includes the newer upstream launcher/runtime
+updates, including the concurrent prefill scheduling in this release line.
+The Nix module builds the pinned launcher source with
+`hosts/nixos-gpu-host/vllm/launcher-p2p.patch`; the patch stops the
+all-or-nothing peer check from setting `NCCL_P2P_DISABLE=1` and disabling
+custom all-reduce when only the cross-pair PCIe switch links lack P2P. NCCL
+keeps P2P on the two NVLink pairs and falls back to shared memory for
+cross-pair traffic instead of losing NVLink as well.
+NixOS exposes all four GPUs through
 the generated NVIDIA CDI spec (`/var/run/cdi/nvidia-container-toolkit.json`);
-`vllm-docker` translates the launcher's `--gpus "device=<uuid>,<uuid>"` into
+`vllm-docker` translates the launcher's `--gpus "device=<uuid>,..."` into
 CDI `--device nvidia.com/gpu=<uuid>` arguments. The `tianyixia` user is in the
 `docker` group.
 
 ## Run
 
 Defaults are in `run-vllm-qwen4`: target/draft checkpoint paths, profile
-`2x2080Ti/qwen4-35b-a3b/nvfp4/dflash2-fp8kv-1x1M-text-image.env`, `MODE=fast`,
-`TP_SIZE=2`, `PP_SIZE=1`, internal port 9001, `SERVICE_SCOPE=lan`,
-`SERVED_NAME=qwen4-35b-a3b-nvfp4`, `HF_ENDPOINT=https://hf-mirror.com`,
+`4xT10/qwen4-35b-a3b/nvfp4/dflash2-fp8kv-1x1M-text-image.env`, `MODE=fast`,
+`GPU_DEVICES=0,1,2,3`, `TP_SIZE=4`, `PP_SIZE=1`, internal port 9001,
+`SERVICE_SCOPE=lan`, `SERVED_NAME=qwen4-35b-a3b-nvfp4`,
+`HF_ENDPOINT=https://hf-mirror.com`,
 `ENABLE_AUTO_TOOL_CHOICE=1`, and `TOOL_CALL_PARSER=qwen4`. The tool-calling
 defaults are required by OpenAI-compatible clients such as DSH, which send
 `tool_choice: "auto"`; without both flags vLLM returns HTTP 400
@@ -207,20 +215,33 @@ defaults are required by OpenAI-compatible clients such as DSH, which send
 The launcher also enables strict tool-output constraints automatically when
 auto tool choice is enabled.
 The profile sets the Qwen4 MoE NVFP4 route, FP8 KV cache, 1M context, 64K–1M
-image preprocessing, and DFlash2 speculative decoding (7 tokens).
+image preprocessing, and DFlash2 speculative decoding (7 tokens). TP=4 runs
+with `DECODE_CONTEXT_PARALLEL_SIZE=2` (DCP2), so the 22 GB cards expose about
+2.4M KV tokens for the 8/4/2-sequence profiles at 256K/500K/1M.
 
-### MoE scaling profile
+### 4-GPU long-context / MoE scaling profiles
 
-The model-control profile `qwen4-35b-a3b-moe-scaling` runs the same
-Qwen4-35B-A3B NVFP4 checkpoint and DFlash2 draft, but overrides the 1x1M
-profile with `MAX_NUM_SEQS=10 MAX_MODEL_LEN=8192` so multiple streams can
-share the GPU. The launcher KV check requires 10 x 8192 = 81,920 tokens; this
-host measured 90,468 KV tokens available with the scaling configuration.
-That is the verified ceiling for 8K context here: 16x16K leaves 159,984 tokens
-(under 16 x 16,384), 32x8K leaves 88,687 tokens, and 64x8K fails CUDA graph
-capture. The 1M context profile remains single-stream (`MAX_NUM_SEQS=1`);
-1M context and multi-stream are mutually exclusive on this 2x2080Ti budget.
-Use the scaling profile only for short/multi-stream experiments.
+The six 4-GPU serving profiles in `model-control` are:
+
+| Profile | Context | MAX_NUM_SEQS | Required KV tokens | DCP2 profile |
+| --- | ---: | ---: | ---: | --- |
+| `qwen4-35b-a3b-nvfp4-256k` | 262,144 | 8 | 2,097,152 | `4x262K` |
+| `qwen4-35b-a3b-nvfp4-500k` | 524,288 | 4 | 2,097,152 | `2x524K` |
+| `qwen4-35b-a3b-nvfp4-1m` | 1,048,576 | 2 | 2,097,152 | `1x1M` |
+| `qwen4-35b-a3b-unbound-nvfp4-{256k,500k,1m}` | same | same | same | same |
+
+The base and Unbound variants share the same layout;
+`VLLM_SM75_PREFER_HUMMING=0` selects Marlin for Unbound. Qwen4 DFlash2 is
+only accepted by vLLM with PP=1, so TP2×PP2 is not usable for Qwen4 with this
+draft model; TP4×PP1 with DCP2 is both supported and fits the 8/4/2-sequence
+KV budget (measured ~2.4M KV tokens at 256K/8).
+
+The research profile `qwen4-35b-a3b-moe-scaling` remains on the original
+2-GPU layout (GPUs 0,1): same Qwen4-35B-A3B NVFP4 checkpoint and DFlash2
+draft, overridden to `MAX_NUM_SEQS=10 MAX_MODEL_LEN=8192`. The launcher KV
+check requires 10 x 8192 = 81,920 tokens; this host measured 90,468 KV tokens
+available in that 2-GPU configuration. `qwen4-35b-a3b-capture` also remains
+on GPUs 0,1 for teacher top-k capture.
 
 Preview the effective route without starting:
 
@@ -283,13 +304,74 @@ prefill/decode tok/s. Raw JSON records are written to
 bench-vllm-qwen4
 ```
 
-### Results
+### 4-GPU results (2026-12-27)
+
+Measured through model-control on `nixos-gpu-host` with `v0.3.7-post3`,
+TP4 × PP1 + DCP2, DFlash2/7, FP8 KV, and the launcher P2P patch. At 256K/8 the
+engine allocated **2,404,886 KV tokens** and reported `9.17x` concurrency for
+262,144-token requests.
+
+All three base profiles started successfully through model-control:
+
+| Profile | Requested concurrency / context | Engine KV tokens | Reported max concurrency |
+| --- | --- | ---: | ---: |
+| 256K | 8 × 262,144 | 2,404,886 | 9.17x |
+| 500K | 4 × 524,288 | 2,844,500 | 5.43x |
+| 1M | 2 × 1,048,576 | 3,183,251 | 3.04x |
+
+| Profile / workload | Prefill (tok/s) | Decode (tok/s) |
+| --- | ---: | ---: |
+| 256K, 4K/128 mean (3 samples) | 2090.11 | 284.80 |
+| 256K, 4K/128 median | 2091.05 | 290.64 |
+| 256K, 32K/512 | 2058.79 | 289.50 |
+| 256K, C8 concurrent 128/2048 (aggregate) | 1362.91 | 604.17 |
+
+The C8 run used `--concurrency 8 --prompt-tokens 128 --gen-tokens 2048`
+through the same helper (`prefill_tok_s 1362.91`, aggregate `decode_tok_s
+604.17`, 16,127 decode tokens over 26.69 s).
+
+The Unbound 256K/8 profile also started successfully with TP4 × PP1 + DCP2
+(`GPU KV cache size: 2,382,091 tokens, 9.09x`), the Marlin MoE backend and
+DFlash2 enabled, and answered a smoke completion with `UNBOUND4 OK`.
+
+### 4-GPU topology and communication measurements
+
+The four cards sit behind a Broadcom PEX880xx Gen4 PCIe switch whose upstream
+link to the AMD root complex negotiates at PCIe 3.0 x16 (8 GT/s x16). CUDA
+P2P works only within the two NVLink pairs (0-1 and 2-3); every cross-pair
+pair reports `CNS` and `torch.cuda.can_device_access_peer` is false. Measured
+on 2026-12-27:
+
+| Path | Measured throughput |
+| --- | ---: |
+| NVLink pair D2D copy 0↔1 / 2↔3 | 46.8–46.9 GB/s |
+| NVLink pair NCCL all-reduce (2 ranks, 64 MB) | 35.3 GB/s payload/bus |
+| Single GPU D2H | 13.1 GB/s |
+| Single GPU H2D | 12.5–12.6 GB/s |
+| 4-GPU concurrent H2D aggregate | 13.6–14.8 GB/s (shared x16 Gen3 uplink) |
+| Cross-pair direct GPU-to-GPU copy (0→2, staged) | 5.7 GB/s |
+| Cross-pair host-staged copy, single pair | 6.4 GB/s effective |
+| Cross-pair NCCL all-reduce (0,2; SHM) | 1.45 GB/s payload |
+| 4-rank NCCL all-reduce (64 MB) | 1.30 GB/s payload, 1.95 GB/s bus |
+
+Concurrent D2H across pairs also showed severe contention (about 1–1.5 GB/s
+per GPU, ~3–4 GB/s aggregate), while H2D aggregated near the x16 Gen3
+ceiling. The cross-pair NCCL result is the relevant GPU-to-GPU limit here:
+the switch's shared uplink is the upper bound, and in practice SHM-staged
+cross-pair all-reduce is far below it. TP4 puts cross-pair all-reduce on the
+critical path every layer (prefill ~2.1K tok/s vs ~4.3K tok/s for TP2×PP2's
+prefill with no speculation), but TP2×PP2 cannot use Qwen4 DFlash2 in this
+vLLM version (PP must be 1). Multi-stream traffic will increasingly contend
+on this shared cross-pair path; decode at C8 was still ~604 tok/s aggregate.
+
+### Historical 2-GPU baseline (2026-12-16)
 
 Measured 2026-12-16 on `nixos-gpu-host` with `MODE=fast`, TP2, DFlash2/7, FP8 KV
 and a 1,048,576-token configured context. The service reached `START OK`, the
 startup smoke request returned `OK`, and `/health` returned 200. The engine
 allocated 1,117,920 KV-cache tokens (1.07× the 1M maximum-context concurrency)
-and reported `max_model_len: 1048576` for `qwen4-35b-a3b-nvfp4`.
+and reported `max_model_len: 1048576` for the old `qwen4-35b-a3b-nvfp4`
+profile (now split into the 4-GPU `-256k/500k/1m` profiles).
 
 | Workload | Prefill (tok/s) | Decode (tok/s) |
 | --- | ---: | ---: |

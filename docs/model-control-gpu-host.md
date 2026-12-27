@@ -57,16 +57,24 @@ Profiles live in `hosts/nixos-gpu-host/model-control/default.nix` under
 
 | Profile id | Display name | Runtime | Served model name | Context | Notes |
 | --- | --- | --- | --- | --- | --- |
-| `qwen3.8-flash-next-nvfp4` | Qwen3.8-Flash-Next NVFP4 | Strata | `qwen3.8-flash-next-nvfp4-nvfp4` | 1M | Default. 128 GB NVFP4 pack, 1M YaRN, text only, one request at a time. Startup about 100–150 s. |
-| `qwen3.8-flash-next-nvfp4-vision` | Qwen3.8-Flash-Next NVFP4 Vision | Strata | `qwen3.8-flash-next-nvfp4-vision` | 1M | Same model with Strata's 0.9 GB vision encoder on the host CPU; separate data dir, no extra VRAM. Images take seconds to encode. |
-| `qwen4-35b-a3b-nvfp4` | Qwen4-35B-A3B NVFP4 | vLLM | `qwen4-35b-a3b-nvfp4` | 1M | Text + image, TP=2, DFlash2/7, FP8 KV. Startup can take several minutes. |
-| `qwen4-35b-a3b-moe-scaling` | Qwen4-35B-A3B MoE Scaling | vLLM | `qwen4-35b-a3b-moe-scaling` | 8K | Same 1M Qwen4 checkpoint and DFlash2/FP8 KV setup, overridden to `MAX_NUM_SEQS=10 MAX_MODEL_LEN=8192` for multi-stream throughput/MoE scaling experiments. Uses `SERVED_NAME` so the public model name is `qwen4-35b-a3b-moe-scaling`. |
-| `qwen4-35b-a3b-unbound-nvfp4` | Qwen4-35B-A3B Unbound NVFP4 | vLLM | `qwen4-35b-a3b-unbound-nvfp4` | 1M | `nokeepai/Qwen4-35B-A3B-Unbound-NVFP4` v1.4, same ModelOpt NVFP4 layout and DFlash2 draft. Selected with `MODEL_DIR`/`SERVED_NAME` overrides; sets `VLLM_SM75_PREFER_HUMMING=0` so the launcher uses Marlin instead of the Turing Humming MoE path. |
+| `qwen3.8-flash-next-nvfp4` | Qwen3.8-Flash-Next NVFP4 | Strata | `qwen3.8-flash-next-nvfp4-nvfp4` | 1M | Default. 128 GB NVFP4 pack, layer-split across all four RTX 2080 Ti cards (GPU 0-3), 1M YaRN, text only, one request at a time. Startup about 100–200 s. |
+| `qwen3.8-flash-next-nvfp4-vision` | Qwen3.8-Flash-Next NVFP4 Vision | Strata | `qwen3.8-flash-next-nvfp4-vision` | 1M | Same model and 4-GPU layer split with Strata's 0.9 GB vision encoder on the host CPU; separate data dir, no extra VRAM. Images take seconds to encode. |
+| `qwen4-35b-a3b-nvfp4-256k` | Qwen4-35B-A3B NVFP4 256K | vLLM | `qwen4-35b-a3b-nvfp4-256k` | 256K | Text + image, TP=4 × PP=1 with DCP2, DFlash2/7, FP8 KV, 8 concurrent sequences (~2.1M KV tokens). NVLink pairs 0-1/2-3, cross-pair traffic over the PCIe switch. |
+| `qwen4-35b-a3b-nvfp4-500k` | Qwen4-35B-A3B NVFP4 500K | vLLM | `qwen4-35b-a3b-nvfp4-500k` | 500K | Same stack, 4 concurrent sequences at 524,288 tokens (~2.1M KV tokens). |
+| `qwen4-35b-a3b-nvfp4-1m` | Qwen4-35B-A3B NVFP4 1M | vLLM | `qwen4-35b-a3b-nvfp4-1m` | 1M | Same stack, 2 concurrent sequences at 1,048,576 tokens (~2.1M KV tokens). |
+| `qwen4-35b-a3b-unbound-nvfp4-256k` | Qwen4-35B-A3B Unbound NVFP4 256K | vLLM | `qwen4-35b-a3b-unbound-nvfp4-256k` | 256K | `nokeepai/Qwen4-35B-A3B-Unbound-NVFP4` v1.4, same TP=4 × PP=1 + DCP2 DFlash2 setup, 8 concurrent sequences. Sets `VLLM_SM75_PREFER_HUMMING=0` for the Marlin MoE path. |
+| `qwen4-35b-a3b-unbound-nvfp4-500k` | Qwen4-35B-A3B Unbound NVFP4 500K | vLLM | `qwen4-35b-a3b-unbound-nvfp4-500k` | 500K | Same Unbound stack, 4 concurrent sequences at 524,288 tokens. |
+| `qwen4-35b-a3b-unbound-nvfp4-1m` | Qwen4-35B-A3B Unbound NVFP4 1M | vLLM | `qwen4-35b-a3b-unbound-nvfp4-1m` | 1M | Same Unbound stack, 2 concurrent sequences at 1,048,576 tokens. |
+| `qwen4-35b-a3b-moe-scaling` | Qwen4-35B-A3B MoE Scaling | vLLM | `qwen4-35b-a3b-moe-scaling` | 8K | Research profile kept on the original 2-GPU layout (GPU 0,1): same Qwen4 checkpoint and DFlash2/FP8 KV, `MAX_NUM_SEQS=10 MAX_MODEL_LEN=8192`. |
+| `qwen4-35b-a3b-capture` | Qwen4-35B-A3B Top-K Capture | vLLM | `qwen4-35b-a3b-capture` | 8K | Research profile kept on GPU 0,1 for `capture_teacher.py` (`MAX_NUM_SEQS=1`, `MAX_BATCHED_TOKENS=320`, eager mode, no speculation). |
 
 Each profile lists `capabilities` which the UI displays as chips. Other
 runtime-specific values can be passed through the optional `env` map; the
-vLLM profiles use it to set `PORT=9001` (and `SERVED_NAME`, `MAX_NUM_SEQS`/`MAX_MODEL_LEN` for the MoE scaling profile, plus `MODEL_DIR`/`SERVED_NAME` and
-`VLLM_SM75_PREFER_HUMMING=0` for Unbound), while the vision Strata profile sets `STRATA_VISION=cpu` and
+4-GPU vLLM profiles set `PORT=9001`, `GPU_DEVICES=0,1,2,3`, `TP_SIZE=4`,
+`PP_SIZE=1`, the matching `4xT10/qwen4-35b-a3b/...` DCP2 profile and
+`MAX_NUM_SEQS`/`MAX_MODEL_LEN` (8/4/2 at 256K/500K/1M); the Unbound profiles
+add `MODEL_DIR` and `VLLM_SM75_PREFER_HUMMING=0`. The two research profiles
+stay on GPUs 0,1 with `TP_SIZE=2`, `PP_SIZE=1`. The vision Strata profile sets `STRATA_VISION=cpu` and
 `STRATA_DATA_DIR`. A profile can also set `backend_model` to expose a public
 `served_name` that differs from the backend's internal model name; the proxy
 rewrites JSON `model` fields to it after validation. The vision profile uses
@@ -144,8 +152,8 @@ curl -sS -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
   -d '{"model":"qwen3.8-flash-next-nvfp4-nvfp4","messages":[{"role":"user","content":"Say hello."}],"max_tokens":64}'
 ```
 
-`/api/v1/models` returns both configured names (for example
-`qwen3.8-flash-next-nvfp4-nvfp4` and `qwen4-35b-a3b-nvfp4`); send the id
+`/api/v1/models` returns all configured names (for example
+`qwen3.8-flash-next-nvfp4-nvfp4` and `qwen4-35b-a3b-nvfp4-256k`); send the id
 marked active. After switching profiles in the control panel, use the newly
 active id — requests for the other id return HTTP 400 `model_not_running`.
 
@@ -175,13 +183,13 @@ API** and use:
 | Base URL | `https://homeserver040322.ddns.net:18081/api/v1` |
 | API key | the key in `/var/lib/vllm-api-key` on `nixos-webapp-vm` |
 
-“Fetch available models” calls `GET /api/v1/models` and shows all four
+“Fetch available models” calls `GET /api/v1/models` and shows all
 configured ids with an `active` marker. Add the id that is currently active,
 for example `qwen3.8-flash-next-nvfp4-nvfp4`; when the control panel switches
 profiles, switch the selected id in the client to the newly active id.
 Requests naming the inactive id fail with HTTP 400 `model_not_running`.
 Current limitations: the default Strata profile is text-only; the Strata
-vision profile and both Qwen4 profiles accept text and images. All profiles
+vision profile and all Qwen4 profiles accept text and images. All profiles
 advertise a context window of `1048576` and max output `65536` (the endpoints
 accept up to `1048568`). DSH runs
 on Electron/Node, which does not consult the system CA store by default; on
