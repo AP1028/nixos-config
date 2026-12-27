@@ -32,6 +32,10 @@ input updates, start with the [root README](../README.md).
 - [Model Control on nixos-gpu-host](model-control-gpu-host.md) — universal
   model-control web UI and unified OpenAI-compatible API fronting vLLM and
   Strata, including profile/runtime extension notes.
+- [nvdriver, CUDA P2P, and driver benchmarks on nixos-gpu-host](nvdriver-gpu-host.md) —
+  nvdriver 580.178.04 + gpu_unlock stack, 32 GiB BAR1 resize, all-pair PCIe
+  P2P through the PEX880xx switch, stock systemd-boot fallback, and the
+  mode A–E vLLM/Strata benchmark results.
 - [External TLS on nixos-webapp-vm](webapp-external-tls.md) — stable
   self-signed certificate/key pair, HSTS behavior, renewal, and verification.
 

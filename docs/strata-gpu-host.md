@@ -8,6 +8,8 @@ is Docker-based, like the vLLM module next to it, and is managed by
 `model-control` (`hosts/nixos-gpu-host/model-control/`). The control service
 auto-starts the desired profile at boot and fronts it behind the unified API
 on port 8001; the wrappers remain available for recovery and standalone use.
+The current default driver is nvdriver 580.178.04 + `gpu_unlock` + a 32 GiB
+BAR1 layout (see [nvdriver-gpu-host.md](nvdriver-gpu-host.md)).
 
 ## Why upstream, not a fork
 
@@ -282,14 +284,38 @@ port 8080 directly. `model-control` probes this runtime at
 container logs in the control panel. The old vLLM control URL redirects to
 `/private/model-control/`.
 
+## 4-GPU benchmark (2026-12-27)
+
+Measured with `strata_bench.py` (3× 4K/128 with unique cold prompts and one
+32K/512 request) against the 4-GPU text profile (`PARALLEL=1`,
+`VISION=off`, 1M context, layer split main GPU3 + helpers GPU0-2) on
+v0.2.44-cuda13. Results are tok/s; mode E is the current default
+nvdriver 580.178.04 + `gpu_unlock` + 32 GiB BAR1 all-pair P2P stack. The full
+mode definitions and vLLM comparisons are in
+[nvdriver-gpu-host.md](nvdriver-gpu-host.md).
+
+| Mode | 4K/128 prefill mean (median) | 4K/128 decode mean (median) | 32K/512 prefill / decode |
+| --- | ---: | ---: | ---: |
+| A stock 595 + unlock | 883.77 (887.1) | 66.67 (70.2) | 2587.6 / 50.9 |
+| B stock 595, no unlock | 831.47 (832.6) | 55.60 (56.3) | 2405.2 / 65.8 |
+| C nvdriver, P2P off | 912.37 (911.9) | 60.13 (57.8) | 2760.7 / 50.9 |
+| D nvdriver, no unlock, P2P off | 851.00 (849.3) | 58.87 (53.1) | 2524.5 / 51.2 |
+| E nvdriver + unlock + P2P | **909.33 (907.7)** | **63.07 (66.9)** | **2760.2 / 51.1** |
+
+Strata's layer-split pipeline is not all-to-all-communication bound like TP4
+vLLM: enabling P2P brings Strata from mode C to roughly stock-A performance
+(4K decode mean 63.1 vs 60.1, median 66.9 vs 57.8; 32K prefill/decode
+essentially unchanged). The 4-GPU configuration is still required to fit the
+1M-context model across four 22 GB cards (~20 GiB VRAM per card).
+
 ## Historical 2-GPU benchmark (2026-12-16)
 
 The table below was measured on the earlier 2-GPU configuration; the
 2026-12-27 upgrade regenerated both run configs for a four-GPU layer split
 (main GPU3, helpers GPU0-2). Both the text and vision profiles were verified
 to load with ~20 GiB VRAM on each GPU through model-control; the vision
-profile answered a red-circle test image through the unified API. Re-run the
-table after validating the new four-GPU tuning.
+profile answered a red-circle test image through the unified API. The
+current four-GPU benchmark is in the section above.
 
 Measured on 2026-12-16 against the running NVFP4 container with `PARALLEL=1`,
 `temperature: 0`, non-streaming `/v1/chat/completions`, and values reported by

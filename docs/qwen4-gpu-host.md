@@ -2,8 +2,12 @@
 
 `nixos-gpu-host` is the bare-metal GPU host (4× RTX 2080 Ti 22 GB, Turing
 `10de:1e04`; GPU0-GPU1 and GPU2-GPU3 are NVLink pairs, and both pairs hang
-off an external Broadcom PEX880xx PCIe switch). This runbook covers the two
-host modules added for it:
+off an external Broadcom PEX880xx PCIe switch). The current runtime driver is
+nvdriver 580.178.04 (`nvidia_rs.ko`) with `gpu_unlock` and a boot-time 32 GiB
+BAR1 layout that enables CUDA P2P on every pair through the switch; see
+[nvdriver, CUDA P2P, and driver benchmarks](nvdriver-gpu-host.md) for the
+driver, BAR1, boot-fallback, and mode A–E benchmark details. This runbook covers
+the two host modules added for the original vLLM deployment:
 
 - `hosts/nixos-gpu-host/gpu-unlock/` — the upstream `gpu-unlock` kernel module
   and extracted NVIDIA 610.43.03 firmware, loaded from initramfs before the
@@ -26,7 +30,7 @@ remain available for recovery and standalone use.
 | `vllm-2080ti-src` | `weicj/vLLM-2080Ti-Definitive` `fb4c151` (`v0.3.7-post3`) |
 | vLLM image | `ghcr.io/weicj/vllm-2080ti-definitive:v0.3.7-post3` |
 | NVIDIA firmware | 610.43.03, extracted from the official `.run`/kernel source tarballs by `gpu-unlock/firmware.nix` |
-| Kernel | 6.18.67, NVIDIA driver 595.112.07, CUDA 13.2 compatible |
+| Kernel/driver | 6.18.67, nvdriver 580.178.04 userspace (default); stock NVIDIA 595.112.07 fallback entry; CUDA 13.2 compatible |
 
 ### Why the gpu-unlock pin is not `main`
 
@@ -192,9 +196,11 @@ updates, including the concurrent prefill scheduling in this release line.
 The Nix module builds the pinned launcher source with
 `hosts/nixos-gpu-host/vllm/launcher-p2p.patch`; the patch stops the
 all-or-nothing peer check from setting `NCCL_P2P_DISABLE=1` and disabling
-custom all-reduce when only the cross-pair PCIe switch links lack P2P. NCCL
-keeps P2P on the two NVLink pairs and falls back to shared memory for
-cross-pair traffic instead of losing NVLink as well.
+custom all-reduce when only the cross-pair PCIe switch links lack P2P. Under
+the stock 595 fallback NCCL keeps P2P on the two NVLink pairs and falls back
+to shared memory for cross-pair traffic; under the default nvdriver + 32 GiB
+BAR1 configuration every pair has P2P and the same launcher uses it for all
+collectives (see [nvdriver-gpu-host.md](nvdriver-gpu-host.md)).
 NixOS exposes all four GPUs through
 the generated NVIDIA CDI spec (`/var/run/cdi/nvidia-container-toolkit.json`);
 `vllm-docker` translates the launcher's `--gpus "device=<uuid>,..."` into
@@ -306,41 +312,54 @@ bench-vllm-qwen4
 
 ### 4-GPU results (2026-12-27)
 
-Measured through model-control on `nixos-gpu-host` with `v0.3.7-post3`,
-TP4 × PP1 + DCP2, DFlash2/7, FP8 KV, and the launcher P2P patch. At 256K/8 the
-engine allocated **2,404,886 KV tokens** and reported `9.17x` concurrency for
-262,144-token requests.
+Measured through the benchmark runner on `nixos-gpu-host` with
+`v0.3.7-post3`, TP4 × PP1 + DCP2, DFlash2/7, FP8 KV. The numbers below use
+the default nvdriver 580.178.04 + `gpu_unlock` + 32 GiB BAR1 all-pair P2P
+stack (mode E); the stock 595 fallback, P2P-disabled nvdriver baselines, and
+the full mode A–E comparison are in
+[nvdriver-gpu-host.md](nvdriver-gpu-host.md). At 256K/8 the engine allocated
+**2,750,069 KV tokens** and reported `10.49x` concurrency for 262,144-token
+requests (mode C without P2P allocated 2,455,361 / 9.37x; stock mode A
+2,404,886 / 9.17x).
 
 All three base profiles started successfully through model-control:
 
 | Profile | Requested concurrency / context | Engine KV tokens | Reported max concurrency |
 | --- | --- | ---: | ---: |
-| 256K | 8 × 262,144 | 2,404,886 | 9.17x |
+| 256K | 8 × 262,144 | 2,750,069 | 10.49x |
 | 500K | 4 × 524,288 | 2,844,500 | 5.43x |
 | 1M | 2 × 1,048,576 | 3,183,251 | 3.04x |
 
+The 500K and 1M KV figures above were recorded during the earlier stock 595
+profile-start validation; the same profile definitions started successfully
+and the 256K row was re-measured under mode E.
+
 | Profile / workload | Prefill (tok/s) | Decode (tok/s) |
 | --- | ---: | ---: |
-| 256K, 4K/128 mean (3 samples) | 2090.11 | 284.80 |
-| 256K, 4K/128 median | 2091.05 | 290.64 |
-| 256K, 32K/512 | 2058.79 | 289.50 |
-| 256K, C8 concurrent 128/2048 (aggregate) | 1362.91 | 604.17 |
+| 256K, 4K/128 mean (3 samples) | 8255.97 | 488.89 |
+| 256K, 32K/512 | 7136.70 | 483.29 |
+| TP4 PP1 no-spec, 4K/128 mean | 4041.95 | 78.91 |
+| TP2×PP2 no-spec, 4K/128 mean | 4221.64 | 89.05 |
+| PP4 no-spec, 4K/128 mean | 3798.02 | 67.77 |
 
-The C8 run used `--concurrency 8 --prompt-tokens 128 --gen-tokens 2048`
-through the same helper (`prefill_tok_s 1362.91`, aggregate `decode_tok_s
-604.17`, 16,127 decode tokens over 26.69 s).
-
+The C8 concurrency run (`--concurrency 8 --prompt-tokens 128 --gen-tokens
+2048`, aggregate 1362.91 prefill / 604.17 decode tok/s) was measured during
+the earlier stock 595 validation; it has not been rerun under mode E.
 The Unbound 256K/8 profile also started successfully with TP4 × PP1 + DCP2
 (`GPU KV cache size: 2,382,091 tokens, 9.09x`), the Marlin MoE backend and
-DFlash2 enabled, and answered a smoke completion with `UNBOUND4 OK`.
+DFlash2 enabled, and answered a smoke completion with `UNBOUND4 OK` (stock
+595 validation; the profile definition is unchanged).
 
 ### 4-GPU topology and communication measurements
 
 The four cards sit behind a Broadcom PEX880xx Gen4 PCIe switch whose upstream
-link to the AMD root complex negotiates at PCIe 3.0 x16 (8 GT/s x16). CUDA
-P2P works only within the two NVLink pairs (0-1 and 2-3); every cross-pair
-pair reports `CNS` and `torch.cuda.can_device_access_peer` is false. Measured
-on 2026-12-27:
+link to the AMD root complex negotiates at PCIe 3.0 x16 (8 GT/s x16). With
+the stock NVIDIA 595 driver, CUDA P2P works only within the two NVLink pairs
+(0-1 and 2-3); every cross-pair pair reports `CNS` and
+`torch.cuda.can_device_access_peer` is false. With the default nvdriver
+580.178.04 + `gpu_unlock` + 32 GiB BAR1 stack, `nvidia-smi topo -p2p r` reports
+all pairs `OK` and torch/NCCL P2P work on every pair (NVLink itself remains
+inactive under nvdriver on Turing). Measured on 2026-12-27:
 
 | Path | Measured throughput |
 | --- | ---: |
@@ -351,29 +370,34 @@ on 2026-12-27:
 | 4-GPU concurrent H2D aggregate | 13.6–14.8 GB/s (shared x16 Gen3 uplink) |
 | Cross-pair direct GPU-to-GPU copy (0→2, staged) | 5.7 GB/s |
 | Cross-pair host-staged copy, single pair | 6.4 GB/s effective |
-| Cross-pair NCCL all-reduce (0,2; SHM) | 1.45 GB/s payload |
-| 4-rank NCCL all-reduce (64 MB) | 1.30 GB/s payload, 1.95 GB/s bus |
+| Cross-pair NCCL all-reduce under stock 595 (0,2; SHM) | 1.45 GB/s payload |
+| 4-rank NCCL all-reduce under stock 595 (64 MB) | 1.30 GB/s payload, 1.95 GB/s bus |
+| nvdriver + 32 GiB BAR1, torch D2D copy (all pairs) | 13.19 GB/s verified |
+| nvdriver + 32 GiB BAR1, NCCL all-reduce 2 ranks (all pairs) | 11.5–12.1 GB/s |
+| nvdriver + 32 GiB BAR1, NCCL 4-rank all-reduce | 8.42 GB/s payload, 12.63 GB/s bus |
 
 Concurrent D2H across pairs also showed severe contention (about 1–1.5 GB/s
 per GPU, ~3–4 GB/s aggregate), while H2D aggregated near the x16 Gen3
 ceiling. The cross-pair NCCL result is the relevant GPU-to-GPU limit here:
 the switch's shared uplink is the upper bound, and in practice SHM-staged
 cross-pair all-reduce is far below it. TP4 puts cross-pair all-reduce on the
-critical path every layer (prefill ~2.1K tok/s vs ~4.3K tok/s for TP2×PP2's
-prefill with no speculation), but TP2×PP2 cannot use Qwen4 DFlash2 in this
-vLLM version (PP must be 1). Multi-stream traffic will increasingly contend
-on this shared cross-pair path; decode at C8 was still ~604 tok/s aggregate.
+critical path every layer; with P2P fixed (mode E), TP4 PP1 DCP2 DFlash2
+reaches ~8.3K tok/s prefill and ~489 tok/s decode at 4K/128, while TP2×PP2
+no-spec is ~4.2K prefill / ~89 decode. TP2×PP2 cannot use Qwen4 DFlash2 in
+this vLLM version (PP must be 1), so the TP4 DFlash2 profile is the fastest
+supported configuration.
 
 The host adds `pci=disable_acs_redir=...` for the PEX880xx downstream ports in
 `hosts/nixos-gpu-host/gpu-unlock/default.nix`. After a 2026-12-27 reboot the
 `ACSCtl` redirect bits on all those ports read clear, but the stock NVIDIA
 595.112.07 GeForce driver still reports cross-pair P2P as `CNS` and
 `torch.cuda.can_device_access_peer` remains false; testing with
-`amd_iommu=off` (IOMMU groups 0) did not change the result. The switch now
-permits P2P, but enabling CUDA P2P on these GeForce cards requires a patched
-open kernel driver (experimental, with known Turing lockup limits); the
-launcher patch keeps NVLink P2P enabled and will use cross-pair P2P
-automatically if the driver offers it.
+`amd_iommu=off` (IOMMU groups 0) did not change that stock-driver result.
+The default host stack therefore uses nvdriver 580.178.04 with `iommu=pt`,
+the boot-time 32 GiB BAR1 layout, `module_blacklist=xhci_pci`, and
+`pcie_port_pm=off`; see [nvdriver-gpu-host.md](nvdriver-gpu-host.md) for the
+exact configuration and field notes. The launcher patch keeps NVLink/peer P2P
+enabled and will use all pairs automatically as the driver offers them.
 
 ### Historical 2-GPU baseline (2026-12-16)
 

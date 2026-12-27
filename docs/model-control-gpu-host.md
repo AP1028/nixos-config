@@ -53,7 +53,11 @@ API. The `run-vllm-qwen4` and `bench-vllm-qwen4` defaults follow the move.
 ## Profiles
 
 Profiles live in `hosts/nixos-gpu-host/model-control/default.nix` under
-`profiles`. The UI and API render whatever is registered there.
+`profiles`. The UI and API render whatever is registered there. All profiles
+run under the default nvdriver 580.178.04 + `gpu_unlock` + 32 GiB BAR1
+all-pair P2P stack; see
+[nvdriver-gpu-host.md](nvdriver-gpu-host.md) for the driver and
+boot-fallback configuration.
 
 | Profile id | Display name | Runtime | Served model name | Context | Notes |
 | --- | --- | --- | --- | --- | --- |
