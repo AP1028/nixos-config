@@ -330,7 +330,7 @@ in {
       # and the CDI spec before the manager probes GPUs and auto-starts the
       # desired profile; otherwise the boot auto-start fails with "Driver Not
       # Loaded" and stays idle until a manual switch.
-      ExecStartPre = "${pkgs.bash}/bin/bash -c 'for i in $(seq 1 120); do if ${config.hardware.nvidia.package}/bin/nvidia-smi -L >/dev/null 2>&1 && [ -s /run/cdi/nvidia-container-toolkit.json ]; then exit 0; fi; ${pkgs.coreutils}/bin/sleep 1; done; echo \"model-control: NVIDIA driver/CDI not ready after 120s\" >&2; exit 1'";
+      ExecStartPre = "${pkgs.bash}/bin/bash -c 'for i in $(seq 1 120); do if /run/current-system/sw/bin/nvidia-smi -L >/dev/null 2>&1 && [ -s /run/cdi/nvidia-container-toolkit.json ]; then exit 0; fi; ${pkgs.coreutils}/bin/sleep 1; done; echo \"model-control: NVIDIA driver/CDI not ready after 120s\" >&2; exit 1'";
       TimeoutStartSec = 180;
       ExecStart = "${pkgs.python3}/bin/python3 ${appDir}/model_control.py";
       Restart = "always";

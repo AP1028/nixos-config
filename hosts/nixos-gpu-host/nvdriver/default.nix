@@ -15,14 +15,13 @@
   # mkDerivation accepts its store path string; the whole tree is fine here
   # (the upstream PR's fileset is only a rebuild optimisation).
   src = "${nvdriver-src}";
-  version =
-    lib.removePrefix "PROJECT_VERSION := " (
-      lib.head (
-        lib.filter (lib.hasPrefix "PROJECT_VERSION") (
-          lib.splitString "\n" (lib.readFile "${src}/version.mk")
-        )
+  version = lib.removePrefix "PROJECT_VERSION := " (
+    lib.head (
+      lib.filter (lib.hasPrefix "PROJECT_VERSION") (
+        lib.splitString "\n" (lib.readFile "${src}/version.mk")
       )
-    );
+    )
+  );
   revision = "4b7278a59ec6c0260c93656e50ace534ba3fb3f6";
   rustChannel = (lib.importTOML "${nvdriver-src}/rust-toolchain.toml").toolchain.channel;
   rustBin = p: rust-overlay.lib.mkRustBin {} p;

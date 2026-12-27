@@ -17,14 +17,15 @@
 }: let
   gbrLayout = config.boot.kernelPackages.callPackage ./gbr-layout.nix {};
 
-  geforceBar1Resize = pkgs.runCommand "geforce-bar1-resize" {
-    nativeBuildInputs = [pkgs.makeWrapper];
-  } ''
-    install -Dm755 ${./geforce-bar1-resize} $out/libexec/geforce-bar1-resize
-    substituteInPlace $out/libexec/geforce-bar1-resize \
-      --replace-fail '#!/bin/bash' '#!${pkgs.bash}/bin/bash'
-    makeWrapper $out/libexec/geforce-bar1-resize $out/bin/geforce-bar1-resize \
-      --prefix PATH : ${lib.makeBinPath [
+  geforceBar1Resize =
+    pkgs.runCommand "geforce-bar1-resize" {
+      nativeBuildInputs = [pkgs.makeWrapper];
+    } ''
+      install -Dm755 ${./geforce-bar1-resize} $out/libexec/geforce-bar1-resize
+      substituteInPlace $out/libexec/geforce-bar1-resize \
+        --replace-fail '#!/bin/bash' '#!${pkgs.bash}/bin/bash'
+      makeWrapper $out/libexec/geforce-bar1-resize $out/bin/geforce-bar1-resize \
+        --prefix PATH : ${lib.makeBinPath [
         pkgs.bash
         pkgs.coreutils
         pkgs.gnused
@@ -35,7 +36,7 @@
         pkgs.util-linux
         pkgs.findutils
       ]}
-  '';
+    '';
 in {
   boot.extraModulePackages = [gbrLayout];
 

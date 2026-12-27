@@ -66,7 +66,11 @@
   # systemd-boot entry next to the default nvdriver entry. The previous
   # generation also remains in systemd-boot, but this named entry survives
   # generation pruning and is easy to pick after a failed nvdriver bring-up.
-  specialisation.stock-nvidia.configuration = {config, lib, ...}: {
+  specialisation.stock-nvidia.configuration = {
+    config,
+    lib,
+    ...
+  }: {
     hardware.nvidia.package = lib.mkForce config.boot.kernelPackages.nvidiaPackages.stable;
     hardware.nvidia.open = lib.mkForce false;
     local.gpuUnlock.enable = lib.mkForce true;

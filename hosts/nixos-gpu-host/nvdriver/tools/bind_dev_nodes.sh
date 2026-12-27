@@ -902,6 +902,7 @@ case "$MODE" in
         fi
         caps_major=$(awk '/^Character devices:/{c=1;next} /^Block devices:/{c=0} c && $2 == "nvidia-caps" { print $1; exit }' /proc/devices 2>/dev/null || true)
         if [ -n "$caps_major" ] && { selected nvidiactl || selected nvidia-uvm; }; then
+            # shellcheck disable=SC2174 # keep upstream's intended dir mode
             mkdir -p -m 755 /dev/nvidia-caps
             for minor in 1 2 4323; do
                 cap_node="/dev/nvidia-caps/nvidia-cap${minor}"
