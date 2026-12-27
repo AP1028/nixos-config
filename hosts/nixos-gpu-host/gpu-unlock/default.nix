@@ -1,4 +1,4 @@
-# Tensor-core unlock for the two RTX 2080 Ti cards (Turing / SM75).
+# Tensor-core unlock for the RTX 2080 Ti cards (Turing / SM75).
 #
 # The upstream kernel module runs from the initramfs before the stock nvidia
 # driver binds either card.  It unlocks the FP16/BF16/TF32 tensor-core rate and

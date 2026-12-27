@@ -144,7 +144,7 @@ maps `VISION=off` itself). This creates:
 /home/tianyixia/models/strata-data/install/run-nvfp4-nvfp4.sh
 ```
 
-and records `mtp: false`, `parallel: 1`, both GPUs with automatic layer
+and records `mtp: false`, `parallel: 1`, all four GPUs with automatic layer
 splitting, `--max-context 1048576`, `--rope-scaling yarn --rope-scale 4`, 8-bit
 KV cache, KV streaming, and no `--ple-io ram`. No MTP draft layer is fetched.
 
@@ -156,7 +156,7 @@ Pull the image while the host gateway is `.2`:
 docker pull ghcr.io/niko1221/strata:0.2.44-cuda13
 ```
 
-The image is 6.05 GB on disk. Docker gets both GPUs through the NixOS NVIDIA
+The image is 6.05 GB on disk. Docker gets all four GPUs through the NixOS NVIDIA
 CDI spec (`--device nvidia.com/gpu=all`). Manage the container with:
 
 ```bash
