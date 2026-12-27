@@ -44,7 +44,7 @@ in {
     EXCLUDE=""
     SIZE=32G
     ROUTE=auto
-    LAYOUT=auto
+    LAYOUT=dryrun
     DRIVER_OPTION=off
     CONSOLE=skip
     LOG=/var/log/geforce-bar1-resize.log
