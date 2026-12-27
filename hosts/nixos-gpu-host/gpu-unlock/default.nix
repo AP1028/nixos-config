@@ -23,6 +23,11 @@ in {
   boot.initrd.kernelModules = ["gpu_unlock"];
   boot.kernelParams = [
     "gpu_unlock.targets=all"
+    # nvdriver gates PCIe P2P on the GPU not sitting behind a translating
+    # IOMMU (nv_rs_dev_has_translating_iommu). Identity/passthrough DMA lets
+    # its default force_p2p=0x11 enable cross-pair P2P through the PEX880xx
+    # switch; stock 595 still keeps NVLink-only peer access with this.
+    "iommu=pt"
     # Allow PCIe P2P through the external PEX880xx switch. Its downstream
     # ports enable ACS P2P redirect by default, which sends cross-pair TLPs
     # upstream to the root complex (NVIDIA reports those pairs as CNS) and
