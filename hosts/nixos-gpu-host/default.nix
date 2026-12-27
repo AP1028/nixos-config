@@ -43,17 +43,13 @@
 
   # The TU102 cards expose USB-C xHCI functions (86:00.2, 89:00.2, 8c:00.2,
   # 8d:00.2) under the same PEX880xx switch root port as the GPUs. If
-  # xhci_pci binds them from the initrd, gbr_layout refuses to re-lay out
-  # the switch port (a bound function below the port), so BAR1 stays at
-  # 256 MiB. Keep xhci_pci out of the initrd; system udev can load it after
-  # geforce-bar1-resize has run.
-  boot.initrd.availableKernelModules = lib.mkForce [
-    "ahci"
-    "nvme"
-    "usbhid"
-    "usb_storage"
-    "sr_mod"
-  ];
+  # xhci_pci binds them before geforce-bar1-resize runs, gbr_layout refuses
+  # to re-lay out the switch port (a bound function below the port), so BAR1
+  # stays at 256 MiB. Blacklist xhci_pci for this headless host so the USB-C
+  # functions stay unbound while the early layout service runs. (Removing
+  # xhci_pci from initrd availableKernelModules instead prevents the host
+  # from completing boot, so leave the initrd module set alone.)
+  boot.kernelParams = ["module_blacklist=xhci_pci"];
 
   hardware.nvidia = {
     nvidiaSettings = false;
