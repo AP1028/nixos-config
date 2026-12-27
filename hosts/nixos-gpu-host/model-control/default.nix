@@ -70,16 +70,16 @@
       served_name = "qwen4-35b-a3b-nvfp4-256k";
       context = "256K";
       capabilities = ["text" "image" "256K context" "DFlash2" "FP8 KV" "4 GPU" "8 concurrent sequences"];
-      description = "Qwen4-35B-A3B NVFP4 through weicj/vLLM-2080Ti-Definitive v0.3.7-post3, TP=2 × PP=2 across four RTX 2080 Ti cards (NVLink pairs 0-1 / 2-3), DFlash2 speculative decoding, FP8 KV, 8 × 262,144-token contexts (MoE scaling).";
+      description = "Qwen4-35B-A3B NVFP4 through weicj/vLLM-2080Ti-Definitive v0.3.7-post3, TP=4 × PP=1 with DCP2 across four RTX 2080 Ti cards (NVLink pairs 0-1 / 2-3; cross-pair traffic over the external PCIe switch), DFlash2 speculative decoding, FP8 KV, 8 × 262,144-token contexts (MoE scaling).";
       note = "MoE scaling profile: 8 concurrent sequences at 256K context (~2.1M KV tokens) using the extra 44 GB VRAM from the two added 2080 Ti cards. Cold start can take several minutes.";
       start_timeout_s = 3600;
       stop_timeout_s = 240;
       env = {
         PORT = "9001";
         GPU_DEVICES = "0,1,2,3";
-        TP_SIZE = "2";
-        PP_SIZE = "2";
-        PROFILE = "2x2080Ti/qwen4-35b-a3b/nvfp4/dflash2-fp8kv-4x262K-text-image.env";
+        TP_SIZE = "4";
+        PP_SIZE = "1";
+        PROFILE = "4xT10/qwen4-35b-a3b/nvfp4/dflash2-fp8kv-4x262K-text-image.env";
         SERVED_NAME = "qwen4-35b-a3b-nvfp4-256k";
         MAX_MODEL_LEN = "262144";
         MAX_NUM_SEQS = "8";
@@ -92,16 +92,16 @@
       served_name = "qwen4-35b-a3b-nvfp4-500k";
       context = "500K";
       capabilities = ["text" "image" "500K context" "DFlash2" "FP8 KV" "4 GPU" "4 concurrent sequences"];
-      description = "Qwen4-35B-A3B NVFP4 through weicj/vLLM-2080Ti-Definitive v0.3.7-post3, TP=2 × PP=2 across four RTX 2080 Ti cards, DFlash2 speculative decoding, FP8 KV, 4 × 524,288-token contexts (500K, MoE scaling).";
+      description = "Qwen4-35B-A3B NVFP4 through weicj/vLLM-2080Ti-Definitive v0.3.7-post3, TP=4 × PP=1 with DCP2 across four RTX 2080 Ti cards, DFlash2 speculative decoding, FP8 KV, 4 × 524,288-token contexts (500K, MoE scaling).";
       note = "MoE scaling profile: 4 concurrent sequences at 500K (524,288-token) context (~2.1M KV tokens) using the extra 44 GB VRAM from the two added 2080 Ti cards. Cold start can take several minutes.";
       start_timeout_s = 3600;
       stop_timeout_s = 240;
       env = {
         PORT = "9001";
         GPU_DEVICES = "0,1,2,3";
-        TP_SIZE = "2";
-        PP_SIZE = "2";
-        PROFILE = "2x2080Ti/qwen4-35b-a3b/nvfp4/dflash2-fp8kv-2x524K-text-image.env";
+        TP_SIZE = "4";
+        PP_SIZE = "1";
+        PROFILE = "4xT10/qwen4-35b-a3b/nvfp4/dflash2-fp8kv-2x524K-text-image.env";
         SERVED_NAME = "qwen4-35b-a3b-nvfp4-500k";
         MAX_MODEL_LEN = "524288";
         MAX_NUM_SEQS = "4";
@@ -114,16 +114,16 @@
       served_name = "qwen4-35b-a3b-nvfp4-1m";
       context = "1M";
       capabilities = ["text" "image" "1M context" "DFlash2" "FP8 KV" "4 GPU" "2 concurrent sequences"];
-      description = "Qwen4-35B-A3B NVFP4 through weicj/vLLM-2080Ti-Definitive v0.3.7-post3, TP=2 × PP=2 across four RTX 2080 Ti cards, DFlash2 speculative decoding, FP8 KV, 2 × 1,048,576-token contexts (MoE scaling).";
+      description = "Qwen4-35B-A3B NVFP4 through weicj/vLLM-2080Ti-Definitive v0.3.7-post3, TP=4 × PP=1 with DCP2 across four RTX 2080 Ti cards, DFlash2 speculative decoding, FP8 KV, 2 × 1,048,576-token contexts (MoE scaling).";
       note = "MoE scaling profile: 2 concurrent sequences at 1M context (~2.1M KV tokens) using the extra 44 GB VRAM from the two added 2080 Ti cards. Cold start can take several minutes.";
       start_timeout_s = 3600;
       stop_timeout_s = 240;
       env = {
         PORT = "9001";
         GPU_DEVICES = "0,1,2,3";
-        TP_SIZE = "2";
-        PP_SIZE = "2";
-        PROFILE = "2x2080Ti/qwen4-35b-a3b/nvfp4/dflash2-fp8kv-1x1M-text-image.env";
+        TP_SIZE = "4";
+        PP_SIZE = "1";
+        PROFILE = "4xT10/qwen4-35b-a3b/nvfp4/dflash2-fp8kv-1x1M-text-image.env";
         SERVED_NAME = "qwen4-35b-a3b-nvfp4-1m";
         MAX_MODEL_LEN = "1048576";
         MAX_NUM_SEQS = "2";
@@ -136,16 +136,16 @@
       served_name = "qwen4-35b-a3b-unbound-nvfp4-256k";
       context = "256K";
       capabilities = ["text" "image" "256K context" "DFlash2" "FP8 KV" "4 GPU" "8 concurrent sequences"];
-      description = "nokeepai/Qwen4-35B-A3B-Unbound-NVFP4 v1.4 through weicj/vLLM-2080Ti-Definitive v0.3.7-post3, TP=2 × PP=2 across four RTX 2080 Ti cards, DFlash2 speculative decoding, FP8 KV, 8 × 262,144-token contexts (MoE scaling).";
+      description = "nokeepai/Qwen4-35B-A3B-Unbound-NVFP4 v1.4 through weicj/vLLM-2080Ti-Definitive v0.3.7-post3, TP=4 × PP=1 with DCP2 across four RTX 2080 Ti cards, DFlash2 speculative decoding, FP8 KV, 8 × 262,144-token contexts (MoE scaling).";
       note = "MoE scaling profile: 8 concurrent sequences at 256K context (~2.1M KV tokens). Uses the Marlin MoE backend (VLLM_SM75_PREFER_HUMMING=0) and the same DFlash2 draft as the base Qwen4 profiles. Cold start can take several minutes.";
       start_timeout_s = 3600;
       stop_timeout_s = 240;
       env = {
         PORT = "9001";
         GPU_DEVICES = "0,1,2,3";
-        TP_SIZE = "2";
-        PP_SIZE = "2";
-        PROFILE = "2x2080Ti/qwen4-35b-a3b/nvfp4/dflash2-fp8kv-4x262K-text-image.env";
+        TP_SIZE = "4";
+        PP_SIZE = "1";
+        PROFILE = "4xT10/qwen4-35b-a3b/nvfp4/dflash2-fp8kv-4x262K-text-image.env";
         MODEL_DIR = "/home/${user}/models/Qwen4-35B-A3B-Unbound-NVFP4";
         SERVED_NAME = "qwen4-35b-a3b-unbound-nvfp4-256k";
         MAX_MODEL_LEN = "262144";
@@ -160,16 +160,16 @@
       served_name = "qwen4-35b-a3b-unbound-nvfp4-500k";
       context = "500K";
       capabilities = ["text" "image" "500K context" "DFlash2" "FP8 KV" "4 GPU" "4 concurrent sequences"];
-      description = "nokeepai/Qwen4-35B-A3B-Unbound-NVFP4 v1.4 through weicj/vLLM-2080Ti-Definitive v0.3.7-post3, TP=2 × PP=2 across four RTX 2080 Ti cards, DFlash2 speculative decoding, FP8 KV, 4 × 524,288-token contexts (MoE scaling).";
+      description = "nokeepai/Qwen4-35B-A3B-Unbound-NVFP4 v1.4 through weicj/vLLM-2080Ti-Definitive v0.3.7-post3, TP=4 × PP=1 with DCP2 across four RTX 2080 Ti cards, DFlash2 speculative decoding, FP8 KV, 4 × 524,288-token contexts (MoE scaling).";
       note = "MoE scaling profile: 4 concurrent sequences at 500K (524,288-token) context (~2.1M KV tokens). Uses the Marlin MoE backend (VLLM_SM75_PREFER_HUMMING=0) and the same DFlash2 draft as the base Qwen4 profiles. Cold start can take several minutes.";
       start_timeout_s = 3600;
       stop_timeout_s = 240;
       env = {
         PORT = "9001";
         GPU_DEVICES = "0,1,2,3";
-        TP_SIZE = "2";
-        PP_SIZE = "2";
-        PROFILE = "2x2080Ti/qwen4-35b-a3b/nvfp4/dflash2-fp8kv-2x524K-text-image.env";
+        TP_SIZE = "4";
+        PP_SIZE = "1";
+        PROFILE = "4xT10/qwen4-35b-a3b/nvfp4/dflash2-fp8kv-2x524K-text-image.env";
         MODEL_DIR = "/home/${user}/models/Qwen4-35B-A3B-Unbound-NVFP4";
         SERVED_NAME = "qwen4-35b-a3b-unbound-nvfp4-500k";
         MAX_MODEL_LEN = "524288";
@@ -184,16 +184,16 @@
       served_name = "qwen4-35b-a3b-unbound-nvfp4-1m";
       context = "1M";
       capabilities = ["text" "image" "1M context" "DFlash2" "FP8 KV" "4 GPU" "2 concurrent sequences"];
-      description = "nokeepai/Qwen4-35B-A3B-Unbound-NVFP4 v1.4 through weicj/vLLM-2080Ti-Definitive v0.3.7-post3, TP=2 × PP=2 across four RTX 2080 Ti cards, DFlash2 speculative decoding, FP8 KV, 2 × 1,048,576-token contexts (MoE scaling).";
+      description = "nokeepai/Qwen4-35B-A3B-Unbound-NVFP4 v1.4 through weicj/vLLM-2080Ti-Definitive v0.3.7-post3, TP=4 × PP=1 with DCP2 across four RTX 2080 Ti cards, DFlash2 speculative decoding, FP8 KV, 2 × 1,048,576-token contexts (MoE scaling).";
       note = "MoE scaling profile: 2 concurrent sequences at 1M context (~2.1M KV tokens). Uses the Marlin MoE backend (VLLM_SM75_PREFER_HUMMING=0) and the same DFlash2 draft as the base Qwen4 profiles. Cold start can take several minutes.";
       start_timeout_s = 3600;
       stop_timeout_s = 240;
       env = {
         PORT = "9001";
         GPU_DEVICES = "0,1,2,3";
-        TP_SIZE = "2";
-        PP_SIZE = "2";
-        PROFILE = "2x2080Ti/qwen4-35b-a3b/nvfp4/dflash2-fp8kv-1x1M-text-image.env";
+        TP_SIZE = "4";
+        PP_SIZE = "1";
+        PROFILE = "4xT10/qwen4-35b-a3b/nvfp4/dflash2-fp8kv-1x1M-text-image.env";
         MODEL_DIR = "/home/${user}/models/Qwen4-35B-A3B-Unbound-NVFP4";
         SERVED_NAME = "qwen4-35b-a3b-unbound-nvfp4-1m";
         MAX_MODEL_LEN = "1048576";

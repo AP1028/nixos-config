@@ -1,0 +1,12 @@
+--- a/tools/docker_runtime.sh
++++ b/tools/docker_runtime.sh
+@@ -382,7 +382,8 @@
+     then
+       return 0
+     fi
+-    echo "GPU peer access unavailable or unverified. Using NCCL shared-memory transport." | tee -a "$log_file"
++    echo "GPU peer access is unavailable for every cross-pair link; keeping NVLink P2P enabled and letting NCCL fall back to shared memory for unsupported pairs." | tee -a "$log_file"
++    return 0
+   fi
+   # NCCL transport settings apply to the whole container. Disable the IPC
+   # collectives as well when any required TP or PP link fails verification.

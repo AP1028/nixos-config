@@ -7,10 +7,11 @@
 # nvidia-container-runtime wrapper is needed.
 #
 # Topology: GPU0-GPU1 and GPU2-GPU3 are the two NVLink pairs. The default
-# TP2 x PP2 layout therefore runs PP stage 0 on the NVLink pair (0,1) and
-# PP stage 1 on the NVLink pair (2,3), keeping tensor-parallel all-reduce on
-# NVLink. Cross-stage (same TP rank) traffic is over PCIe via host memory
-# because P2P between the two pairs is not supported on this chipset.
+# TP4 x PP1 layout uses DCP2 with DFlash2/7 (the supported Qwen4 4-GPU
+# speculative route in vLLM v0.3.7-post3). NCCL keeps tensor-parallel traffic
+# on each NVLink pair where P2P is available and falls back to shared memory
+# over the external PCIe switch for cross-pair links; up to 8/4/2 concurrent
+# sequences fit at 256K/500K/1M context.
 {
   config,
   lib,
@@ -19,12 +20,23 @@
   ...
 }: let
   user = config.local.username;
-  vllmRuntime = inputs.vllm-2080ti-src;
+  # Keep P2P enabled for the two NVLink pairs. The upstream peer check treats
+  # the unsupported cross-pair links as a reason to disable P2P globally,
+  # which would also turn off NVLink; the local patch only reports the
+  # fallback so NCCL uses NVLink within pairs and SHM across pairs.
+  vllmRuntime =
+    pkgs.runCommand "vllm-2080ti-src-nvlink-p2p" {
+      nativeBuildInputs = [pkgs.patch];
+    } ''
+      cp -r ${inputs.vllm-2080ti-src} "$out"
+      chmod -R u+w "$out"
+      patch -p1 -d "$out" < ${./launcher-p2p.patch}
+    '';
   vllmImage = "ghcr.io/weicj/vllm-2080ti-definitive:v0.3.7-post3";
 
   modelDir = "/home/${user}/models/Qwen4-35B-A3B-NVFP4";
   draftDir = "/home/${user}/models/Qwen4-35B-A3B-Dflash2";
-  launcherProfile = "2x2080Ti/qwen4-35b-a3b/nvfp4/dflash2-fp8kv-1x1M-text-image.env";
+  launcherProfile = "4xT10/qwen4-35b-a3b/nvfp4/dflash2-fp8kv-1x1M-text-image.env";
 
   vllmDocker = pkgs.writeShellScriptBin "vllm-docker" ''
     set -euo pipefail
@@ -87,11 +99,11 @@
     export PROFILE="''${PROFILE:-${launcherProfile}}"
     export MODE="''${MODE:-fast}"
     export GPU_DEVICES="''${GPU_DEVICES:-0,1,2,3}"
-    export TP_SIZE="''${TP_SIZE:-2}"
-    export PP_SIZE="''${PP_SIZE:-2}"
-    # 4x RTX 2080 Ti (2 NVLink pairs, TP2 x PP2) gives roughly 2x the KV
-    # capacity of the old 2x card setup; the default 1M profile keeps two
-    # concurrent sequences (MoE scaling) instead of one.
+    export TP_SIZE="''${TP_SIZE:-4}"
+    export PP_SIZE="''${PP_SIZE:-1}"
+    # 4x RTX 2080 Ti, TP4 x PP1 with DCP2, gives roughly 2x the KV capacity
+    # of the old 2x card setup; the default 1M profile keeps two concurrent
+    # sequences (MoE scaling) instead of one.
     export MAX_MODEL_LEN="''${MAX_MODEL_LEN:-1048576}"
     export MAX_NUM_SEQS="''${MAX_NUM_SEQS:-2}"
     # The public model API is model-control's unified proxy on :8001 (nginx
