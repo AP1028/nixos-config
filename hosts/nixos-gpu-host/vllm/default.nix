@@ -33,6 +33,13 @@
       patch -p1 -d "$out" < ${./launcher-p2p.patch}
     '';
   vllmImage = "ghcr.io/weicj/vllm-2080ti-definitive:v0.3.7-post3";
+  # v0.3.7-post3 rejects Qwen4 DFlash2 whenever pipeline_parallel_size > 1.
+  # These patched files let DFlash2 run with PP by relaying Qwen4 auxiliary
+  # hidden states through the PP intermediate tensors and sharing the target
+  # input embedding with the draft model on the last PP stage.
+  # They are bind-mounted over the base image's files in vllm-docker.
+  dflash2Config = ./dflash2-pp/config.py;
+  dflash2Model = ./dflash2-pp/model.py;
 
   modelDir = "/home/${user}/models/Qwen4-35B-A3B-NVFP4";
   draftDir = "/home/${user}/models/Qwen4-35B-A3B-Dflash2";
@@ -40,6 +47,15 @@
 
   vllmDocker = pkgs.writeShellScriptBin "vllm-docker" ''
     set -euo pipefail
+
+    if [[ "''${1:-}" == "run" || "''${1:-}" == "create" ]]; then
+      subcommand="$1"
+      shift
+      set -- "$subcommand" \
+        --mount "type=bind,source=${dflash2Config},target=/usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/config.py,readonly" \
+        --mount "type=bind,source=${dflash2Model},target=/usr/local/lib/python3.12/dist-packages/vllm/models/qwen4_exp/nvidia/model.py,readonly" \
+        "$@"
+    fi
 
     args=("$@")
     out=()

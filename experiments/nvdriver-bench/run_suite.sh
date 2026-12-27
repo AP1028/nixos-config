@@ -210,8 +210,8 @@ run_vllm_layout() {
 if [[ "${RUN_VLLM:-1}" == 1 ]]; then
   BASE_PROFILE="2x2080Ti/qwen4-35b-a3b/nvfp4/dflash2-fp8kv-4x262K-text-image.env"
   run_vllm_layout "tp4pp1-nospec" 4 1 "$BASE_PROFILE" "SPECULATIVE_METHOD=none SPECULATIVE_TOKENS=0 DECODE_CONTEXT_PARALLEL_SIZE="
-  run_vllm_layout "tp2pp2-nospec" 2 2 "$BASE_PROFILE" "SPECULATIVE_METHOD=none SPECULATIVE_TOKENS=0 DECODE_CONTEXT_PARALLEL_SIZE="
-  run_vllm_layout "pp4-nospec" 1 4 "$BASE_PROFILE" "SPECULATIVE_METHOD=none SPECULATIVE_TOKENS=0 DECODE_CONTEXT_PARALLEL_SIZE="
+  run_vllm_layout "tp2pp2-dflash" 2 2 "$BASE_PROFILE" ""
+  run_vllm_layout "pp4-dflash" 1 4 "$BASE_PROFILE" ""
   run_vllm_layout "tp4pp1-dcp2-dflash" 4 1 "4xT10/qwen4-35b-a3b/nvfp4/dflash2-fp8kv-4x262K-text-image.env" ""
 else
   log "skipping vLLM layouts"
