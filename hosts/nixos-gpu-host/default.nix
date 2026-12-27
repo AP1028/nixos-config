@@ -49,7 +49,10 @@
   # functions stay unbound while the early layout service runs. (Removing
   # xhci_pci from initrd availableKernelModules instead prevents the host
   # from completing boot, so leave the initrd module set alone.)
-  boot.kernelParams = ["module_blacklist=xhci_pci"];
+  # pcie_port_pm=off keeps the empty PEX880xx downstream/upstream bridge
+  # ports runtime-active, so gbr_layout does not refuse the root port for
+  # runtime-suspended / D3 switch ports.
+  boot.kernelParams = ["module_blacklist=xhci_pci" "pcie_port_pm=off"];
 
   hardware.nvidia = {
     nvidiaSettings = false;
