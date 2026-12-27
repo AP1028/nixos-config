@@ -36,8 +36,11 @@
     hash = "sha256-2Te9dwK+sOhpoYSy3ftAO8qwjtx2aGqNBet3DM1Qfl0=";
   };
 
+  # `venv` from the stdlib cannot seed pip (nixpkgs builds Python with
+  # --without-ensurepip); use virtualenv's bundled pip instead of
+  # ps.pip, whose python312 closure currently hits nixpkgs' sphinxHook →
+  # sphinx-9.2.0 (disabled for Python 3.12) evaluation failure.
   pythonEnv = python312.withPackages (ps: [
-    ps.pip
     ps.virtualenv
   ]);
 
@@ -99,7 +102,7 @@
 
     if [ "$skip_deps" -eq 0 ]; then
       echo "==> creating Python environment (CUDA 12.8 PyTorch)"
-      ${pythonEnv}/bin/python3.12 -m venv --upgrade-deps "$GPT_SOVITS_HOME/venv"
+      ${pythonEnv}/bin/virtualenv --python ${pythonEnv}/bin/python3.12 "$GPT_SOVITS_HOME/venv"
       uv pip install --python "$GPT_SOVITS_HOME/venv/bin/python" \
         torch torchaudio torchcodec nvidia-npp-cu12 --index-url https://download.pytorch.org/whl/cu128
       grep -vE '^(torch|torchaudio|torchcodec)$' "$GPT_SOVITS_HOME/requirements.txt" \

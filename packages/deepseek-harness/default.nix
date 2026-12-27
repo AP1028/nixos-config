@@ -77,6 +77,8 @@
   # differs; nixpkgs selections use nixpkgs' own hash instead.
   upstreamPnpmHashes = {
     "0.3.0-rc.2" = "sha256-h0Ipp85XrMOEnlwlKv5cbPQlGf2p3ynqgkB4MpwZio0=";
+    "0.4.0-alpha.2" = "sha256-NsJdcUyez25Xjg4t12noUw13K8PWqdZptPJ71rhzSWk=";
+    "0.4.0-rc.1" = "sha256-NsJdcUyez25Xjg4t12noUw13K8PWqdZptPJ71rhzSWk=";
   };
 
   # Source revision for the client build stamp (upstream source has no .git).
@@ -159,6 +161,24 @@ in
     # Rebuilt sharp links Nix libvips; libvips' own GLib must be the one Electron
     # loads, and the wrapper's library path is not enough for the CLI.
     buildInputs = (old.buildInputs or []) ++ [vips glib];
+
+    preBuild =
+      (old.preBuild or "")
+      + ''
+        # tsrs ships its compiler as an ELF expecting the conventional Linux
+        # interpreter. NixOS has no /lib64/ld-linux-x86-64.so.2, so execve
+        # fails with ENOENT. Patch the binary before the source build uses it.
+        tsrsBins="$(find node_modules/.pnpm -type f -path '*/node_modules/@tsrs/linux-x64-gnu/tsrs')"
+        if [ -z "$tsrsBins" ]; then
+          echo "deepseek-harness: tsrs native binary not found" >&2
+          exit 1
+        fi
+        while IFS= read -r tsrsBin; do
+          chmod u+w "$tsrsBin"
+          patchelf --set-interpreter ${stdenv.cc.bintools.dynamicLinker} \
+            --set-rpath ${lib.makeLibraryPath [glibc stdenv.cc.cc.lib zlib]} "$tsrsBin"
+        done <<< "$tsrsBins"
+      '';
 
     postPatch =
       (old.postPatch or "")
@@ -1044,4 +1064,3 @@ in
 #     ];
 #   };
 # })
-

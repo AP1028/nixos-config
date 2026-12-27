@@ -1,0 +1,56 @@
+--- a/scripts/wrap/parse.py
++++ b/scripts/wrap/parse.py
+@@ -116,10 +116,19 @@
+         cursor = type_or_cursor
+     else:
+         assert 0
+-    if cursor.type.kind in (state.clang.cindex.TypeKind.TYPEDEF, state.clang.cindex.TypeKind.ELABORATED):
++    if cursor.kind == state.clang.cindex.CursorKind.TYPEDEF_DECL:
+         cursor2 = cursor.underlying_typedef_type.get_declaration()
+     else:
+         cursor2 = cursor
++    if not cursor2.is_definition():
++        # get_declaration() is not guaranteed to return the defining cursor
++        # - depending on libclang version, it may instead return a
++        # non-defining declaration cursor (e.g. a forward-declaring typedef)
++        # even though a definition exists elsewhere in the TU. Recover the
++        # actual definition cursor if we can find one.
++        definition_cursor2 = cursor2.get_definition()
++        if definition_cursor2 is not None and definition_cursor2.is_definition():
++            cursor2 = definition_cursor2
+ 
+     if 0:
+         # Diagnostics to show the difference between
+@@ -153,8 +162,18 @@
+             for i in ret_type:
+                 jlib.log( '    ret_type: {i}')
+ 
++    children = list(cursor2.get_children())
++    if (cursor2.kind == state.clang.cindex.CursorKind.FIELD_DECL
++            and len(children) == 1
++            and children[0].kind in (
++                state.clang.cindex.CursorKind.STRUCT_DECL,
++                state.clang.cindex.CursorKind.UNION_DECL,
++                )
++            ):
++        children = list(children[0].get_children())
++
+     ret = list()
+-    for cursor3 in cursor2.get_children():
++    for cursor3 in children:
+         if include_empty or cursor3.spelling:
+             ret.append(cursor3)
+     if not ret:
+@@ -252,6 +271,12 @@
+                     if verbose:
+                         jlib.log( 'There is a keep() fn for this type so it uses reference counting: {keep_name=}')
+                     base_type_cursor = get_base_type( type_).get_declaration()
++                    if not base_type_cursor.is_definition():
++                        # get_declaration() may only resolve to a forward
++                        # declaration even when the definition is in the TU.
++                        definition_cursor = base_type_cursor.get_definition()
++                        if definition_cursor is not None and definition_cursor.is_definition():
++                            base_type_cursor = definition_cursor
+                     if base_type_cursor.is_definition():
+                         if verbose:
+                             jlib.log( 'Type definition is available so we look for .refs member: {key=} {type_.spelling=} {fileline(base_type_cursor)=}')

@@ -100,6 +100,12 @@
       inputs.nixpkgs.follows = "asusg16-nixpkgs";
     };
 
+    # Clash Verge Rev packaging after nixpkgs dropped it as unmaintained.
+    # Deliberately does not follow asusg16-nixpkgs so the package built by the
+    # flake's CI matches the Cachix cache (clash-verge-nix.cachix.org).
+    # Host-prefixed, so `nixos-update-flake` bumps it with the rest of the host.
+    asusg16-clash-verge.url = "github:zhouzhinian/clash-verge-nix";
+
     # ------------------------------------------------------------------
     # macbook inputs (rolling nixos-unstable track)
     # ------------------------------------------------------------------
@@ -135,6 +141,12 @@
     macbook-aurora = {
       url = "github:aurora-silicon/nixos-aurora/channel-testing";
     };
+
+    # Clash Verge Rev packaging after nixpkgs dropped it as unmaintained.
+    # Host-prefixed, so `nixos-update-flake` bumps it with the rest of the host.
+    # No nixos / cachix cache for aarch64, but keep upstream's own nixpkgs tree
+    # for the package build (the flake's default module wiring depends on it).
+    macbook-clash-verge.url = "github:zhouzhinian/clash-verge-nix";
 
     # ------------------------------------------------------------------
     # VM fleet inputs (stable nixos-26.05 track)
@@ -302,6 +314,7 @@
           nix-gaming-edge = inputs.asusg16-nix-gaming-edge;
           pwsp = inputs.asusg16-pwsp;
           kimi-code = inputs.asusg16-kimi-code;
+          clash-verge = inputs.asusg16-clash-verge;
         };
       macbook =
         pinnedInputs
@@ -310,6 +323,7 @@
           nixpkgs-master = inputs.macbook-nixpkgs-master;
           deepseek-harness-src = inputs.macbook-deepseek-harness-src;
           aurora = inputs.macbook-aurora;
+          clash-verge = inputs.macbook-clash-verge;
         };
       nixos-service-vm =
         pinnedInputs

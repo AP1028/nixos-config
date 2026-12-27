@@ -26,7 +26,9 @@
     hash = "sha256-9FgSOoJl4wUuF25wHZDZsRp73tXs16uRGUiADG3SFJA=";
   };
 
-  python = python312.withPackages (ps: [ps.pip]);
+  # virtualenv brings its own bundled pip; ps.pip's python312 closure currently
+  # fails nixpkgs evaluation via sphinxHook → sphinx-9.2.0 (disabled for 3.12).
+  python = python312.withPackages (ps: [ps.virtualenv]);
 
   extras = [
     "cpu"
@@ -83,12 +85,14 @@
 
     buildPhase = ''
       runHook preBuild
+      export HOME=$TMPDIR
+      ${python}/bin/virtualenv --python ${python312}/bin/python3.12 $TMPDIR/venv
       export SSL_CERT_FILE=${cacert}/etc/ssl/certs/ca-bundle.crt
       export PIP_CERT=${cacert}/etc/ssl/certs/ca-bundle.crt
-      python -m pip download --no-deps --dest downloaded \
+      $TMPDIR/venv/bin/pip download --no-deps --dest downloaded \
         -r ${requirements}/requirements.txt
       # The project itself is built from source without build isolation.
-      python -m pip download --no-deps --dest downloaded setuptools wheel
+      $TMPDIR/venv/bin/pip download --no-deps --dest downloaded setuptools wheel
       runHook postBuild
     '';
 
@@ -125,7 +129,7 @@ in
     installPhase = ''
       runHook preInstall
       mkdir -p $out/libexec
-      ${python}/bin/python -m venv $out/libexec/venv
+      ${python}/bin/virtualenv --python ${python312}/bin/python3.12 $out/libexec/venv
       $out/libexec/venv/bin/pip install --no-index --find-links ${wheelhouse} \
         -r ${requirements}/requirements.txt
       # Building the project itself without build isolation needs its backend installed.

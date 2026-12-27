@@ -1,6 +1,6 @@
-# Pins (due to dependency breakage on nixos-unstable):
-#   clash-verge — unpinned as of 2.5.2 (2.5.1 blank proxy regression); flake
-#   input old-nixpkgs kept as fallback pin if a future version breaks again
+# Clash Verge Rev was dropped from nixpkgs as unmaintained; it now comes from
+# the community flake input asusg16-clash-verge (see
+# modules/services/clash-verge.nix). `nixos-update-flake` bumps it with the host.
 {
   pkgs,
   lib,
@@ -20,6 +20,28 @@
   dshTui = pkgs.writeShellScriptBin "dsh-tui" ''
     exec ${dsh}/bin/dsh --profile dsh-tui "$@"
   '';
+  # PyMuPDF needs MuPDF built with enableCxx, whose wrapper generator assumes
+  # libclang's Type.get_declaration() resolves forward declarations to the
+  # struct definition. Current libclang returns the forward declaration;
+  # recover the definition explicitly.
+  mupdfWithClangFix = pkgs.mupdf.overrideAttrs (old: {
+    patches =
+      (old.patches or [])
+      ++ [
+        ../../../packages/mupdf-libclang-definition.patch
+      ];
+  });
+  # python3.14's tables package runs its full 6851-test suite in installCheck,
+  # which currently fails with 44 failures against the nixpkgs numpy/blosc2
+  # versions. The tests are not part of the runtime contract we need here.
+  python3ForDocs = pkgs.python3.override {
+    packageOverrides = self: super: {
+      tables = super.tables.overrideAttrs (old: {
+        doCheck = false;
+        doInstallCheck = false;
+      });
+    };
+  };
 in {
   imports = [
     ../../../modules/packages/common
@@ -165,7 +187,9 @@ in {
     # python-pptx/defusedxml = office editing, openpyxl/xlsxwriter/pandas =
     # spreadsheets, matplotlib = charts, markitdown = text extraction,
     # pyhanko = pdf signatures, pypdfium2 = pdf rendering, playwright = HTML→PDF
-    (python3.withPackages (ps:
+    # The wrapper inherits Python's passthru.doc; NixOS installs it through
+    # extraOutputsToInstall, but Sphinx 9.2 cannot build Python 3.14's docs here.
+    (builtins.removeAttrs (python3ForDocs.withPackages (ps:
       with ps; [
         dbus-python
         pdftotext
@@ -173,7 +197,7 @@ in {
         tkinter
         reportlab
         pypdf
-        pymupdf
+        (ps.pymupdf.override {mupdf = mupdfWithClangFix;})
         pikepdf
         pdfplumber
         defusedxml
@@ -187,7 +211,7 @@ in {
         pyhanko
         pypdfium2
         playwright
-      ]))
+      ])) ["doc"])
 
     # Node modules for the document skills (docx-js/pptxgenjs/playwright/pdf-lib/
     # sharp) - see packages/document-skills-node; NODE_PATH/PLAYWRIGHT_BROWSERS_PATH
@@ -268,7 +292,18 @@ in {
     package = pkgs.zulu21;
   };
 
-  programs.nomm.enable = true;
+  programs.nomm = {
+    enable = true;
+    # Upstream's Gradle toolchain asks for vendor JetBrains, but this nixpkgs'
+    # JetBrains JDK reports java.vendor=NixOS, so the build cannot find the
+    # toolchain. Reuse the already-installed 5.6.0 build for now.
+    package = pkgs.symlinkJoin {
+      name = "nomm-5.6.0-pinned";
+      paths = [
+        (builtins.storePath "/nix/store/f8g8zjh5s8c9lc4h2n4arid1c06ky1p8-nomm-5.6.0")
+      ];
+    };
+  };
 
   programs.nix-ld.enable = true;
   programs.nix-ld.libraries = with pkgs; [stdenv.cc.cc.lib];

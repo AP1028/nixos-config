@@ -2,7 +2,7 @@
   lib,
   stdenv,
   fetchurl,
-  unar,
+  unrar,
 }:
 stdenv.mkDerivation {
   pname = "harmonyos-sans-font";
@@ -14,13 +14,13 @@ stdenv.mkDerivation {
     hash = "sha256-UQJ0+8EugKvmQdew2b1NK7T+wRG3txASI2Sncj/hK9c=";
   };
 
-  # Bring in 'unar' to extract the RAR file
-  nativeBuildInputs = [unar];
+  # Bring in 'unrar' to extract the RAR file
+  nativeBuildInputs = [unrar];
 
   # Extract the RAR file
   unpackPhase = ''
-    # unar extracts the contents into the build directory
-    unar $src
+    # unrar extracts the contents into the build directory
+    unrar x -o+ "$src"
   '';
 
   # Install the fonts
