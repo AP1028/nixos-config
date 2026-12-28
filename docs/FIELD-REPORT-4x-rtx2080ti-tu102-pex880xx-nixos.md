@@ -57,7 +57,7 @@ Broadcom PEX880xx PCIe switch under root port `0000:80:01.1`.
 
 ## Provenance & Clean-Room Parity
 
-- Evidence category: `[ ] Static REA / disassembly` | `[ ] Offline unit / oracle tests` | `[ ] QEMU EDU / --iommu` | `[x] Physical silicon (4× GeForce RTX 2080 Ti TU102 22 GB, NixOS 26.05, Linux 6.18.67)`
+- Evidence category: `[ ] Static REA / disassembly` | `[x] Offline unit / oracle tests (cargo test --workspace)` | `[ ] QEMU EDU / --iommu` | `[x] Physical silicon (4× GeForce RTX 2080 Ti TU102 22 GB, NixOS 26.05, Linux 6.18.67)`
 - nvdriver source pin: `github:nvdriver/nvdriver/4b7278a59ec6c0260c93656e50ace534ba3fb3f6`
   (`flake = false`), NVIDIA userspace/firmware `580.178.04`.
 - NixOS packaging: copied from the unmerged packaging PR #113
@@ -83,10 +83,10 @@ allocations beyond it.
 This is a field-report/documentation contribution, not a kernel-code PR, so
 the upstream source-validation checklist is not claimed here:
 
-- [ ] `cargo fmt --all -- --check` — not a source PR
-- [ ] `cargo clippy --workspace --all-targets -- -D warnings` — not a source PR
-- [ ] `cargo test --workspace` — not a source PR
-- [ ] `make modules` + `python3 tools/check_kernel_module.py` — not a source PR
+- [ ] `cargo fmt --all -- --check` — not run locally: rustfmt component is not present in this machine's Nix store toolchain
+- [ ] `cargo clippy --workspace --all-targets -- -D warnings` — not run locally: clippy component is not present in this machine's Nix store toolchain
+- [x] `cargo test --workspace` — passed locally with NixOS rust-minimal 1.100.0 (`nv-rs-core`: 5171 passed, 0 failed, 166 ignored; all other workspace test crates pass)
+- [ ] `make modules` + `python3 tools/check_kernel_module.py` — not a source PR; no matching local kernel build tree
 - [ ] `make -C src/nvidia audit-codegen` + `python3 tools/check_native_codegen.py` — not a source PR
 - [ ] `python3 tests/kernel-module-gate/test_gate_cases.py` + `test_kernel_archive.py` — not a source PR
 - [ ] QEMU EDU non-IOMMU & `--iommu` guest tests — not a kernel change; physical silicon tested
@@ -214,10 +214,20 @@ P2P-on + gpu_unlock stack, at 1M-token context (YaRN factor 4), full
 128/512-token completions, single stream, `temperature=0`, greedy. Raw JSON is
 under `optimized/` in the benchmark-results tree.
 
-| Engine | KV / acceleration | 4K/128 prefill mean tok/s | 4K/128 decode mean tok/s | 32K/512 prefill tok/s | 32K/512 decode tok/s |
-|---|---|---:|---:|---:|---:|
-| NInfer | FP8 KV, MTP 3 drafts, 4-stage PP, 4 GPUs | 1214.74 (median 1214.45) | 98.05 (median 98.49) | 1448.49 | 76.48 |
-| Strata (`niko1221/strata:0.2.44-cuda13`, engine 0.1.94) | k8v4 KV, MTP, 4-GPU layer split | 830.97 (median 833.4) | 84.9 (median 84.5, max 89.9) | 2415.8 | 64.8 |
+| Engine | Model / config | KV / acceleration | 4K/128 prefill mean tok/s | 4K/128 decode mean tok/s | 32K/512 prefill tok/s | 32K/512 decode tok/s |
+|---|---|---|---:|---:|---:|---:|
+| NInfer | Qwen3.8-Flash-Next NVFP4, 4-stage PP, 4 GPUs | FP8 KV, MTP 3 drafts | 1214.74 (median 1214.45) | 98.05 (median 98.49) | 1448.49 | 76.48 |
+| Strata (`niko1221/strata:0.2.44-cuda13`, engine 0.1.94) | Qwen3.8-Flash-Next NVFP4, 4-GPU layer split | k8v4 KV, MTP | 830.97 (median 833.4) | 84.9 (median 84.5, max 89.9) | 2415.8 | 64.8 |
+| vLLM-2080Ti-Definitive (`v0.3.7-post3`, older file) | Qwen4-35B-A3B NVFP4, TP4 PP1 DCP2, 4 GPUs | FP8 KV, DFlash2/7 | 8239.04 (median 8249.72) | 490.77 (median 490.78) | 7151.77 | 483.41 |
+
+- **vLLM-2080Ti-Definitive** is the older Qwen4-35B-A3B result (not
+  Qwen3.8-Flash-Next): `vllm-tp4pp1-dcp2-dflash.jsonl` from the
+  `mode-e-fixed` standardized suite on the default nvdriver P2P-on +
+  `gpu_unlock` stack (file copied to
+  `work/bench-results/older-vllm/vllm-tp4pp1-dcp2-dflash.jsonl`). Its older
+  2-GPU historical baseline (`bench-vllm-qwen4-20261216-123244.jsonl`) gives
+  4K/128 mean 7215.23 / 426.92 and 32K/512 6075.93 / 425.40, also copied to
+  `work/bench-results/older-vllm/`.
 
 - **NInfer**: converted NVIDIA NVFP4 checkpoint artifact
   (Qwen3.8-Flash-Next-NVFP4, 123 GiB, MTP head included); FP8 KV,
@@ -239,7 +249,40 @@ under `optimized/` in the benchmark-results tree.
   has no FP8 KV for Flash-Next and its best tested MTP configuration was
   slower than both NInfer and Strata on this hardware.
 
-### 6. Open issues `[O]`
+### 6. Standard driver_bench capture `[O]`
+
+`tools/driver_bench.py run --llm --offline` was captured on the default nvdriver
+P2P-on + `gpu_unlock` stack with the pinned llama.cpp b13304 CUDA runtime and
+Qwen2.5-1.5B-Instruct Q4_K_M (`--pci-bdf 0000:86:00.0 --expect-module
+nvidia_rs --reps 10 --out nvdriver-standard.json`). Scrubbed result JSON:
+`benchmarks/results/turing/nvidia-geforce-rtx-2080-ti-20261228-84871ee5.json`
+(tool-suggested path; added to `benchmarks/results/SUMMARY.md`). The tool
+reported 41 complete / 0 partial / 5 unavailable measurements:
+
+| Metric | nvdriver 580.178.04 (median / p95) |
+|---|---:|
+| init_us / init_first_context_us | 34.6 ms / 129 ms |
+| warm_context_cycle_us | 124 ms |
+| pinned_h2d_gbps / pinned_d2h_gbps | 12.1 / 12.7 GB/s |
+| d2d_gbps | 187 GB/s |
+| map_host_gpu_read_gbps / gpu_write_gbps | 11.6 / 2.22 GB/s |
+| smi_wall_us | 189 ms |
+| llm_cuda_pp512_tps | 11400 tokens/s |
+| llm_cuda_tg128_tps | 296 tokens/s |
+| llm_cuda_load_ms / cuda_model_mib | 14.8 s / 935 MiB |
+| LLM greedy output SHA-256 | `d33f46cb2cc94b9d578b4ab9d857b7475b732914239c33ce4f08a71c3ca6592c` |
+
+Skipped/unavailable: module cycle (requires root, unbound GPUs and a disposable
+guest), BAR1 DMA-BUF mmap (not supported by this CUDA/driver), Vulkan
+(`vulkaninfo` not installed). For NixOS, the pinned llama.cpp binaries were
+executed with the NixOS glibc loader and an RPATH/LD_LIBRARY_PATH covering
+glibc, libstdc++, OpenSSL, cudart and `/run/opengl-driver/lib`; no llama.cpp
+source or flags were changed. Benchmark tool settings recorded by the tool:
+`--reps 10 --llm --llm-backend cuda --offline`; the host's `--llama-bin` local
+runtime was not used (the pinned cached release tree was used after fixing its
+NixOS interpreter path).
+
+### 7. Open issues `[O]`
 
 - Fixing CUDA P2P on Turing with nvdriver requires BAR1 resize to 32 GiB; the
   static 256 MiB BAR1 only maps ~130 MiB of peer VRAM and surfaces as CUDA 401.
