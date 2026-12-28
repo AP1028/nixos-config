@@ -208,57 +208,62 @@ Full 80-row tables and driver proof are in `docs/nvdriver-gpu-host.md`. The serv
 2080Ti-Definitive fork with our local DFlash2-PP patch and the Strata fork
 image, not stock runtimes.
 
-### 5. Serving benchmarks by driver configuration (detailed) `[O]`
+### 5. Serving benchmarks (detailed, split by model) `[O]`
 
-### Qwen4-35B-A3B NVFP4 — vLLM-2080Ti-Definitive (detailed driver matrix)
+#### Table 1 — Qwen4-35B-A3B NVFP4 (vLLM-2080Ti-Definitive)
 
-Runtime: `vLLM-2080Ti-Definitive v0.3.7-post3` with local Qwen4 DFlash2-PP patch; model Qwen4-35B-A3B NVFP4 (not the Qwen3.8-Flash-Next model); 4×RTX 2080 Ti; 262,144-token context profile (`MAX_MODEL_LEN=262144`; MAX_NUM_SEQS=2 for TP2 PP1 layout, 4 otherwise; TP2/PP profiles use `2x2080Ti/.../4x262K`, TP4+DCP2 uses `4xT10/.../4x262K`); deterministic driver-matrix prompt (greedy, output hashes identical within each I/O profile). Cells: prefill tok/s / decode tok/s.
+Runtime: `vLLM-2080Ti-Definitive v0.3.7-post3` with local Qwen4 DFlash2-PP patch; model **Qwen4-35B-A3B NVFP4** (not Qwen3.8-Flash-Next); 262,144-token context (`MAX_MODEL_LEN=262144`; `MAX_NUM_SEQS=2` for TP2 PP1, 4 otherwise); deterministic driver-matrix prompt (greedy; output hashes identical within each I/O profile). Each row is one driver config × serving profile; cells: prefill tok/s / decode tok/s.
 
-**4K/128**
+| Driver config | Driver | P2P | gpu_unlock | Serving profile | 4K/128 prefill / decode | 32K/512 prefill / decode |
+|---|---|---|---|---|---:|---:|
+| stock | stock 595 closed | NVLink pairs only | off | TP2 PP1 + DFlash2/7 (FP8 KV) | 4820.11 / 425.97 | 5889.46 / 411.27 |
+| stock | stock 595 closed | NVLink pairs only | off | TP4 PP1 + DCP2 + DFlash2/7 (FP8 KV) | 1916.57 / 294.72 | 2220.13 / 290.06 |
+| stock | stock 595 closed | NVLink pairs only | off | TP2×PP2 + DFlash2/7 (FP8 KV) | 3895.86 / 395.37 | 6128.10 / 411.90 |
+| stock | stock 595 closed | NVLink pairs only | off | PP4 + DFlash2/7 (FP8 KV) | 3283.30 / 276.32 | 6208.16 / 283.84 |
+| stock-gpu-unlock | stock 595 closed | NVLink pairs only | on | TP2 PP1 + DFlash2/7 (FP8 KV) | 5235.90 / 427.66 | 6523.27 / 419.41 |
+| stock-gpu-unlock | stock 595 closed | NVLink pairs only | on | TP4 PP1 + DCP2 + DFlash2/7 (FP8 KV) | 1974.97 / 292.82 | 2288.07 / 288.53 |
+| stock-gpu-unlock | stock 595 closed | NVLink pairs only | on | TP2×PP2 + DFlash2/7 (FP8 KV) | 4190.68 / 398.13 | 6549.87 / 412.67 |
+| stock-gpu-unlock | stock 595 closed | NVLink pairs only | on | PP4 + DFlash2/7 (FP8 KV) | 3542.70 / 278.43 | 6561.56 / 290.93 |
+| stock-p2p | stock 595 open + iosis3 P2P patch | all pairs (PCIe + NVLink) | off | TP2 PP1 + DFlash2/7 (FP8 KV) | 4733.47 / 425.19 | 5885.87 / 411.42 |
+| stock-p2p | stock 595 open + iosis3 P2P patch | all pairs (PCIe + NVLink) | off | TP4 PP1 + DCP2 + DFlash2/7 (FP8 KV) | 5751.05 / 461.86 | 8509.58 / 482.08 |
+| stock-p2p | stock 595 open + iosis3 P2P patch | all pairs (PCIe + NVLink) | off | TP2×PP2 + DFlash2/7 (FP8 KV) | 4008.54 / 420.27 | 6361.20 / 406.08 |
+| stock-p2p | stock 595 open + iosis3 P2P patch | all pairs (PCIe + NVLink) | off | PP4 + DFlash2/7 (FP8 KV) | 3336.98 / 277.04 | 6413.92 / 289.67 |
+| stock-p2p-gpu-unlock | stock 595 open + iosis3 P2P patch | all pairs (PCIe + NVLink) | on | TP2 PP1 + DFlash2/7 (FP8 KV) | 5217.46 / 427.67 | 6524.36 / 413.14 |
+| stock-p2p-gpu-unlock | stock 595 open + iosis3 P2P patch | all pairs (PCIe + NVLink) | on | TP4 PP1 + DCP2 + DFlash2/7 (FP8 KV) | 6146.01 / 493.13 | 9213.63 / 485.59 |
+| stock-p2p-gpu-unlock | stock 595 open + iosis3 P2P patch | all pairs (PCIe + NVLink) | on | TP2×PP2 + DFlash2/7 (FP8 KV) | 4278.29 / 423.05 | 6813.56 / 414.40 |
+| stock-p2p-gpu-unlock | stock 595 open + iosis3 P2P patch | all pairs (PCIe + NVLink) | on | PP4 + DFlash2/7 (FP8 KV) | 3630.65 / 279.27 | 6817.42 / 291.91 |
+| nvdriver-p2p-off | nvdriver 580 | off (force_p2p=0) | off | TP2 PP1 + DFlash2/7 (FP8 KV) | 1939.06 / 301.03 | 2068.19 / 291.33 |
+| nvdriver-p2p-off | nvdriver 580 | off (force_p2p=0) | off | TP4 PP1 + DCP2 + DFlash2/7 (FP8 KV) | 639.82 / 223.17 | 1103.64 / 221.14 |
+| nvdriver-p2p-off | nvdriver 580 | off (force_p2p=0) | off | TP2×PP2 + DFlash2/7 (FP8 KV) | 2221.95 / 285.74 | 2721.03 / 292.74 |
+| nvdriver-p2p-off | nvdriver 580 | off (force_p2p=0) | off | PP4 + DFlash2/7 (FP8 KV) | 3177.82 / 276.18 | 5940.46 / 288.88 |
+| nvdriver-p2p-off-gpu-unlock | nvdriver 580 | off (force_p2p=0) | on | TP2 PP1 + DFlash2/7 (FP8 KV) | 2035.56 / 303.76 | 2162.91 / 297.93 |
+| nvdriver-p2p-off-gpu-unlock | nvdriver 580 | off (force_p2p=0) | on | TP4 PP1 + DCP2 + DFlash2/7 (FP8 KV) | 1069.94 / 227.51 | 1176.84 / 226.12 |
+| nvdriver-p2p-off-gpu-unlock | nvdriver 580 | off (force_p2p=0) | on | TP2×PP2 + DFlash2/7 (FP8 KV) | 2291.87 / 305.42 | 2946.77 / 299.44 |
+| nvdriver-p2p-off-gpu-unlock | nvdriver 580 | off (force_p2p=0) | on | PP4 + DFlash2/7 (FP8 KV) | 3415.71 / 294.47 | 6275.17 / 286.66 |
+| nvdriver-p2p-on | nvdriver 580 | on (force_p2p=0x11) | off | TP2 PP1 + DFlash2/7 (FP8 KV) | 4298.48 / 422.18 | 5327.93 / 406.51 |
+| nvdriver-p2p-on | nvdriver 580 | on (force_p2p=0x11) | off | TP4 PP1 + DCP2 + DFlash2/7 (FP8 KV) | 5383.93 / 463.50 | 7193.56 / 480.25 |
+| nvdriver-p2p-on | nvdriver 580 | on (force_p2p=0x11) | off | TP2×PP2 + DFlash2/7 (FP8 KV) | 3788.44 / 390.16 | 6021.37 / 405.78 |
+| nvdriver-p2p-on | nvdriver 580 | on (force_p2p=0x11) | off | PP4 + DFlash2/7 (FP8 KV) | 3415.59 / 294.47 | 6422.04 / 290.21 |
+| nvdriver-p2p-on-gpu-unlock | nvdriver 580 | on (force_p2p=0x11) | on | TP2 PP1 + DFlash2/7 (FP8 KV) | 4734.33 / 423.84 | 5857.80 / 414.63 |
+| nvdriver-p2p-on-gpu-unlock | nvdriver 580 | on (force_p2p=0x11) | on | TP4 PP1 + DCP2 + DFlash2/7 (FP8 KV) | 5711.06 / 459.59 | 7745.91 / 479.51 |
+| nvdriver-p2p-on-gpu-unlock | nvdriver 580 | on (force_p2p=0x11) | on | TP2×PP2 + DFlash2/7 (FP8 KV) | 4045.32 / 391.89 | 6463.69 / 407.51 |
+| nvdriver-p2p-on-gpu-unlock | nvdriver 580 | on (force_p2p=0x11) | on | PP4 + DFlash2/7 (FP8 KV) | 3612.09 / 296.60 | 6788.09 / 286.98 |
 
-| Config | Driver | P2P | gpu_unlock | TP2 PP1 + DFlash2 | TP4 PP1 + DCP2 + DFlash2 | TP2×PP2 + DFlash2 | PP4 + DFlash2 |
-|---|---|---|---|---:|---:|---:|---:|
-| stock | stock 595 closed | NVLink pairs only | off | 4820.11 / 425.97 | 1916.57 / 294.72 | 3895.86 / 395.37 | 3283.30 / 276.32 |
-| stock-gpu-unlock | stock 595 closed | NVLink pairs only | on | 5235.90 / 427.66 | 1974.97 / 292.82 | 4190.68 / 398.13 | 3542.70 / 278.43 |
-| stock-p2p | stock 595 open + iosis3 P2P patch | all pairs (PCIe + NVLink) | off | 4733.47 / 425.19 | 5751.05 / 461.86 | 4008.54 / 420.27 | 3336.98 / 277.04 |
-| stock-p2p-gpu-unlock | stock 595 open + iosis3 P2P patch | all pairs (PCIe + NVLink) | on | 5217.46 / 427.67 | 6146.01 / 493.13 | 4278.29 / 423.05 | 3630.65 / 279.27 |
-| nvdriver-p2p-off | nvdriver 580 | off (force_p2p=0) | off | 1939.06 / 301.03 | 639.82 / 223.17 | 2221.95 / 285.74 | 3177.82 / 276.18 |
-| nvdriver-p2p-off-gpu-unlock | nvdriver 580 | off (force_p2p=0) | on | 2035.56 / 303.76 | 1069.94 / 227.51 | 2291.87 / 305.42 | 3415.71 / 294.47 |
-| nvdriver-p2p-on | nvdriver 580 | on (force_p2p=0x11) | off | 4298.48 / 422.18 | 5383.93 / 463.50 | 3788.44 / 390.16 | 3415.59 / 294.47 |
-| nvdriver-p2p-on-gpu-unlock | nvdriver 580 | on (force_p2p=0x11) | on | 4734.33 / 423.84 | 5711.06 / 459.59 | 4045.32 / 391.89 | 3612.09 / 296.60 |
+#### Table 2 — Qwen3.8-Flash-Next NVFP4 (Strata only)
 
-**32K/512**
+Runtime: `niko1221/strata:0.2.44-cuda13` (engine 0.1.94), model `Maximilian228/Qwen3.8-Flash-Next-NVFP4-GPTQ-Strata`, 4-GPU layer split (GPU3 main/GPU0-2 helpers), 1M context (YaRN4), k8v4 KV. Matrix rows use deterministic matrix prompt (`temperature=0`, `seed=0`; prompt 4128/32800 tokens) and built-in suffix drafting (`DRAFTING=off` in the matrix runs). The optimized MTP row uses the default nvdriver stack with MTP (`--mtp /data/Strata-data/mtp/rt --spec 4 --spec-min-p 0.5`), full 128/512 completions, draft acceptance 83/107, 78/122, 78/105 at 4K/128 and 264/394 at 32K/512. Each row is one driver config × serving profile; cells: prefill tok/s / decode tok/s.
 
-| Config | Driver | P2P | gpu_unlock | TP2 PP1 + DFlash2 | TP4 PP1 + DCP2 + DFlash2 | TP2×PP2 + DFlash2 | PP4 + DFlash2 |
-|---|---|---|---|---:|---:|---:|---:|
-| stock | stock 595 closed | NVLink pairs only | off | 5889.46 / 411.27 | 2220.13 / 290.06 | 6128.10 / 411.90 | 6208.16 / 283.84 |
-| stock-gpu-unlock | stock 595 closed | NVLink pairs only | on | 6523.27 / 419.41 | 2288.07 / 288.53 | 6549.87 / 412.67 | 6561.56 / 290.93 |
-| stock-p2p | stock 595 open + iosis3 P2P patch | all pairs (PCIe + NVLink) | off | 5885.87 / 411.42 | 8509.58 / 482.08 | 6361.20 / 406.08 | 6413.92 / 289.67 |
-| stock-p2p-gpu-unlock | stock 595 open + iosis3 P2P patch | all pairs (PCIe + NVLink) | on | 6524.36 / 413.14 | 9213.63 / 485.59 | 6813.56 / 414.40 | 6817.42 / 291.91 |
-| nvdriver-p2p-off | nvdriver 580 | off (force_p2p=0) | off | 2068.19 / 291.33 | 1103.64 / 221.14 | 2721.03 / 292.74 | 5940.46 / 288.88 |
-| nvdriver-p2p-off-gpu-unlock | nvdriver 580 | off (force_p2p=0) | on | 2162.91 / 297.93 | 1176.84 / 226.12 | 2946.77 / 299.44 | 6275.17 / 286.66 |
-| nvdriver-p2p-on | nvdriver 580 | on (force_p2p=0x11) | off | 5327.93 / 406.51 | 7193.56 / 480.25 | 6021.37 / 405.78 | 6422.04 / 290.21 |
-| nvdriver-p2p-on-gpu-unlock | nvdriver 580 | on (force_p2p=0x11) | on | 5857.80 / 414.63 | 7745.91 / 479.51 | 6463.69 / 407.51 | 6788.09 / 286.98 |
-
-### Qwen3.8-Flash-Next NVFP4 — Strata only (detailed driver matrix)
-
-Runtime: `niko1221/strata:0.2.44-cuda13` (engine 0.1.94), model `Maximilian228/Qwen3.8-Flash-Next-NVFP4-GPTQ-Strata`, 4-GPU layer split (GPU3 main/GPU0-2 helpers), 1M context (YaRN4), k8v4 KV, built-in suffix drafting in this matrix (MTP is not active in the matrix runs; the optimized MTP run is listed separately below). Deterministic matrix prompt (`temperature=0`, `seed=0`; prompt token counts 4128/32800). Cells: prefill tok/s / decode tok/s.
-
-| Config | Driver | P2P | gpu_unlock | 4K/128 prefill / decode | 32K/512 prefill / decode |
-|---|---|---|---|---:|---:|
-| stock | stock 595 closed | NVLink pairs only | off | 828.10 / 51.30 | 2453.60 / 47.80 |
-| stock-gpu-unlock | stock 595 closed | NVLink pairs only | on | 865.80 / 51.30 | 2686.20 / 47.70 |
-| stock-p2p | stock 595 open + iosis3 P2P patch | all pairs (PCIe + NVLink) | off | 822.70 / 51.30 | 2471.20 / 47.60 |
-| stock-p2p-gpu-unlock | stock 595 open + iosis3 P2P patch | all pairs (PCIe + NVLink) | on | 871.30 / 51.20 | 2644.90 / 47.70 |
-| nvdriver-p2p-off | nvdriver 580 | off (force_p2p=0) | off | 844.50 / 51.50 | 2581.00 / 47.80 |
-| nvdriver-p2p-off-gpu-unlock | nvdriver 580 | off (force_p2p=0) | on | 890.30 / 51.30 | 2827.40 / 47.60 |
-| nvdriver-p2p-on | nvdriver 580 | on (force_p2p=0x11) | off | 833.80 / 51.30 | 2580.30 / 47.80 |
-| nvdriver-p2p-on-gpu-unlock | nvdriver 580 | on (force_p2p=0x11) | on | 899.80 / 51.40 | 2824.00 / 47.70 |
-
-**Optimized Strata MTP result (default nvdriver P2P-on + gpu_unlock stack, 1M context, k8v4 KV, model `Maximilian228/Qwen3.8-Flash-Next-NVFP4-GPTQ-Strata`, 4-GPU layer split):** 4K/128 830.97 prefill / 84.90 decode tok/s (median decode 84.5, max 89.9; MTP draft acceptance 83/107, 78/122, 78/105); 32K/512 2415.8 / 64.8 tok/s (acceptance 264/394; full 128/512-token completions). This uses MTP (`--mtp /data/Strata-data/mtp/rt --spec 4 --spec-min-p 0.5`) and the final benchmark prompt; `DRAFTING=off`/stale persisted state uses suffix drafting only (~61 tok/s decode at 4K/128).
-
-**Separate runtime reference (not a driver-matrix table):** NInfer (converted Qwen3.8-Flash-Next NVFP4 artifact, 123 GiB incl. MTP head; FP8 KV; MTP 3 drafts; 4-stage PP; `--max-context 1048576 --rope-yarn --kv-resident 32768 --ngram-residency disk --max-concurrency 1`) on the default nvdriver P2P-on + gpu_unlock stack measured 4K/128 1214.74 / 98.05 tok/s (median decode 98.49) and 32K/512 1448.49 / 76.48 tok/s.
-
+| Driver config | Driver | P2P | gpu_unlock | Serving profile | 4K/128 prefill / decode | 32K/512 prefill / decode |
+|---|---|---|---|---|---:|---:|
+| stock | stock 595 closed | NVLink pairs only | off | Strata 0.2.44, 4-GPU layer split, 1M, k8v4 KV, suffix drafting | 828.10 / 51.30 | 2453.60 / 47.80 |
+| stock-gpu-unlock | stock 595 closed | NVLink pairs only | on | Strata 0.2.44, 4-GPU layer split, 1M, k8v4 KV, suffix drafting | 865.80 / 51.30 | 2686.20 / 47.70 |
+| stock-p2p | stock 595 open + iosis3 P2P patch | all pairs (PCIe + NVLink) | off | Strata 0.2.44, 4-GPU layer split, 1M, k8v4 KV, suffix drafting | 822.70 / 51.30 | 2471.20 / 47.60 |
+| stock-p2p-gpu-unlock | stock 595 open + iosis3 P2P patch | all pairs (PCIe + NVLink) | on | Strata 0.2.44, 4-GPU layer split, 1M, k8v4 KV, suffix drafting | 871.30 / 51.20 | 2644.90 / 47.70 |
+| nvdriver-p2p-off | nvdriver 580 | off (force_p2p=0) | off | Strata 0.2.44, 4-GPU layer split, 1M, k8v4 KV, suffix drafting | 844.50 / 51.50 | 2581.00 / 47.80 |
+| nvdriver-p2p-off-gpu-unlock | nvdriver 580 | off (force_p2p=0) | on | Strata 0.2.44, 4-GPU layer split, 1M, k8v4 KV, suffix drafting | 890.30 / 51.30 | 2827.40 / 47.60 |
+| nvdriver-p2p-on | nvdriver 580 | on (force_p2p=0x11) | off | Strata 0.2.44, 4-GPU layer split, 1M, k8v4 KV, suffix drafting | 833.80 / 51.30 | 2580.30 / 47.80 |
+| nvdriver-p2p-on-gpu-unlock | nvdriver 580 | on (force_p2p=0x11) | on | Strata 0.2.44, 4-GPU layer split, 1M, k8v4 KV, suffix drafting | 899.80 / 51.40 | 2824.00 / 47.70 |
+| nvdriver-p2p-on-gpu-unlock (optimized) | nvdriver 580 | on (force_p2p=0x11) | on | Strata 0.2.44, 4-GPU layer split, 1M, k8v4 KV, MTP | 830.97 / 84.90 | 2415.80 / 64.80 |
 
 ### 6. Standard driver_bench capture `[O]`
 
