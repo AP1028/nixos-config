@@ -86,6 +86,7 @@ the upstream source-validation checklist is not claimed here:
 - [ ] `cargo fmt --all -- --check` — not run locally: rustfmt component is not present in this machine's Nix store toolchain
 - [ ] `cargo clippy --workspace --all-targets -- -D warnings` — not run locally: clippy component is not present in this machine's Nix store toolchain
 - [x] `cargo test --workspace` — passed locally with NixOS rust-minimal 1.100.0 (`nv-rs-core`: 5171 passed, 0 failed, 166 ignored; all other workspace test crates pass)
+- [x] Manual clean `rmmod nvidia_rs` / `modprobe nvidia_rs` (all four GPUs unbound/rebound; root `nvidia-smi -L` returns all four; see §7)
 - [ ] `make modules` + `python3 tools/check_kernel_module.py` — not a source PR; no matching local kernel build tree
 - [ ] `make -C src/nvidia audit-codegen` + `python3 tools/check_native_codegen.py` — not a source PR
 - [ ] `python3 tests/kernel-module-gate/test_gate_cases.py` + `test_kernel_archive.py` — not a source PR
@@ -207,47 +208,57 @@ Full 80-row tables and driver proof are in `docs/nvdriver-gpu-host.md`. The serv
 2080Ti-Definitive fork with our local DFlash2-PP patch and the Strata fork
 image, not stock runtimes.
 
-### 5. Optimized single-stream engine serving on nvdriver (NInfer + Strata) `[O]`
+### 5. Serving benchmarks by driver configuration (detailed) `[O]`
 
-Finalized Qwen3.8-Flash-Next NVFP4 serving measurements on the default nvdriver
-P2P-on + gpu_unlock stack, at 1M-token context (YaRN factor 4), full
-128/512-token completions, single stream, `temperature=0`, greedy. Raw JSON is
-under `optimized/` in the benchmark-results tree.
+### Qwen4-35B-A3B NVFP4 — vLLM-2080Ti-Definitive (detailed driver matrix)
 
-| Engine | Model / config | KV / acceleration | 4K/128 prefill mean tok/s | 4K/128 decode mean tok/s | 32K/512 prefill tok/s | 32K/512 decode tok/s |
-|---|---|---|---:|---:|---:|---:|
-| NInfer | Qwen3.8-Flash-Next NVFP4, 4-stage PP, 4 GPUs | FP8 KV, MTP 3 drafts | 1214.74 (median 1214.45) | 98.05 (median 98.49) | 1448.49 | 76.48 |
-| Strata (`niko1221/strata:0.2.44-cuda13`, engine 0.1.94) | Qwen3.8-Flash-Next NVFP4, 4-GPU layer split | k8v4 KV, MTP | 830.97 (median 833.4) | 84.9 (median 84.5, max 89.9) | 2415.8 | 64.8 |
-| vLLM-2080Ti-Definitive (`v0.3.7-post3`, older file) | Qwen4-35B-A3B NVFP4, TP4 PP1 DCP2, 4 GPUs | FP8 KV, DFlash2/7 | 8239.04 (median 8249.72) | 490.77 (median 490.78) | 7151.77 | 483.41 |
+Runtime: `vLLM-2080Ti-Definitive v0.3.7-post3` with local Qwen4 DFlash2-PP patch; model Qwen4-35B-A3B NVFP4 (not the Qwen3.8-Flash-Next model); 4×RTX 2080 Ti; 262,144-token context profile (`MAX_MODEL_LEN=262144`; MAX_NUM_SEQS=2 for TP2 PP1 layout, 4 otherwise; TP2/PP profiles use `2x2080Ti/.../4x262K`, TP4+DCP2 uses `4xT10/.../4x262K`); deterministic driver-matrix prompt (greedy, output hashes identical within each I/O profile). Cells: prefill tok/s / decode tok/s.
 
-- **vLLM-2080Ti-Definitive** is the older Qwen4-35B-A3B result (not
-  Qwen3.8-Flash-Next): `vllm-tp4pp1-dcp2-dflash.jsonl` from the
-  `mode-e-fixed` standardized suite on the default nvdriver P2P-on +
-  `gpu_unlock` stack (file copied to
-  `work/bench-results/older-vllm/vllm-tp4pp1-dcp2-dflash.jsonl`). Its older
-  2-GPU historical baseline (`bench-vllm-qwen4-20261216-123244.jsonl`) gives
-  4K/128 mean 7215.23 / 426.92 and 32K/512 6075.93 / 425.40, also copied to
-  `work/bench-results/older-vllm/`.
+**4K/128**
 
-- **NInfer**: converted NVIDIA NVFP4 checkpoint artifact
-  (Qwen3.8-Flash-Next-NVFP4, 123 GiB, MTP head included); FP8 KV,
-  `--max-context 1048576 --rope-yarn --expert-residency device
-  --kv-resident 32768 --ngram-residency disk --max-concurrency 1`; completion
-  counts 128 / 512; `finish_reason=length`.
-- **Strata**: Niko1221 Strata 0.2.44-cuda13 (engine 0.1.94), model
-  `Maximilian228/Qwen3.8-Flash-Next-NVFP4-GPTQ-Strata`, 4-GPU layer split
-  (GPU3 main, GPU0-2 helpers), 1M context (YaRN4), `--kv k8v4 --kv-resident
-  32768`, MTP active (`--mtp /data/Strata-data/mtp/rt --spec 4
-  --spec-min-p 0.5`). Draft acceptance: 83/107, 78/122, 78/105 at 4K/128 and
-  264/394 at 32K/512; completion counts 128 / 512.
-- **Configuration caveat**: the wrapper default `DRAFTING=off` (and the stale
-  persisted launch state with `drafting: "off"`) starts Strata with suffix
-  drafting only, not the model MTP layer (~61 tok/s decode at 4K/128 in the
-  same benchmark). The correct run requires `DRAFTING=mtp` / `mtp: true` and
-  the `--mtp /data/Strata-data/mtp/rt` argument in the engine argv.
-- Basalt was evaluated and excluded from the final report: its Turing route
-  has no FP8 KV for Flash-Next and its best tested MTP configuration was
-  slower than both NInfer and Strata on this hardware.
+| Config | Driver | P2P | gpu_unlock | TP2 PP1 + DFlash2 | TP4 PP1 + DCP2 + DFlash2 | TP2×PP2 + DFlash2 | PP4 + DFlash2 |
+|---|---|---|---|---:|---:|---:|---:|
+| stock | stock 595 closed | NVLink pairs only | off | 4820.11 / 425.97 | 1916.57 / 294.72 | 3895.86 / 395.37 | 3283.30 / 276.32 |
+| stock-gpu-unlock | stock 595 closed | NVLink pairs only | on | 5235.90 / 427.66 | 1974.97 / 292.82 | 4190.68 / 398.13 | 3542.70 / 278.43 |
+| stock-p2p | stock 595 open + iosis3 P2P patch | all pairs (PCIe + NVLink) | off | 4733.47 / 425.19 | 5751.05 / 461.86 | 4008.54 / 420.27 | 3336.98 / 277.04 |
+| stock-p2p-gpu-unlock | stock 595 open + iosis3 P2P patch | all pairs (PCIe + NVLink) | on | 5217.46 / 427.67 | 6146.01 / 493.13 | 4278.29 / 423.05 | 3630.65 / 279.27 |
+| nvdriver-p2p-off | nvdriver 580 | off (force_p2p=0) | off | 1939.06 / 301.03 | 639.82 / 223.17 | 2221.95 / 285.74 | 3177.82 / 276.18 |
+| nvdriver-p2p-off-gpu-unlock | nvdriver 580 | off (force_p2p=0) | on | 2035.56 / 303.76 | 1069.94 / 227.51 | 2291.87 / 305.42 | 3415.71 / 294.47 |
+| nvdriver-p2p-on | nvdriver 580 | on (force_p2p=0x11) | off | 4298.48 / 422.18 | 5383.93 / 463.50 | 3788.44 / 390.16 | 3415.59 / 294.47 |
+| nvdriver-p2p-on-gpu-unlock | nvdriver 580 | on (force_p2p=0x11) | on | 4734.33 / 423.84 | 5711.06 / 459.59 | 4045.32 / 391.89 | 3612.09 / 296.60 |
+
+**32K/512**
+
+| Config | Driver | P2P | gpu_unlock | TP2 PP1 + DFlash2 | TP4 PP1 + DCP2 + DFlash2 | TP2×PP2 + DFlash2 | PP4 + DFlash2 |
+|---|---|---|---|---:|---:|---:|---:|
+| stock | stock 595 closed | NVLink pairs only | off | 5889.46 / 411.27 | 2220.13 / 290.06 | 6128.10 / 411.90 | 6208.16 / 283.84 |
+| stock-gpu-unlock | stock 595 closed | NVLink pairs only | on | 6523.27 / 419.41 | 2288.07 / 288.53 | 6549.87 / 412.67 | 6561.56 / 290.93 |
+| stock-p2p | stock 595 open + iosis3 P2P patch | all pairs (PCIe + NVLink) | off | 5885.87 / 411.42 | 8509.58 / 482.08 | 6361.20 / 406.08 | 6413.92 / 289.67 |
+| stock-p2p-gpu-unlock | stock 595 open + iosis3 P2P patch | all pairs (PCIe + NVLink) | on | 6524.36 / 413.14 | 9213.63 / 485.59 | 6813.56 / 414.40 | 6817.42 / 291.91 |
+| nvdriver-p2p-off | nvdriver 580 | off (force_p2p=0) | off | 2068.19 / 291.33 | 1103.64 / 221.14 | 2721.03 / 292.74 | 5940.46 / 288.88 |
+| nvdriver-p2p-off-gpu-unlock | nvdriver 580 | off (force_p2p=0) | on | 2162.91 / 297.93 | 1176.84 / 226.12 | 2946.77 / 299.44 | 6275.17 / 286.66 |
+| nvdriver-p2p-on | nvdriver 580 | on (force_p2p=0x11) | off | 5327.93 / 406.51 | 7193.56 / 480.25 | 6021.37 / 405.78 | 6422.04 / 290.21 |
+| nvdriver-p2p-on-gpu-unlock | nvdriver 580 | on (force_p2p=0x11) | on | 5857.80 / 414.63 | 7745.91 / 479.51 | 6463.69 / 407.51 | 6788.09 / 286.98 |
+
+### Qwen3.8-Flash-Next NVFP4 — Strata only (detailed driver matrix)
+
+Runtime: `niko1221/strata:0.2.44-cuda13` (engine 0.1.94), model `Maximilian228/Qwen3.8-Flash-Next-NVFP4-GPTQ-Strata`, 4-GPU layer split (GPU3 main/GPU0-2 helpers), 1M context (YaRN4), k8v4 KV, built-in suffix drafting in this matrix (MTP is not active in the matrix runs; the optimized MTP run is listed separately below). Deterministic matrix prompt (`temperature=0`, `seed=0`; prompt token counts 4128/32800). Cells: prefill tok/s / decode tok/s.
+
+| Config | Driver | P2P | gpu_unlock | 4K/128 prefill / decode | 32K/512 prefill / decode |
+|---|---|---|---|---:|---:|
+| stock | stock 595 closed | NVLink pairs only | off | 828.10 / 51.30 | 2453.60 / 47.80 |
+| stock-gpu-unlock | stock 595 closed | NVLink pairs only | on | 865.80 / 51.30 | 2686.20 / 47.70 |
+| stock-p2p | stock 595 open + iosis3 P2P patch | all pairs (PCIe + NVLink) | off | 822.70 / 51.30 | 2471.20 / 47.60 |
+| stock-p2p-gpu-unlock | stock 595 open + iosis3 P2P patch | all pairs (PCIe + NVLink) | on | 871.30 / 51.20 | 2644.90 / 47.70 |
+| nvdriver-p2p-off | nvdriver 580 | off (force_p2p=0) | off | 844.50 / 51.50 | 2581.00 / 47.80 |
+| nvdriver-p2p-off-gpu-unlock | nvdriver 580 | off (force_p2p=0) | on | 890.30 / 51.30 | 2827.40 / 47.60 |
+| nvdriver-p2p-on | nvdriver 580 | on (force_p2p=0x11) | off | 833.80 / 51.30 | 2580.30 / 47.80 |
+| nvdriver-p2p-on-gpu-unlock | nvdriver 580 | on (force_p2p=0x11) | on | 899.80 / 51.40 | 2824.00 / 47.70 |
+
+**Optimized Strata MTP result (default nvdriver P2P-on + gpu_unlock stack, 1M context, k8v4 KV, model `Maximilian228/Qwen3.8-Flash-Next-NVFP4-GPTQ-Strata`, 4-GPU layer split):** 4K/128 830.97 prefill / 84.90 decode tok/s (median decode 84.5, max 89.9; MTP draft acceptance 83/107, 78/122, 78/105); 32K/512 2415.8 / 64.8 tok/s (acceptance 264/394; full 128/512-token completions). This uses MTP (`--mtp /data/Strata-data/mtp/rt --spec 4 --spec-min-p 0.5`) and the final benchmark prompt; `DRAFTING=off`/stale persisted state uses suffix drafting only (~61 tok/s decode at 4K/128).
+
+**Separate runtime reference (not a driver-matrix table):** NInfer (converted Qwen3.8-Flash-Next NVFP4 artifact, 123 GiB incl. MTP head; FP8 KV; MTP 3 drafts; 4-stage PP; `--max-context 1048576 --rope-yarn --kv-resident 32768 --ngram-residency disk --max-concurrency 1`) on the default nvdriver P2P-on + gpu_unlock stack measured 4K/128 1214.74 / 98.05 tok/s (median decode 98.49) and 32K/512 1448.49 / 76.48 tok/s.
+
 
 ### 6. Standard driver_bench capture `[O]`
 
@@ -272,9 +283,9 @@ reported 41 complete / 0 partial / 5 unavailable measurements:
 | llm_cuda_load_ms / cuda_model_mib | 14.8 s / 935 MiB |
 | LLM greedy output SHA-256 | `d33f46cb2cc94b9d578b4ab9d857b7475b732914239c33ce4f08a71c3ca6592c` |
 
-Skipped/unavailable: module cycle (requires root, unbound GPUs and a disposable
-guest), BAR1 DMA-BUF mmap (not supported by this CUDA/driver), Vulkan
-(`vulkaninfo` not installed). For NixOS, the pinned llama.cpp binaries were
+Clipped: automatic `driver_bench --module-cycle --yes` (requires root, unbound
+GPUs and a disposable guest; the manual clean module cycle passed in §7), BAR1
+DMA-BUF mmap (not supported by this CUDA/driver), Vulkan (`vulkaninfo` not installed). For NixOS, the pinned llama.cpp binaries were
 executed with the NixOS glibc loader and an RPATH/LD_LIBRARY_PATH covering
 glibc, libstdc++, OpenSSL, cudart and `/run/opengl-driver/lib`; no llama.cpp
 source or flags were changed. Benchmark tool settings recorded by the tool:
@@ -282,7 +293,11 @@ source or flags were changed. Benchmark tool settings recorded by the tool:
 runtime was not used (the pinned cached release tree was used after fixing its
 NixOS interpreter path).
 
-### 7. Open issues `[O]`
+### 7. Manual clean `nvidia_rs` module cycle `[O]`
+
+After stopping `model-control` and the Strata container (no GPU clients; `/sys/module/nvidia_rs/refcnt` dropped from 356 to 4), all four GPU PCI functions were unbound from `/sys/bus/pci/drivers/nvidia_rs/unbind` (refcnt 4 → 0). `rmmod nvidia_rs` completed in ~206 ms with the module removed; `modprobe nvidia_rs` completed in ~439 ms, and the driver rebound all four GPU functions (`0000:86:00.0`, `0000:89:00.0`, `0000:8c:00.0`, `0000:8d:00.0`). Root `nvidia-smi -L` listed all four RTX 2080 Ti cards with their original UUIDs after reload; `gpu_unlock` stayed loaded (refcnt 0). Rough edge: `/dev/nvidia1` and `/dev/nvidia2` remained mode 000 and `nvdriver-bind` for GPU1 logged `no stock-named device for nvidia1` after reload, so unprivileged `nvidia-smi` reported `Insufficient Permissions`; a normal host reboot restored the udev/bind nodes and the normal services. The tool's automatic `driver_bench.py --module-cycle --yes` was not run because it requires all GPUs unbound and a disposable guest; this manual equivalent passed without nvdriver source changes.
+
+### 8. Open issues `[O]`
 
 - Fixing CUDA P2P on Turing with nvdriver requires BAR1 resize to 32 GiB; the
   static 256 MiB BAR1 only maps ~130 MiB of peer VRAM and surfaces as CUDA 401.
