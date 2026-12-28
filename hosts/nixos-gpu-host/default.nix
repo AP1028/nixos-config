@@ -3,7 +3,21 @@
   lib,
   pkgs,
   ...
-}: {
+}: let
+  # Stock NVIDIA 595 userspace with open kernel modules patched for PCIe BAR1
+  # P2P using the nvidia-unlock (iosis3) combined 595.112.07 patch. The
+  # userspace and firmware match the stock 595.112.07 package.
+  stockDriver = config.boot.kernelPackages.nvidiaPackages.stable;
+  stockP2pDriver = stockDriver.overrideAttrs (old: {
+    passthru =
+      (old.passthru or {})
+      // {
+        open = old.passthru.open.overrideAttrs (prev: {
+          patches = (prev.patches or []) ++ [./stock-p2p/p2p-combined-595.112.07.patch];
+        });
+      };
+  });
+in {
   imports = [
     ./hardware-configuration.nix
     ./networking
@@ -87,6 +101,29 @@
     hardware.nvidia.package = lib.mkForce config.boot.kernelPackages.nvidiaPackages.stable;
     hardware.nvidia.open = lib.mkForce false;
     local.gpuUnlock.enable = lib.mkForce false;
+  };
+
+  # Stock NVIDIA 595 open kernel modules with the aikitoria/iosis3 BAR1 P2P
+  # patch. BAR1 is already enlarged to 32 GiB by bar1-resize with the static
+  # 32 GiB mapping; these specialisations do not load nvdriver.
+  specialisation.stock-p2p.configuration = {
+    config,
+    lib,
+    ...
+  }: {
+    hardware.nvidia.package = lib.mkForce stockP2pDriver;
+    hardware.nvidia.open = lib.mkForce true;
+    local.gpuUnlock.enable = lib.mkForce false;
+  };
+
+  specialisation.stock-p2p-gpu-unlock.configuration = {
+    config,
+    lib,
+    ...
+  }: {
+    hardware.nvidia.package = lib.mkForce stockP2pDriver;
+    hardware.nvidia.open = lib.mkForce true;
+    local.gpuUnlock.enable = lib.mkForce true;
   };
 
   specialisation.nvdriver-p2p-off.configuration = {
