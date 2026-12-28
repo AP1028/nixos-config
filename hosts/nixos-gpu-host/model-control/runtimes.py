@@ -420,9 +420,27 @@ class NinferRuntime(StrataRuntime):
                 "healthy": False,
                 "detail": f"container state is {container_state}",
             }
-        status, _body = _http_health(self.health_url, timeout=1.5)
+        status, body = _http_health(self.health_url, timeout=1.5)
         if status is not None and 200 <= status < 300:
-            return {"state": "ready", "healthy": True, "http_status": status, "detail": "health check passed"}
+            # NInfer answers /v1/models with HTTP 200 + {"error": {"code":
+            # "model_loading", ...}} while the artifact is still loading, so
+            # a 2xx status alone is not enough; require a non-empty model list.
+            try:
+                payload = json.loads(body)
+            except ValueError:
+                payload = None
+            if (
+                isinstance(payload, dict)
+                and "error" not in payload
+                and isinstance(payload.get("data"), list)
+                and len(payload["data"]) > 0
+            ):
+                return {"state": "ready", "healthy": True, "http_status": status, "detail": "health check passed"}
+            return {
+                "state": "starting",
+                "healthy": False,
+                "detail": "container is running; model is loading",
+            }
         if status is None:
             return {
                 "state": "starting",
