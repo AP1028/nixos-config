@@ -39,11 +39,17 @@
 in {
   imports = [./nix/module.nix];
 
-  hardware.nvidia.open = true;
-  hardware.nvidia.package = nvidiaPackage config.boot.kernelPackages {userspace = "580.178.04";};
+  options.local.nvdriverPackage = lib.mkOption {
+    type = lib.types.package;
+    readOnly = true;
+    description = "The nvdriver (nvidia_rs.ko) driver package for explicit nvdriver specialisations.";
+  };
 
-  # Keep nvdriver's default force_p2p=0x11. CUDA peer/IPC needs a BAR1 window
-  # that covers the peer allocation; the bar1-resize service gives each 22 GB
-  # card a 32 GiB BAR1 before the driver loads. (With the stock 256 MiB BAR1,
-  # CUDA peer IPC fails with cudaErrorIllegalState 401.)
+  config = {
+    # The host default is the stock open 595 driver with the P2P patch and
+    # gpu_unlock (see hosts/nixos-gpu-host/default.nix). nvdriver stays
+    # available through the nvdriver-* systemd-boot specialisations, which
+    # select this package.
+    local.nvdriverPackage = nvidiaPackage config.boot.kernelPackages {userspace = "580.178.04";};
+  };
 }

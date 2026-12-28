@@ -42,6 +42,7 @@ in {
     ./bar1-resize
     ./vllm
     ./nvdriver
+    ./ninfer
     ./strata
     ./model-control
     ./training
@@ -68,18 +69,24 @@ in {
   # runtime-suspended / D3 switch ports.
   boot.kernelParams = ["module_blacklist=xhci_pci" "pcie_port_pm=off"];
 
+  # Day-to-day/default driver: stock closed-source-NVIDIA userspace 595.112.07
+  # with open kernel modules patched for PCIe BAR1 P2P (iosis3 combined
+  # patch) plus the gpu_unlock tensor-core unlock. This is the fastest
+  # combination; nvdriver is kept as explicit nvdriver-* systemd-boot
+  # specialisations for bring-up and benchmarking.
   hardware.nvidia = {
     nvidiaSettings = false;
+    package = stockP2pDriver;
+    open = true;
   };
 
-  # Keep the tensor-core unlock on in the default nvdriver entry again after
-  # the mode D (nvdriver without unlock) baseline run.
+  # Keep the tensor-core unlock on by default.
   local.gpuUnlock.enable = true;
 
   # Keep the known-good stock NVIDIA 595 + gpu_unlock stack as an explicit
-  # systemd-boot entry next to the default nvdriver entry. The previous
-  # generation also remains in systemd-boot, but this named entry survives
-  # generation pruning and is easy to pick after a failed nvdriver bring-up.
+  # systemd-boot entry. The previous generation also remains in systemd-boot,
+  # but this named entry survives generation pruning and is easy to pick
+  # after a failed driver change.
   specialisation.stock-nvidia.configuration = {
     config,
     lib,
@@ -131,6 +138,8 @@ in {
     lib,
     ...
   }: {
+    hardware.nvidia.package = lib.mkForce config.local.nvdriverPackage;
+    hardware.nvidia.open = lib.mkForce true;
     hardware.nvdriver.moduleParams.force_p2p = lib.mkForce 0;
     local.gpuUnlock.enable = lib.mkForce false;
   };
@@ -140,6 +149,8 @@ in {
     lib,
     ...
   }: {
+    hardware.nvidia.package = lib.mkForce config.local.nvdriverPackage;
+    hardware.nvidia.open = lib.mkForce true;
     hardware.nvdriver.moduleParams.force_p2p = lib.mkForce 0;
     local.gpuUnlock.enable = lib.mkForce true;
   };
@@ -149,7 +160,19 @@ in {
     lib,
     ...
   }: {
+    hardware.nvidia.package = lib.mkForce config.local.nvdriverPackage;
+    hardware.nvidia.open = lib.mkForce true;
     local.gpuUnlock.enable = lib.mkForce false;
+  };
+
+  specialisation.nvdriver-p2p-on-gpu-unlock.configuration = {
+    config,
+    lib,
+    ...
+  }: {
+    hardware.nvidia.package = lib.mkForce config.local.nvdriverPackage;
+    hardware.nvidia.open = lib.mkForce true;
+    local.gpuUnlock.enable = lib.mkForce true;
   };
 
   environment.systemPackages = with pkgs; [

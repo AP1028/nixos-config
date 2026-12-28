@@ -396,9 +396,50 @@ class StrataRuntime(RuntimeAdapter):
         return super().logs(profile, lines)
 
 
+class NinferRuntime(StrataRuntime):
+    """NInfer Docker runtime (run-ninfer-qwen38 / stop-ninfer-qwen38).
+
+    NInfer has no Strata-style /health JSON; /v1/models returning any 2xx means
+    the model is loaded and the server is ready.  Container lifecycle and log
+    handling match the Strata runtime.
+    """
+
+    kind = "ninfer"
+
+    def probe(self) -> dict:
+        container_state, detail = self._container_status()
+        if container_state is None:
+            return {
+                "state": "stopped",
+                "healthy": False,
+                "detail": detail or "no container",
+            }
+        if container_state != "running":
+            return {
+                "state": "failed" if container_state in ("exited", "dead") else "starting",
+                "healthy": False,
+                "detail": f"container state is {container_state}",
+            }
+        status, _body = _http_health(self.health_url, timeout=1.5)
+        if status is not None and 200 <= status < 300:
+            return {"state": "ready", "healthy": True, "http_status": status, "detail": "health check passed"}
+        if status is None:
+            return {
+                "state": "starting",
+                "healthy": False,
+                "detail": "container is running; waiting for the model API",
+            }
+        return {
+            "state": "starting",
+            "healthy": False,
+            "detail": f"health endpoint returned HTTP {status}",
+        }
+
+
 RUNTIME_TYPES: dict[str, type[RuntimeAdapter]] = {
     "vllm": VllmRuntime,
     "strata": StrataRuntime,
+    "ninfer": NinferRuntime,
 }
 
 

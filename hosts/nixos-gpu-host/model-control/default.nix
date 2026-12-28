@@ -7,9 +7,11 @@
 #   * https://<host>:8000/  -> control panel + management API
 #   * https://<host>:8001/  -> unified model API (streaming enabled)
 #
-# The service manages the vLLM (Qwen4) and Strata (Qwen3.8-Flash-Next NVFP4)
-# runtimes through their wrapper scripts. vLLM listens on loopback/LAN port
-# 9001 internally; Strata listens on 8080; neither is the public API endpoint.
+# The service manages the vLLM (Qwen4), Strata (Qwen3.8-Flash-Next NVFP4) and
+# NInfer (Qwen3.8-Flash-Next NVFP4) runtimes through their wrapper scripts.
+# vLLM listens on loopback/LAN port 9001 internally; Strata and NInfer use
+# port 8080 (only one runtime is active at a time); neither is the public API
+# endpoint.
 # nixos-webapp-vm fronts these ports as /private/model-control/ (Authelia) and
 # /api/v1/ (API key), respectively.
 {
@@ -62,6 +64,19 @@
         STRATA_VISION = "cpu";
         STRATA_DATA_DIR = "/home/${user}/models/strata-vision-data";
       };
+    }
+    {
+      id = "qwen3.8-flash-next-nvfp4-ninfer";
+      display_name = "Qwen3.8-Flash-Next NVFP4 (NInfer)";
+      runtime = "ninfer";
+      served_name = "qwen3.8-flash-next-nvfp4-ninfer";
+      backend_model = "qwen3.8-flash-next-nvfp4";
+      context = "1M";
+      capabilities = ["text" "1M context" "NVFP4" "FP8 KV" "MTP" "Turing sm_75" "4 GPU"];
+      description = "Qwen3.8-Flash-Next NVFP4 converted to the NInfer artifact served by NInfer across all four RTX 2080 Ti cards (4-stage pipeline, device experts), FP8 KV cache, 1M context with YaRN, converted MTP head, one request at a time.";
+      note = "NInfer runtime. The converted 123 GiB artifact lives at /home/tianyixia/ninfer-work/qwen38-flash-next-nvfp4.ninfer. It loads all four GPUs and uses a 13.4 GiB pinned host KV cache plus device-resident experts; startup is about 30 s when page cache is warm.";
+      start_timeout_s = 1200;
+      stop_timeout_s = 240;
     }
     {
       id = "qwen4-35b-a3b-nvfp4-256k";
@@ -264,6 +279,17 @@
       api_base = "http://127.0.0.1:8080";
       container = "strata-qwen38";
       backend_key_file = "/home/${user}/models/strata-api-key";
+      stop_timeout_s = 240;
+    };
+    ninfer = {
+      kind = "ninfer";
+      label = "NInfer";
+      description = "NInfer CUDA 13 container, Qwen3.8-Flash-Next NVFP4, FP8 KV, 1M, 4-GPU pipeline";
+      start_command = ["/run/current-system/sw/bin/run-ninfer-qwen38"];
+      stop_command = ["/run/current-system/sw/bin/stop-ninfer-qwen38"];
+      health_url = "http://127.0.0.1:8080/v1/models";
+      api_base = "http://127.0.0.1:8080";
+      container = "ninfer-qwen38";
       stop_timeout_s = 240;
     };
     vllm = {
