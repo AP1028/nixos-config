@@ -78,6 +78,10 @@
       echo "WARNING: cannot drop page cache; if startup stalls, run: sudo sh -c 'sync; echo 3 >/proc/sys/vm/drop_caches'" >&2
     fi
 
+    # Launch the Niko Strata server directly from the saved NVFP4 install
+    # config.  The upstream entrypoint's launch step tries to rewrite/fetch
+    # drafting state and can hang on this offline host; the saved config
+    # already has all four GPUs, 1M context/YaRN4, k8v4 KV and the MTP layer.
     "$DOCKER" run -d \
       --name "$CONTAINER" \
       --device nvidia.com/gpu=all \
@@ -87,18 +91,11 @@
       --stop-timeout 120 \
       -v "$DATA_DIR:/data" \
       -v "$KEY_FILE:/run/secrets/strata-api-key:ro" \
-      -e FAMILY=nvfp4 \
-      -e MODEL=NVFP4 \
-      -e GPU_ROLES="''${STRATA_GPU_ROLES:-0=helper,1=helper,2=helper,3=main}" \
-      -e VISION="$VISION" \
-      -e DRAFTING=off \
-      -e CONTEXT=1m \
-      -e PARALLEL=1 \
       -e STRATA_PLE_AUTO_RAM=0 \
-      -e API_KEY_FILE=/run/secrets/strata-api-key \
-      -e PORT=8080 \
-      "$IMAGE" >/dev/null
-    echo "Started $CONTAINER (Qwen3.8-Flash-Next NVFP4, 4-GPU layer split over GPUs 0-3, 1M context, vision=$VISION) on port $PORT."
+      -e STRATA_UPDATE_CHECK=0 \
+      --entrypoint /bin/sh \
+      "$IMAGE" -c 'exec /opt/strata/terminal/python/bin/python3 /opt/strata/terminal/serve/server.py --engine strata --config /data/install/strata-nvfp4-nvfp4.json --host 0.0.0.0 --port 8080 --api-key "$(cat /run/secrets/strata-api-key)"' >/dev/null
+    echo "Started $CONTAINER (Qwen3.8-Flash-Next NVFP4, 4-GPU layer split over GPUs 0-3, 1M context, MTP, vision=$VISION) on port $PORT."
     echo "API key file: $KEY_FILE"
     echo "Follow startup: docker logs -f $CONTAINER"
   '';

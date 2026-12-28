@@ -207,7 +207,39 @@ Full 80-row tables and driver proof are in `docs/nvdriver-gpu-host.md`. The serv
 2080Ti-Definitive fork with our local DFlash2-PP patch and the Strata fork
 image, not stock runtimes.
 
-### 5. Open issues `[O]`
+### 5. Optimized single-stream engine serving on nvdriver (NInfer + Strata) `[O]`
+
+Finalized Qwen3.8-Flash-Next NVFP4 serving measurements on the default nvdriver
+P2P-on + gpu_unlock stack, at 1M-token context (YaRN factor 4), full
+128/512-token completions, single stream, `temperature=0`, greedy. Raw JSON is
+under `optimized/` in the benchmark-results tree.
+
+| Engine | KV / acceleration | 4K/128 prefill mean tok/s | 4K/128 decode mean tok/s | 32K/512 prefill tok/s | 32K/512 decode tok/s |
+|---|---|---:|---:|---:|---:|
+| NInfer | FP8 KV, MTP 3 drafts, 4-stage PP, 4 GPUs | 1214.74 (median 1214.45) | 98.05 (median 98.49) | 1448.49 | 76.48 |
+| Strata (`niko1221/strata:0.2.44-cuda13`, engine 0.1.94) | k8v4 KV, MTP, 4-GPU layer split | 830.97 (median 833.4) | 84.9 (median 84.5, max 89.9) | 2415.8 | 64.8 |
+
+- **NInfer**: converted NVIDIA NVFP4 checkpoint artifact
+  (Qwen3.8-Flash-Next-NVFP4, 123 GiB, MTP head included); FP8 KV,
+  `--max-context 1048576 --rope-yarn --expert-residency device
+  --kv-resident 32768 --ngram-residency disk --max-concurrency 1`; completion
+  counts 128 / 512; `finish_reason=length`.
+- **Strata**: Niko1221 Strata 0.2.44-cuda13 (engine 0.1.94), model
+  `Maximilian228/Qwen3.8-Flash-Next-NVFP4-GPTQ-Strata`, 4-GPU layer split
+  (GPU3 main, GPU0-2 helpers), 1M context (YaRN4), `--kv k8v4 --kv-resident
+  32768`, MTP active (`--mtp /data/Strata-data/mtp/rt --spec 4
+  --spec-min-p 0.5`). Draft acceptance: 83/107, 78/122, 78/105 at 4K/128 and
+  264/394 at 32K/512; completion counts 128 / 512.
+- **Configuration caveat**: the wrapper default `DRAFTING=off` (and the stale
+  persisted launch state with `drafting: "off"`) starts Strata with suffix
+  drafting only, not the model MTP layer (~61 tok/s decode at 4K/128 in the
+  same benchmark). The correct run requires `DRAFTING=mtp` / `mtp: true` and
+  the `--mtp /data/Strata-data/mtp/rt` argument in the engine argv.
+- Basalt was evaluated and excluded from the final report: its Turing route
+  has no FP8 KV for Flash-Next and its best tested MTP configuration was
+  slower than both NInfer and Strata on this hardware.
+
+### 6. Open issues `[O]`
 
 - Fixing CUDA P2P on Turing with nvdriver requires BAR1 resize to 32 GiB; the
   static 256 MiB BAR1 only maps ~130 MiB of peer VRAM and surfaces as CUDA 401.

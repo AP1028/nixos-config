@@ -185,7 +185,7 @@ reboot start only the runtime you want, then restart it with
 `run-strata-qwen38` or `run-vllm-qwen4`.
 
 The wrapper launches with `FAMILY=nvfp4`, `MODEL=NVFP4`,
-`VISION=${STRATA_VISION:-off}`, `DRAFTING=off`, `CONTEXT=1m`, `PARALLEL=1`,
+`VISION=${STRATA_VISION:-off}`, `DRAFTING=${STRATA_DRAFTING:-mtp}`, `CONTEXT=1m`, `PARALLEL=1`,
 `GPU_ROLES=0=helper,1=helper,2=helper,3=main`, and `STRATA_PLE_AUTO_RAM=0`.
 The last variable makes the engine read the 51.2 GB
 PLE table directly instead of letting the residency policy lock it in RAM and
