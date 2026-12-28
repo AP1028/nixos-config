@@ -240,14 +240,14 @@ Runtime: `vLLM-2080Ti-Definitive v0.3.7-post3` with local Qwen4 DFlash2-PP patch
 | nvdriver-p2p-off-gpu-unlock | nvdriver 580 | off (force_p2p=0) | on | TP4 PP1 + DCP2 + DFlash2/7 (FP8 KV) | 1069.94 / 227.51 | 1176.84 / 226.12 |
 | nvdriver-p2p-off-gpu-unlock | nvdriver 580 | off (force_p2p=0) | on | TP2×PP2 + DFlash2/7 (FP8 KV) | 2291.87 / 305.42 | 2946.77 / 299.44 |
 | nvdriver-p2p-off-gpu-unlock | nvdriver 580 | off (force_p2p=0) | on | PP4 + DFlash2/7 (FP8 KV) | 3415.71 / 294.47 | 6275.17 / 286.66 |
-| nvdriver-p2p-on | nvdriver 580 | on (force_p2p=0x11) | off | TP2 PP1 + DFlash2/7 (FP8 KV) | 4298.48 / 422.18 | 5327.93 / 406.51 |
-| nvdriver-p2p-on | nvdriver 580 | on (force_p2p=0x11) | off | TP4 PP1 + DCP2 + DFlash2/7 (FP8 KV) | 5383.93 / 463.50 | 7193.56 / 480.25 |
-| nvdriver-p2p-on | nvdriver 580 | on (force_p2p=0x11) | off | TP2×PP2 + DFlash2/7 (FP8 KV) | 3788.44 / 390.16 | 6021.37 / 405.78 |
-| nvdriver-p2p-on | nvdriver 580 | on (force_p2p=0x11) | off | PP4 + DFlash2/7 (FP8 KV) | 3415.59 / 294.47 | 6422.04 / 290.21 |
-| nvdriver-p2p-on-gpu-unlock | nvdriver 580 | on (force_p2p=0x11) | on | TP2 PP1 + DFlash2/7 (FP8 KV) | 4734.33 / 423.84 | 5857.80 / 414.63 |
-| nvdriver-p2p-on-gpu-unlock | nvdriver 580 | on (force_p2p=0x11) | on | TP4 PP1 + DCP2 + DFlash2/7 (FP8 KV) | 5711.06 / 459.59 | 7745.91 / 479.51 |
-| nvdriver-p2p-on-gpu-unlock | nvdriver 580 | on (force_p2p=0x11) | on | TP2×PP2 + DFlash2/7 (FP8 KV) | 4045.32 / 391.89 | 6463.69 / 407.51 |
-| nvdriver-p2p-on-gpu-unlock | nvdriver 580 | on (force_p2p=0x11) | on | PP4 + DFlash2/7 (FP8 KV) | 3612.09 / 296.60 | 6788.09 / 286.98 |
+| nvdriver-p2p-on | nvdriver 580 | on (PCIe only) | off | TP2 PP1 + DFlash2/7 (FP8 KV) | 4298.48 / 422.18 | 5327.93 / 406.51 |
+| nvdriver-p2p-on | nvdriver 580 | on (PCIe only) | off | TP4 PP1 + DCP2 + DFlash2/7 (FP8 KV) | 5383.93 / 463.50 | 7193.56 / 480.25 |
+| nvdriver-p2p-on | nvdriver 580 | on (PCIe only) | off | TP2×PP2 + DFlash2/7 (FP8 KV) | 3788.44 / 390.16 | 6021.37 / 405.78 |
+| nvdriver-p2p-on | nvdriver 580 | on (PCIe only) | off | PP4 + DFlash2/7 (FP8 KV) | 3415.59 / 294.47 | 6422.04 / 290.21 |
+| nvdriver-p2p-on-gpu-unlock | nvdriver 580 | on (PCIe only) | on | TP2 PP1 + DFlash2/7 (FP8 KV) | 4734.33 / 423.84 | 5857.80 / 414.63 |
+| nvdriver-p2p-on-gpu-unlock | nvdriver 580 | on (PCIe only) | on | TP4 PP1 + DCP2 + DFlash2/7 (FP8 KV) | 5711.06 / 459.59 | 7745.91 / 479.51 |
+| nvdriver-p2p-on-gpu-unlock | nvdriver 580 | on (PCIe only) | on | TP2×PP2 + DFlash2/7 (FP8 KV) | 4045.32 / 391.89 | 6463.69 / 407.51 |
+| nvdriver-p2p-on-gpu-unlock | nvdriver 580 | on (PCIe only) | on | PP4 + DFlash2/7 (FP8 KV) | 3612.09 / 296.60 | 6788.09 / 286.98 |
 
 #### Table 2 — Qwen3.8-Flash-Next NVFP4 (Strata only)
 
@@ -261,9 +261,9 @@ Runtime: `niko1221/strata:0.2.44-cuda13` (engine 0.1.94), model `Maximilian228/Q
 | stock-p2p-gpu-unlock | stock 595 open + iosis3 P2P patch | all pairs (PCIe + NVLink) | on | Strata 0.2.44, 4-GPU layer split, 1M, k8v4 KV, suffix drafting | 871.30 / 51.20 | 2644.90 / 47.70 |
 | nvdriver-p2p-off | nvdriver 580 | off (force_p2p=0) | off | Strata 0.2.44, 4-GPU layer split, 1M, k8v4 KV, suffix drafting | 844.50 / 51.50 | 2581.00 / 47.80 |
 | nvdriver-p2p-off-gpu-unlock | nvdriver 580 | off (force_p2p=0) | on | Strata 0.2.44, 4-GPU layer split, 1M, k8v4 KV, suffix drafting | 890.30 / 51.30 | 2827.40 / 47.60 |
-| nvdriver-p2p-on | nvdriver 580 | on (force_p2p=0x11) | off | Strata 0.2.44, 4-GPU layer split, 1M, k8v4 KV, suffix drafting | 833.80 / 51.30 | 2580.30 / 47.80 |
-| nvdriver-p2p-on-gpu-unlock | nvdriver 580 | on (force_p2p=0x11) | on | Strata 0.2.44, 4-GPU layer split, 1M, k8v4 KV, suffix drafting | 899.80 / 51.40 | 2824.00 / 47.70 |
-| nvdriver-p2p-on-gpu-unlock (optimized) | nvdriver 580 | on (force_p2p=0x11) | on | Strata 0.2.44, 4-GPU layer split, 1M, k8v4 KV, MTP | 830.97 / 84.90 | 2415.80 / 64.80 |
+| nvdriver-p2p-on | nvdriver 580 | on (PCIe only) | off | Strata 0.2.44, 4-GPU layer split, 1M, k8v4 KV, suffix drafting | 833.80 / 51.30 | 2580.30 / 47.80 |
+| nvdriver-p2p-on-gpu-unlock | nvdriver 580 | on (PCIe only) | on | Strata 0.2.44, 4-GPU layer split, 1M, k8v4 KV, suffix drafting | 899.80 / 51.40 | 2824.00 / 47.70 |
+| nvdriver-p2p-on-gpu-unlock (optimized) | nvdriver 580 | on (PCIe only) | on | Strata 0.2.44, 4-GPU layer split, 1M, k8v4 KV, MTP | 830.97 / 84.90 | 2415.80 / 64.80 |
 
 ### 6. Standard driver_bench capture `[O]`
 
