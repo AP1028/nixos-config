@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Summarize the 6-driver matrix outputs into markdown tables and checks."""
+"""Summarize the 8-driver matrix outputs into markdown tables and checks."""
 import argparse
 import json
 from pathlib import Path
@@ -11,6 +11,8 @@ MODES = [
     ("nvdriver-p2p-off-gpu-unlock", "nvdriver P2P off + gpu_unlock"),
     ("nvdriver-p2p-on", "nvdriver P2P on"),
     ("nvdriver-p2p-on-gpu-unlock", "nvdriver P2P on + gpu_unlock"),
+    ("stock-p2p", "stock + PCIe P2P"),
+    ("stock-p2p-gpu-unlock", "stock + PCIe P2P + gpu_unlock"),
 ]
 LAYOUTS = [
     ("tp2pp1-dflash", "TP2 + dspark"),
@@ -55,7 +57,7 @@ def main():
     ap.add_argument("--out", default="/home/tianyixia/Projects/local_ai/work/campaign_report.md")
     args = ap.parse_args()
     root = Path(args.root)
-    lines = ["# 6-driver matrix report", ""]
+    lines = ["# 8-driver matrix report", ""]
     all_ok = True
 
     data = {}
@@ -122,11 +124,11 @@ def main():
             lines.append(f"- prompt token counts differ: {prompt_cnts}")
         else:
             lines.append(f"- identical prompt token count: {next(iter(prompt_cnts), None)}")
-        lines.append(f"- all available configs identical: {sum(1 for mode,_ in MODES for layout,_ in LAYOUTS if (data[mode][layout] or {}).get(prof))}/24")
+        lines.append(f"- all available configs identical: {sum(1 for mode,_ in MODES for layout,_ in LAYOUTS if (data[mode][layout] or {}).get(prof))}/{len(MODES)*len(LAYOUTS)}")
         lines.append("")
 
     # Strata tables
-    lines += ["## Strata (built-in suffix drafting, 2 I/O profiles x 6 drivers)", "", "Built-in suffix drafting active (`--spec 4`); `enable_thinking: false`, `temperature=0`, `seed=0`; identical deterministic prompts.", ""]
+    lines += ["## Strata (built-in suffix drafting, 2 I/O profiles x 8 drivers)", "", "Built-in suffix drafting active (`--spec 4`); `enable_thinking: false`, `temperature=0`, `seed=0`; identical deterministic prompts.", ""]
     lines += ["| Driver config | I/O profile | Prefill tok/s | Decode tok/s | Completion tokens | Draft/Accepted | Content chars | Out SHA | Secret |", "|---|---|---:|---:|---:|---|---:|---|---|"]
     for mode, mlabel in MODES:
         recs = data[mode]["strata"]
@@ -157,7 +159,7 @@ def main():
             if r.get("contains_secret") is not True or r.get("completion_tokens") != int(prof.split("/")[1]):
                 all_ok = False
                 lines.append(f"- CHECK FAIL {mlabel}/{prof}: secret={r.get('contains_secret')} tokens={r.get('completion_tokens')}")
-        lines.append(f"- all available configs identical: {cnt}/6; prompt tokens: " + ", ".join(f"{m}={((data[m]['strata'] or {}).get(prof) or {}).get('prompt_tokens')}" for m,_ in MODES))
+        lines.append(f"- all available configs identical: {cnt}/{len(MODES)}; prompt tokens: " + ", ".join(f"{m}={((data[m]['strata'] or {}).get(prof) or {}).get('prompt_tokens')}" for m,_ in MODES))
         lines.append("")
 
     lines += ["## Validation summary", "", f"ALL CHECKS PASSED: **{all_ok}**", ""]

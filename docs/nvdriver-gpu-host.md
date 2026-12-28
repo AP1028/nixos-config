@@ -5,7 +5,13 @@ kernel driver (`nvidia_rs.ko`) with NVIDIA 580.178.04 userspace, the
 `gpu_unlock` tensor-core unlock, and a boot-time 32 GiB BAR1 resize for CUDA
 P2P through the Broadcom PEX880xx PCIe switch. The previous stock
 NVIDIA 595.112.07 + `gpu_unlock` stack remains available as a named
-systemd-boot entry, `NixOS (stock-nvidia)`.
+systemd-boot entry, `NixOS (stock-nvidia)`. A further stock-driver P2P
+variant is available on generation 100 as `stock-p2p` and
+`stock-p2p-gpu-unlock`: the official stock 595.112.07 open kernel modules
+patched with the `iosis3/nvidia-unlock` P2P patch (`p2p-combined-595.112.07.patch`,
+derived from `aikitoria/open-gpu-kernel-modules`) plus the same 32 GiB BAR1
+setup. It keeps stock 595 userspace and, on this host, both the physical
+NVLink pairs and all-pair PCIe P2P are active.
 
 This runbook records the configuration that makes all-to-all CUDA/NCCL P2P
 work on these four Turing cards, the measurements that led to it, and the
@@ -19,8 +25,10 @@ exact failure reported for nvdriver when BAR1 was left at its stock 256 MiB.
 > stack.
 > **Link summary:** nvdriver never brings NVLink up on Turing (`nvidia-smi
 > nvlink -s`: all links inactive; topo `PXB`/`PIX`); the 32 GiB BAR1 work is
-> PCIe P2P through the PEX880xx switch. Stock 595 still activates NVLink on
-> the two pairs (0-1 and 2-3) with PCIe cross-pair P2P off.
+> PCIe P2P through the PEX880xx switch. Stock 595 closed modules activate
+> NVLink on the two pairs (0-1 and 2-3) with PCIe cross-pair P2P off. Stock
+> 595 open modules with the P2P patch keep NVLink active on those pairs and
+> add all-pair PCIe P2P (32 GiB BAR1).
 
 ## Why P2P needed extra work
 
@@ -177,7 +185,9 @@ systemd-boot entries for the benchmark/fallback driver states:
 `stock` (stock 595, no gpu_unlock), `stock-nvidia` (stock 595 +
 `gpu_unlock`), `nvdriver-p2p-off` (nvdriver, `force_p2p=0`, no gpu_unlock),
 `nvdriver-p2p-off-gpu-unlock`, and `nvdriver-p2p-on` (nvdriver P2P on, no
-gpu_unlock). Selecting `stock-nvidia` from systemd-boot is the safe recovery
+gpu_unlock). Generation 100 adds `stock-p2p` (stock 595 open modules + P2P
+patch, no unlock) and `stock-p2p-gpu-unlock` (same + `gpu_unlock`). Selecting
+`stock-nvidia` from systemd-boot is the safe recovery
 if a future nvdriver/boot experiment fails; the nvdriver entry remains the
 default. If a layout experiment ever hangs, IPMI power cycling restores the
 firmware's PCIe layout and the service retries on the next boot; boot the
@@ -193,10 +203,10 @@ and CDI are ready earlier).
 
 ## Driver benchmark matrix
 
-On 2026-12-28 the full **60-profile** matrix was run (all single-stream,
+On 2026-12-28 the **80-profile** matrix was run (all single-stream,
 deterministic-output test prompt with `temperature=0`, `seed=0`):
-6 driver configurations × 4 vLLM layouts × 2 I/O profiles = 48 vLLM
-profiles, plus 6 driver configurations × 2 Strata profiles = 12 Strata
+8 driver configurations × 4 vLLM layouts × 2 I/O profiles = 64 vLLM
+profiles, plus 8 driver configurations × 2 Strata profiles = 16 Strata
 profiles. Every output was checked for exact token/text identity and
 coherent continuation.
 
@@ -210,6 +220,8 @@ Driver configurations and link states:
 | nvdriver P2P off + gpu_unlock | nvdriver 580.178.04 (`force_p2p=0`) | on | off (all pairs) | off | `nixos-generation-99-specialisation-nvdriver-p2p-off-gpu-unlock.conf` |
 | nvdriver P2P on | nvdriver 580.178.04 (`force_p2p=0x11`, BAR1 32 GiB) | off | on (all pairs via PEX880xx) | off | `nixos-generation-99-specialisation-nvdriver-p2p-on.conf` |
 | nvdriver P2P on + gpu_unlock | nvdriver 580.178.04 (`force_p2p=0x11`, BAR1 32 GiB) | on | on (all pairs via PEX880xx) | off | `nixos-generation-99.conf` (default) |
+| stock + PCIe P2P | stock 595.112.07 open modules + P2P patch (`force_p2p` n/a; BAR1 32 GiB) | off | on (all pairs via PEX880xx) | on for pairs 0-1 / 2-3 | `nixos-generation-100-specialisation-stock-p2p.conf` |
+| stock + PCIe P2P + gpu_unlock | stock 595.112.07 open modules + P2P patch (BAR1 32 GiB) | on | on (all pairs via PEX880xx) | on for pairs 0-1 / 2-3 | `nixos-generation-100-specialisation-stock-p2p-gpu-unlock.conf` |
 
 **P2P workaround required on nvdriver Turing:** default 256 MiB BAR1 gives an
 `OK` topo matrix and working raw `cudaMemcpyPeerAsync`, but PyTorch/NCCL P2P
@@ -220,10 +232,24 @@ boot-time BAR1 resize to 32 GiB (`geforce-bar1-resize` + `gbr_layout`), and
 `force_p2p=0x11` (default). Full details are in the sections above.
 
 **NVLink:** nvdriver does not bring NVLink up on Turing (links remain inactive;
-not just a settings toggle in the current nvdriver build). Only stock 595
-activates the two physical NVLink pairs. The nvdriver "P2P on" configuration
-means PCIe P2P through the PEX880xx switch, ~12–13 GB/s NCCL / ~13 GB/s
-torch D2D, not NVLink (~35 GB/s NCCL / ~47 GB/s D2D on stock pairs).
+not just a settings toggle in the current nvdriver build). Stock 595 activates
+the two physical NVLink pairs (both closed and patched-open modules). The
+nvdriver "P2P on" configuration means PCIe P2P through the PEX880xx switch,
+~12–13 GB/s NCCL / ~13 GB/s torch D2D, not NVLink (~35 GB/s NCCL / ~47 GB/s
+D2D on stock pairs). The patched stock open modules expose both paths: NVLink
+for pairs 0-1/2-3 and all-pair PCIe P2P via the PEX880xx switch.
+
+**Stock-driver P2P unlock (generation 100):** the NVIDIA closed kernel
+modules cannot be patched; stock closed 595 remains NVLink-only on these
+cards. The working stock-driver route is `hardware.nvidia.open = true` with
+the official 595.112.07 open modules patched by
+`hosts/nixos-gpu-host/stock-p2p/p2p-combined-595.112.07.patch` (copied from
+`iosis3/nvidia-unlock`, derived from `aikitoria/open-gpu-kernel-modules`). It
+sets P2P override `0x11`, BAR1 P2P type, and enables Resizable BAR; with the
+same 32 GiB BAR1 layout, `iommu=pt`, ACS disable list, blacklisted `xhci_pci`,
+and `pcie_port_pm=off`, `nvidia-smi topo -p2p r` reports `OK` for all six
+pairs and `nvidia-smi topo -m` still shows `NV2` for pairs 0-1/2-3. Details
+and provenance are in [stock-p2p-gpu-host.md](stock-p2p-gpu-host.md).
 
 The earlier A-E mode labels are retained only for the historical
 microbenchmarks below; the full current matrix is the six driver states in the
@@ -246,36 +272,13 @@ GPU0–3 in modes A/B are the four cards; "pair" for stock is the NVLink pairs
 new BAR1 and P2P enabled; all 12 torch copies and NCCL reductions verified
 their outputs.
 
-### Full 60-profile matrix results (2026-12-28)
+### Full 80-profile matrix results (2026-12-28)
 
-#### Deterministic output validation
-
-All 48 vLLM profiles (6 drivers × 4 layouts × 2 I/O profiles) and all 12
-Strata profiles (6 drivers × 2 I/O profiles) were run with identical prompts
-and identical random seed (`temperature=0`, `seed=0`, greedy, single stream).
-The deterministic prompt ends with `BLUE-OTTER-7391\n1 2 3 4 5 6 7 8 9 10 `
-and asks the model to continue counting from 11 to 1000; the prefill is part
-of the prompt to eliminate leading newline/space tokenization ties observed
-with the first prompt variant (those outputs were text-identical after
-whitespace normalization but differed in the first token). vLLM generated
-128/512 tokens with `contains_expected_prefix=True`; Strata generated 128/512
-tokens with `contains_secret=True` and built-in suffix drafting (`draft_n` >
-0). Every vLLM profile produced identical token hashes within its I/O profile
-(24/24 configs), and every Strata profile produced identical hashes (6/6
-configs).
-
-- vLLM 4K/128: identical prompt token count 4096; output SHA-256
-  `3da62d4860f7a0a8936f2244bd25e4549cbbcabf37228d5f8a03f5ea571f20fd` (24/24)
-- vLLM 32K/512: identical prompt token count 32768; output SHA-256
-  `2e263b9f2487a48a3edc78dfe96feabf7c7df6b36d82c535567d99ec54b58d5c` (24/24)
-- Strata 4K/128: identical prompt token count 4128; output SHA-256
-  `0c1025cf8fee20447360636b01d4b00578545af9ff3d6888bb9a5a7d6c75624a` (6/6)
-- Strata 32K/512: identical prompt token count 32800; output SHA-256
-  `33c077c1a793a2361a6e1c92ad7b667abb495b4076959b7cbfa383915475def8` (6/6)
-
-The tables below are the deterministic single-stream timings from those
-requests.
-
+The matrix was extended from 6 to 8 driver configurations by adding the two
+stock 595 open-module P2P configurations (`stock-p2p` and
+`stock-p2p-gpu-unlock`): 64 vLLM profiles and 16 Strata profiles, 80 total
+deterministic-output profiles. All 32 vLLM configs per I/O profile and all 8
+Strata configs per I/O profile matched exactly.
 
 #### vLLM deterministic output + single-request timings
 
@@ -309,11 +312,19 @@ Prompt: identical deterministic prompt per I/O profile; `temperature=0`, `seed=0
 | nvdriver P2P on + gpu_unlock | TP4 + dspark | 5711.1 | 459.6 | 128 | 3da62d4860f7 | True |
 | nvdriver P2P on + gpu_unlock | TP2xPP2 + dspark | 4045.3 | 391.9 | 128 | 3da62d4860f7 | True |
 | nvdriver P2P on + gpu_unlock | PP4 + dspark | 3612.1 | 296.6 | 128 | 3da62d4860f7 | True |
+| stock + PCIe P2P | TP2 + dspark | 4733.5 | 425.2 | 128 | 3da62d4860f7 | True |
+| stock + PCIe P2P | TP4 + dspark | 5751.1 | 461.9 | 128 | 3da62d4860f7 | True |
+| stock + PCIe P2P | TP2xPP2 + dspark | 4008.5 | 420.3 | 128 | 3da62d4860f7 | True |
+| stock + PCIe P2P | PP4 + dspark | 3337.0 | 277.0 | 128 | 3da62d4860f7 | True |
+| stock + PCIe P2P + gpu_unlock | TP2 + dspark | 5217.5 | 427.7 | 128 | 3da62d4860f7 | True |
+| stock + PCIe P2P + gpu_unlock | TP4 + dspark | 6146.0 | 493.1 | 128 | 3da62d4860f7 | True |
+| stock + PCIe P2P + gpu_unlock | TP2xPP2 + dspark | 4278.3 | 423.1 | 128 | 3da62d4860f7 | True |
+| stock + PCIe P2P + gpu_unlock | PP4 + dspark | 3630.7 | 279.3 | 128 | 3da62d4860f7 | True |
 
 ###### 4K/128 output validation
 
 - identical prompt token count: 4096
-- all available configs identical: 24/24
+- all available configs identical: 32/32
 
 ##### 32K/512
 
@@ -343,13 +354,21 @@ Prompt: identical deterministic prompt per I/O profile; `temperature=0`, `seed=0
 | nvdriver P2P on + gpu_unlock | TP4 + dspark | 7745.9 | 479.5 | 512 | 2e263b9f2487 | True |
 | nvdriver P2P on + gpu_unlock | TP2xPP2 + dspark | 6463.7 | 407.5 | 512 | 2e263b9f2487 | True |
 | nvdriver P2P on + gpu_unlock | PP4 + dspark | 6788.1 | 287.0 | 512 | 2e263b9f2487 | True |
+| stock + PCIe P2P | TP2 + dspark | 5885.9 | 411.4 | 512 | 2e263b9f2487 | True |
+| stock + PCIe P2P | TP4 + dspark | 8509.6 | 482.1 | 512 | 2e263b9f2487 | True |
+| stock + PCIe P2P | TP2xPP2 + dspark | 6361.2 | 406.1 | 512 | 2e263b9f2487 | True |
+| stock + PCIe P2P | PP4 + dspark | 6413.9 | 289.7 | 512 | 2e263b9f2487 | True |
+| stock + PCIe P2P + gpu_unlock | TP2 + dspark | 6524.4 | 413.1 | 512 | 2e263b9f2487 | True |
+| stock + PCIe P2P + gpu_unlock | TP4 + dspark | 9213.6 | 485.6 | 512 | 2e263b9f2487 | True |
+| stock + PCIe P2P + gpu_unlock | TP2xPP2 + dspark | 6813.6 | 414.4 | 512 | 2e263b9f2487 | True |
+| stock + PCIe P2P + gpu_unlock | PP4 + dspark | 6817.4 | 291.9 | 512 | 2e263b9f2487 | True |
 
 ###### 32K/512 output validation
 
 - identical prompt token count: 32768
-- all available configs identical: 24/24
+- all available configs identical: 32/32
 
-#### Strata (built-in suffix drafting, 2 I/O profiles x 6 drivers)
+#### Strata (built-in suffix drafting, 2 I/O profiles x 8 drivers)
 
 Built-in suffix drafting active (`--spec 4`); `enable_thinking: false`, `temperature=0`, `seed=0`; identical deterministic prompts.
 
@@ -367,17 +386,20 @@ Built-in suffix drafting active (`--spec 4`); `enable_thinking: false`, `tempera
 | nvdriver P2P on | 32K/512 | 2580.3 | 47.8 | 512 | 45/6 | 518 | 33c077c1a793 | True |
 | nvdriver P2P on + gpu_unlock | 4K/128 | 899.8 | 51.4 | 128 | 22/7 | 134 | 0c1025cf8fee | True |
 | nvdriver P2P on + gpu_unlock | 32K/512 | 2824.0 | 47.7 | 512 | 45/6 | 518 | 33c077c1a793 | True |
+| stock + PCIe P2P | 4K/128 | 822.7 | 51.3 | 128 | 22/7 | 134 | 0c1025cf8fee | True |
+| stock + PCIe P2P | 32K/512 | 2471.2 | 47.6 | 512 | 51/7 | 518 | 33c077c1a793 | True |
+| stock + PCIe P2P + gpu_unlock | 4K/128 | 871.3 | 51.2 | 128 | 22/7 | 134 | 0c1025cf8fee | True |
+| stock + PCIe P2P + gpu_unlock | 32K/512 | 2644.9 | 47.7 | 512 | 51/7 | 518 | 33c077c1a793 | True |
 
 ##### Strata 4K/128 output validation
-- all available configs identical: 6/6; prompt tokens: stock=4128, stock-gpu-unlock=4128, nvdriver-p2p-off=4128, nvdriver-p2p-off-gpu-unlock=4128, nvdriver-p2p-on=4128, nvdriver-p2p-on-gpu-unlock=4128
+- all available configs identical: 8/8; prompt tokens: stock=4128, stock-gpu-unlock=4128, nvdriver-p2p-off=4128, nvdriver-p2p-off-gpu-unlock=4128, nvdriver-p2p-on=4128, nvdriver-p2p-on-gpu-unlock=4128, stock-p2p=4128, stock-p2p-gpu-unlock=4128
 
 ##### Strata 32K/512 output validation
-- all available configs identical: 6/6; prompt tokens: stock=32800, stock-gpu-unlock=32800, nvdriver-p2p-off=32800, nvdriver-p2p-off-gpu-unlock=32800, nvdriver-p2p-on=32800, nvdriver-p2p-on-gpu-unlock=32800
+- all available configs identical: 8/8; prompt tokens: stock=32800, stock-gpu-unlock=32800, nvdriver-p2p-off=32800, nvdriver-p2p-off-gpu-unlock=32800, nvdriver-p2p-on=32800, nvdriver-p2p-on-gpu-unlock=32800, stock-p2p=32800, stock-p2p-gpu-unlock=32800
 
 #### Validation summary
 
 ALL CHECKS PASSED: **True**
-
 
 ## Reproducing
 
@@ -390,7 +412,7 @@ The benchmark runner and scripts live in `experiments/nvdriver-bench/`:
 - `gpu_bench.py`, `nccl_bench.py`, `strata_bench.py` — standalone tests.
 - `run_output_matrix.sh <mode> <layouts...>`, `output_check.py`,
   `strata_output_check.py`, `run_strata_output.sh`,
-  `capture_driver_state.sh` — the deterministic 60-profile matrix used above
+  `capture_driver_state.sh` — the deterministic 80-profile matrix used above
   (prompts are built inside the vLLM/Strata containers with the model
   tokenizer; results on the host are under
   `/home/tianyixia/models/bench-results/outputs-<mode>/`).
@@ -431,9 +453,15 @@ and an all-`OK` P2P matrix.
    work under stock 595. With PCIe P2P fixed via the switch, nvdriver gives
    ~12–13 GB/s all pairs; enabling NVLink pairs on Turing would restore the
    ~47 GB/s pair path for TP2×PP2/TP2 workloads.
-3. The stock-fallback path (`NixOS (stock-nvidia)`, 595.112.07) continues to
-   work with the same 32 GiB BAR1 layout and `gpu_unlock`; stock cross-pair
-   P2P remains `CNS` (the known GeForce limitation).
+3. The stock-fallback path (`NixOS (stock-nvidia)`, 595.112.07 closed
+   modules) continues to work with the same 32 GiB BAR1 layout and
+   `gpu_unlock`; stock *closed* cross-pair P2P remains `CNS` (the known
+   GeForce limitation). Stock *open* 595.112.07 modules with the
+   `iosis3/nvidia-unlock` P2P patch (`stock-p2p`/`stock-p2p-gpu-unlock`, gen
+   100) unlock all-pair PCIe P2P while keeping NVLink active; all 20 added
+   profiles passed deterministic-output validation and are included in the
+   80-profile tables above. This confirms the P2P limit on stock 595 is in
+   the closed kernel modules' policy, not a hardware/switch limit.
 4. A PR-template-based field report draft is in
    `docs/FIELD-REPORT-4x-rtx2080ti-tu102-pex880xx-nixos.md`; upstream
    nvdriver field-report examples and `.github/PULL_REQUEST_TEMPLATE.md` were

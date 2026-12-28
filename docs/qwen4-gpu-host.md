@@ -324,8 +324,8 @@ bench-vllm-qwen4
 ### 4-GPU results (2026-12-28)
 
 All 48 vLLM profiles (6 driver configurations × 4 layouts × 2 I/O profiles)
-and 12 Strata profiles were run in the 60-profile deterministic matrix; see
-[nvdriver-gpu-host.md](nvdriver-gpu-host.md#full-60-profile-matrix-results-2026-12-28)
+and 12 Strata profiles were run in the original 60-profile deterministic matrix; see
+[nvdriver-gpu-host.md](nvdriver-gpu-host.md#full-80-profile-matrix-results-2026-12-28)
 for the cross-driver validation and full tables. The deterministic validation
 used one identical prompt per I/O profile with `temperature=0`, `seed=0`,
 greedy decoding, and a prefilled `BLUE-OTTER-7391\n1 2 3 4 5 6 7 8 9 10 `
@@ -350,17 +350,20 @@ KV cache / concurrency at 256K/8 on the 4-GPU profiles:
 
 The 500K and 1M KV figures were recorded during the earlier stock 595
 profile-start validation; the same profile definitions started successfully
-under the current stack and the 256K row was re-measured under mode E.
+under the current stack and the 256K row was re-measured under mode E. The
+8-driver matrix below includes the two added stock 595 open-module P2P
+configurations (`stock-p2p`, `stock-p2p-gpu-unlock`).
 
-### Full 6-driver × 4-layout × 2-profile vLLM matrix (2026-12-28)
+### Full 8-driver × 4-layout × 2-profile vLLM matrix (2026-12-28)
 
 Single-stream deterministic-prompt timings; `TP2`, `TP4`, `TP2xPP2`, `PP4`
-all use DFlash2/7. Driver link states: stock has NVLink pairs on and PCIe
-cross-pair P2P off; nvdriver has NVLink off always, with PCIe P2P off
-(`force_p2p=0`) or on for all pairs through the PEX880xx switch (`force_p2p=0x11`,
-32 GiB BAR1). `gpu_unlock` is orthogonal. Full validation output is in
-`/home/tianyixia/Projects/local_ai/work/campaign_report.md` and raw JSON under
-`/home/tianyixia/models/bench-results/outputs-<mode>/`.
+all use DFlash2/7. Driver link states include the two new stock 595
+open-module P2P configurations (`stock-p2p`, `stock-p2p-gpu-unlock`), which
+have NVLink pairs on and all-pair PCIe P2P via the 32 GiB BAR1; nvdriver has
+NVLink off always with PCIe P2P off/on; original stock closed 595 has NVLink
+pairs on and PCIe cross-pair P2P off. `gpu_unlock` is orthogonal. Full
+validation output: `experiments/nvdriver-bench/campaign-report-8drivers-2026-12-28.md`
+and raw JSON under `/home/tianyixia/models/bench-results/outputs-<mode>/`.
 
 ### vLLM deterministic output + single-request timings
 
@@ -394,11 +397,19 @@ Prompt: identical deterministic prompt per I/O profile; `temperature=0`, `seed=0
 | nvdriver P2P on + gpu_unlock | TP4 + dspark | 5711.1 | 459.6 | 128 | 3da62d4860f7 | True |
 | nvdriver P2P on + gpu_unlock | TP2xPP2 + dspark | 4045.3 | 391.9 | 128 | 3da62d4860f7 | True |
 | nvdriver P2P on + gpu_unlock | PP4 + dspark | 3612.1 | 296.6 | 128 | 3da62d4860f7 | True |
+| stock + PCIe P2P | TP2 + dspark | 4733.5 | 425.2 | 128 | 3da62d4860f7 | True |
+| stock + PCIe P2P | TP4 + dspark | 5751.1 | 461.9 | 128 | 3da62d4860f7 | True |
+| stock + PCIe P2P | TP2xPP2 + dspark | 4008.5 | 420.3 | 128 | 3da62d4860f7 | True |
+| stock + PCIe P2P | PP4 + dspark | 3337.0 | 277.0 | 128 | 3da62d4860f7 | True |
+| stock + PCIe P2P + gpu_unlock | TP2 + dspark | 5217.5 | 427.7 | 128 | 3da62d4860f7 | True |
+| stock + PCIe P2P + gpu_unlock | TP4 + dspark | 6146.0 | 493.1 | 128 | 3da62d4860f7 | True |
+| stock + PCIe P2P + gpu_unlock | TP2xPP2 + dspark | 4278.3 | 423.1 | 128 | 3da62d4860f7 | True |
+| stock + PCIe P2P + gpu_unlock | PP4 + dspark | 3630.7 | 279.3 | 128 | 3da62d4860f7 | True |
 
 ##### 4K/128 output validation
 
 - identical prompt token count: 4096
-- all available configs identical: 24/24
+- all available configs identical: 32/32
 
 #### 32K/512
 
@@ -428,16 +439,23 @@ Prompt: identical deterministic prompt per I/O profile; `temperature=0`, `seed=0
 | nvdriver P2P on + gpu_unlock | TP4 + dspark | 7745.9 | 479.5 | 512 | 2e263b9f2487 | True |
 | nvdriver P2P on + gpu_unlock | TP2xPP2 + dspark | 6463.7 | 407.5 | 512 | 2e263b9f2487 | True |
 | nvdriver P2P on + gpu_unlock | PP4 + dspark | 6788.1 | 287.0 | 512 | 2e263b9f2487 | True |
+| stock + PCIe P2P | TP2 + dspark | 5885.9 | 411.4 | 512 | 2e263b9f2487 | True |
+| stock + PCIe P2P | TP4 + dspark | 8509.6 | 482.1 | 512 | 2e263b9f2487 | True |
+| stock + PCIe P2P | TP2xPP2 + dspark | 6361.2 | 406.1 | 512 | 2e263b9f2487 | True |
+| stock + PCIe P2P | PP4 + dspark | 6413.9 | 289.7 | 512 | 2e263b9f2487 | True |
+| stock + PCIe P2P + gpu_unlock | TP2 + dspark | 6524.4 | 413.1 | 512 | 2e263b9f2487 | True |
+| stock + PCIe P2P + gpu_unlock | TP4 + dspark | 9213.6 | 485.6 | 512 | 2e263b9f2487 | True |
+| stock + PCIe P2P + gpu_unlock | TP2xPP2 + dspark | 6813.6 | 414.4 | 512 | 2e263b9f2487 | True |
+| stock + PCIe P2P + gpu_unlock | PP4 + dspark | 6817.4 | 291.9 | 512 | 2e263b9f2487 | True |
 
 ##### 32K/512 output validation
 
 - identical prompt token count: 32768
-- all available configs identical: 24/24
-
+- all available configs identical: 32/32
 
 ### Additional multi-stream MoE scaling benchmark (2026-12-28)
 
-After the 60-profile single-stream matrix, the best layout (TP4 PP1 + DCP2 +
+After the single-stream matrix, the best layout (TP4 PP1 + DCP2 +
 DFlash2/7) was benchmarked with the default nvdriver PCIe-P2P-on + `gpu_unlock`
 driver configuration at `MAX_MODEL_LEN=8192`, `MAX_NUM_SEQS=10`, prompt
 4096 tokens / generation 1024 tokens (helper `profile_request.py` with
@@ -452,7 +470,7 @@ the helper's shared-window aggregate across all concurrent streams:
 | 8 | 4241.2 | 1199.1 |
 | 10 | 5192.9 | 1225.1 |
 
-This is the extra MoE-scaling measurement; the 60-profile matrix above is
+This is the extra MoE-scaling measurement; the matrix above is
 single-stream. Script: `experiments/nvdriver-bench/run_moe_scaling_tp4.sh`;
 raw record: `/home/tianyixia/models/bench-results/moe-scaling-tp4/moe.jsonl`.
 

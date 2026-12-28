@@ -1,4 +1,4 @@
-# Field report: 4× GeForce RTX 2080 Ti (TU102, 22 GB) behind a PEX880xx switch on NixOS 26.05: nvdriver 580 bring-up, 32 GiB BAR1 PCIe P2P workaround, Turing NVLink inactive, and a 6-driver serving matrix
+# Field report: 4× GeForce RTX 2080 Ti (TU102, 22 GB) behind a PEX880xx switch on NixOS 26.05: nvdriver 580 bring-up, 32 GiB BAR1 PCIe P2P workaround, Turing NVLink inactive, and an 8-driver serving matrix
 
 Status: **observed on physical silicon, 2026-12-28.** Tested nvdriver
 `4b7278a59ec6c0260c93656e50ace534ba3fb3f6` (`nvidia_rs.ko`) with staged
@@ -31,11 +31,18 @@ Broadcom PEX880xx PCIe switch under root port `0000:80:01.1`.
   pairs (~13.19 GB/s torch D2D, ~11.5–12.1 GB/s two-rank NCCL, ~8.42 GB/s
   payload four-rank NCCL). This is PCIe P2P through the PEX880xx switch, not
   NVLink.
-- **Serving matrix (P3):** 60 deterministic-output profiles were run
-  (6 driver configurations × 4 vLLM layouts × 2 I/O profiles = 48 vLLM
-  profiles; 6 driver configurations × 2 I/O profiles = 12 Strata profiles).
-  Every output matched exactly within its runtime and I/O profile (24/24 vLLM
-  configs and 6/6 Strata configs per profile) using identical prompts,
+- **Stock NVIDIA 595 P2P comparison (P2S):** the official stock 595.112.07
+  open kernel modules patched with `iosis3/nvidia-unlock`'s
+  `p2p-combined-595.112.07.patch` (aikitoria-derived) plus the same 32 GiB
+  BAR1 unlock all-pair PCIe P2P while keeping NVLink pairs active; stock
+  *closed* 595 remains NVLink-only/cross-pair `CNS`. Both `stock-p2p` and
+  `stock-p2p-gpu-unlock` were tested across all vLLM layouts/I/O profiles and
+  Strata I/O profiles (20 added profiles).
+- **Serving matrix (P3):** 80 deterministic-output profiles were run
+  (8 driver configurations × 4 vLLM layouts × 2 I/O profiles = 64 vLLM
+  profiles; 8 driver configurations × 2 I/O profiles = 16 Strata profiles).
+  Every output matched exactly within its runtime and I/O profile (32/32 vLLM
+  configs and 8/8 Strata configs per profile) using identical prompts,
   `temperature=0`, `seed=0`, greedy decoding. The best single-stream layout
   on the default nvdriver PCIe-P2P+unlock stack was TP4 PP1 + DCP2 + DFlash2/7
   (`~5.7K/4.7K` prefill and `~460/480` decode tok/s at 4K/128 and 32K/512 in
@@ -116,6 +123,7 @@ matrix harness is in `experiments/nvdriver-bench/`.
 | BAR1 | Stock 256 MiB on 2080 Ti; resize to 32 GiB per card via `geforce-bar1-resize`/`gbr_layout` |
 | Unlock | `gpu_unlock` kernel module + extracted 610.43.03 firmware loaded in initrd; FP16 rank ~109 TFLOPS on vs ~59 off |
 | Serving runtimes | `weicj/vLLM-2080Ti-Definitive:v0.3.7-post3` + local DFlash2-PP patch; Strata fork/image `ghcr.io/niko1221/strata:0.2.44-cuda13` |
+| Stock P2P comparison | Stock 595.112.07 **open** kernel modules + `iosis3/nvidia-unlock` `p2p-combined-595.112.07.patch`, 32 GiB BAR1; NVLink pairs active; `gpu_unlock` on/off entries |
 
 ## Methodology `[O]`
 
@@ -172,7 +180,7 @@ is `PXB`/`PIX`. Stock 595 with the same hardware reports active NVLink pairs
 toggle; the in-tree NVLink bring-up is GV100-keyed. The 32 GiB BAR1 work
 provides PCIe P2P via the PEX880xx switch, not NVLink.
 
-### 4. 60-profile serving matrix `[O]`
+### 4. 80-profile serving matrix `[O]`
 
 Driver/layout matrix and deterministic output:
 
@@ -180,20 +188,22 @@ Driver/layout matrix and deterministic output:
   nvdriver P2P off+gpu_unlock; nvdriver P2P on; nvdriver P2P on+gpu_unlock.
 - 4 vLLM layouts: TP2+dspark; TP4+dspark; TP2×PP2+dspark; PP4+dspark.
 - 2 I/O profiles: 4K/128 and 32K/512.
-- vLLM 48 profiles (24 per I/O): output SHA-256 4K/128
+- vLLM 64 profiles (32 per I/O): output SHA-256 4K/128
   `3da62d4860f7a0a8936f2244bd25e4549cbbcabf37228d5f8a03f5ea571f20fd`,
   32K/512 `2e263b9f2487a48a3edc78dfe96feabf7c7df6b36d82c535567d99ec54b58d5c`,
-  24/24 identical within each profile; prompt token counts 4096 / 32768.
-- Strata 12 profiles (6 per I/O): output SHA-256 4K/128
+  32/32 identical within each profile; prompt token counts 4096 / 32768.
+- Strata 16 profiles (8 per I/O): output SHA-256 4K/128
   `0c1025cf8fee20447360636b01d4b00578545af9ff3d6888bb9a5a7d6c75624a`,
   32K/512 `33c077c1a793a2361a6e1c92ad7b667abb495b4076959b7cbfa383915475def8`,
-  6/6 identical within each profile; prompt token counts 4128 / 32800.
+  8/8 identical within each profile; prompt token counts 4128 / 32800.
 
 Representative single-stream (deterministic matrix prompt; nvdriver P2P-on +
 gpu_unlock): TP4+DFlash2 4K 5711/459.6, 32K 7746/479.5; TP2+DFlash2
 4734/423.8, 5858/414.6; TP2×PP2+DFlash2 4045/391.9, 6464/407.5; PP4+DFlash2
-3612/296.6, 6788/287.0 (prefill/decode tok/s). Full 60-row tables and driver
-proof are in `docs/nvdriver-gpu-host.md`. The serving runtime is the vLLM
+3612/296.6, 6788/287.0 (prefill/decode tok/s). Stock 595 open+P2P
+(`stock-p2p`) TP4+DFlash2: 4K 5751.1/461.9, 32K 8509.6/482.1;
+`stock-p2p-gpu-unlock` TP4+DFlash2: 4K 6146.0/493.1, 32K 9213.6/485.6.
+Full 80-row tables and driver proof are in `docs/nvdriver-gpu-host.md`. The serving runtime is the vLLM
 2080Ti-Definitive fork with our local DFlash2-PP patch and the Strata fork
 image, not stock runtimes.
 
@@ -201,6 +211,9 @@ image, not stock runtimes.
 
 - Fixing CUDA P2P on Turing with nvdriver requires BAR1 resize to 32 GiB; the
   static 256 MiB BAR1 only maps ~130 MiB of peer VRAM and surfaces as CUDA 401.
+  Stock closed 595 modules cannot be patched for P2P; official open 595.112.07
+  modules with the `iosis3/nvidia-unlock` patch do unlock all-pair PCIe P2P
+  and keep NVLink active on this host (see `docs/stock-p2p-gpu-host.md`).
 - Turing NVLink is not brought up by nvdriver (GV100-keyed path); only stock
   595 uses the physical NVLink pairs.
 - The vLLM Qwen4 DFlash2-PP fix is a local runtime patch to DFlash2 PP support

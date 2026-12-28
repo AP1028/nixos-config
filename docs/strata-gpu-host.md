@@ -311,19 +311,18 @@ vLLM: enabling P2P brings Strata from mode C to roughly stock-A performance
 essentially unchanged). The 4-GPU configuration is still required to fit the
 1M-context model across four 22 GB cards (~20 GiB VRAM per card).
 
-## 6-driver × 2-profile deterministic matrix (2026-12-28)
+## 8-driver × 2-profile deterministic matrix (2026-12-28)
 
-Six driver configurations × 2 I/O profiles = 12 Strata profiles, all with
+Eight driver configurations × 2 I/O profiles = 16 Strata profiles, all with
 built-in suffix drafting active (`draft_n` > 0), `enable_thinking=false`,
-`temperature=0`, `seed=0` and identical prompts per profile. All 12 outputs
-matched within each I/O profile (6/6; SHA-256 `0c1025cf8fee...` for 4K/128 and
-`33c077c1a793...` for 32K/512). Full vLLM matrix and cross-driver validation
-are in [nvdriver-gpu-host.md](nvdriver-gpu-host.md#full-60-profile-matrix-results-2026-12-28).
-Driver link states: stock has NVLink pairs on/PCIe cross-pair off; nvdriver
-has NVLink off always and PCIe P2P off (`force_p2p=0`) or on for all pairs
-(`force_p2p=0x11`, 32 GiB BAR1); `gpu_unlock` is orthogonal.
+`temperature=0`, `seed=0` and identical prompts per profile. All 8 outputs
+per I/O profile matched exactly (SHA-256 `0c1025cf8fee...` for 4K/128 and
+`33c077c1a793...` for 32K/512). The added drivers are `stock-p2p` and
+`stock-p2p-gpu-unlock` (stock 595 open modules patched for PCIe P2P, 32 GiB
+BAR1; NVLink pairs remain active). Full vLLM matrix and cross-driver
+validation are in [nvdriver-gpu-host.md](nvdriver-gpu-host.md#full-80-profile-matrix-results-2026-12-28).
 
-### Strata (built-in suffix drafting, 2 I/O profiles x 6 drivers)
+### Strata (built-in suffix drafting, 2 I/O profiles x 8 drivers)
 
 Built-in suffix drafting active (`--spec 4`); `enable_thinking: false`, `temperature=0`, `seed=0`; identical deterministic prompts.
 
@@ -341,17 +340,20 @@ Built-in suffix drafting active (`--spec 4`); `enable_thinking: false`, `tempera
 | nvdriver P2P on | 32K/512 | 2580.3 | 47.8 | 512 | 45/6 | 518 | 33c077c1a793 | True |
 | nvdriver P2P on + gpu_unlock | 4K/128 | 899.8 | 51.4 | 128 | 22/7 | 134 | 0c1025cf8fee | True |
 | nvdriver P2P on + gpu_unlock | 32K/512 | 2824.0 | 47.7 | 512 | 45/6 | 518 | 33c077c1a793 | True |
+| stock + PCIe P2P | 4K/128 | 822.7 | 51.3 | 128 | 22/7 | 134 | 0c1025cf8fee | True |
+| stock + PCIe P2P | 32K/512 | 2471.2 | 47.6 | 512 | 51/7 | 518 | 33c077c1a793 | True |
+| stock + PCIe P2P + gpu_unlock | 4K/128 | 871.3 | 51.2 | 128 | 22/7 | 134 | 0c1025cf8fee | True |
+| stock + PCIe P2P + gpu_unlock | 32K/512 | 2644.9 | 47.7 | 512 | 51/7 | 518 | 33c077c1a793 | True |
 
 #### Strata 4K/128 output validation
-- all available configs identical: 6/6; prompt tokens: stock=4128, stock-gpu-unlock=4128, nvdriver-p2p-off=4128, nvdriver-p2p-off-gpu-unlock=4128, nvdriver-p2p-on=4128, nvdriver-p2p-on-gpu-unlock=4128
+- all available configs identical: 8/8; prompt tokens: stock=4128, stock-gpu-unlock=4128, nvdriver-p2p-off=4128, nvdriver-p2p-off-gpu-unlock=4128, nvdriver-p2p-on=4128, nvdriver-p2p-on-gpu-unlock=4128, stock-p2p=4128, stock-p2p-gpu-unlock=4128
 
 #### Strata 32K/512 output validation
-- all available configs identical: 6/6; prompt tokens: stock=32800, stock-gpu-unlock=32800, nvdriver-p2p-off=32800, nvdriver-p2p-off-gpu-unlock=32800, nvdriver-p2p-on=32800, nvdriver-p2p-on-gpu-unlock=32800
+- all available configs identical: 8/8; prompt tokens: stock=32800, stock-gpu-unlock=32800, nvdriver-p2p-off=32800, nvdriver-p2p-off-gpu-unlock=32800, nvdriver-p2p-on=32800, nvdriver-p2p-on-gpu-unlock=32800, stock-p2p=32800, stock-p2p-gpu-unlock=32800
 
 ### Validation summary
 
 ALL CHECKS PASSED: **True**
-
 
 ## Historical 2-GPU benchmark (2026-12-16)
 
