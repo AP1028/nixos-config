@@ -165,7 +165,7 @@ HTTP fallback finished the 790 MB file in under four minutes.
 
 The model-control profiles `qwen4-35b-a3b-unbound-nvfp4-{256k,500k,1m}` serve
 `nokeepai/Qwen4-35B-A3B-Unbound-NVFP4` v1.4 from
-`/home/tianyixia/.model/hf/Qwen4-35B-A3B-Unbound-NVFP4` (11 shards,
+`/home/tianyixia/.model/hf/nokeepai/Qwen4-35B-A3B-Unbound-NVFP4` (11 shards,
 46,924,801,454 bytes; `sha256sum -c SHA256SUMS.txt` passed). It reuses the
 stock Qwen4 ModelOpt NVFP4 layout and the DFlash2 draft. Select it through the
 control panel, or a standalone run can override:
@@ -175,7 +175,7 @@ GPU_DEVICES=0,1,2,3 \
 TP_SIZE=4 PP_SIZE=1 \
 PROFILE=4xT10/qwen4-35b-a3b/nvfp4/dflash2-fp8kv-4x262K-text-image.env \
 MAX_MODEL_LEN=262144 MAX_NUM_SEQS=8 \
-MODEL_DIR=/home/tianyixia/.model/hf/Qwen4-35B-A3B-Unbound-NVFP4 \
+MODEL_DIR=/home/tianyixia/.model/hf/nokeepai/Qwen4-35B-A3B-Unbound-NVFP4 \
 SERVED_NAME=qwen4-35b-a3b-unbound-nvfp4-256k \
 VLLM_SM75_PREFER_HUMMING=0 \
 run-vllm-qwen4
@@ -190,6 +190,18 @@ automatically. Upstream post8 includes a fix for that Humming gate/up overflow
 (#311/#312), but this profile keeps Marlin as the verified setting. With
 Marlin, the model loads normally and returns coherent text, completions and
 auto tool calls; DFlash2 stays enabled.
+
+### FP8 weight + FP8 KV profiles
+
+`qwen4-35b-a3b-fp8-850k` serves the official `Qwen/Qwen4-35B-A3B-FP8`
+checkpoint from `/home/tianyixia/.model/hf/Qwen/Qwen4-35B-A3B-FP8`, and
+`qwen4-35b-a3b-unbound-fp8-850k` serves
+`nokeepai/Qwen4-35B-A3B-Unbound-FP8` from
+`/home/tianyixia/.model/hf/nokeepai/Qwen4-35B-A3B-Unbound-FP8`. Both use the
+shipped `4xT10/qwen4-35b-a3b/fp8/dflash2-fp8kv-1x850K-text-image.env` route
+with `QUANTIZATION=fp8`, TP=4 × PP=1, DCP2, DFlash2/7, FP8 KV, and
+`MAX_MODEL_LEN=850000` at one stream (`MAX_NUM_SEQS=1`; MoE scaling: 1). The
+Unbound profile sets `VLLM_SM75_PREFER_HUMMING=0` for the Marlin MoE path.
 
 ## Docker image
 
@@ -243,6 +255,8 @@ The six 4-GPU serving profiles in `model-control` are:
 | `qwen4-35b-a3b-nvfp4-500k` | 524,288 | 4 | 2,097,152 | `2x524K` |
 | `qwen4-35b-a3b-nvfp4-1m` | 1,048,576 | 2 | 2,097,152 | `1x1M` |
 | `qwen4-35b-a3b-unbound-nvfp4-{256k,500k,1m}` | same | same | same | same |
+| `qwen4-35b-a3b-fp8-850k` | 850,000 | 1 | FP8 profile | `dflash2-fp8kv-1x850K` |
+| `qwen4-35b-a3b-unbound-fp8-850k` | 850,000 | 1 | FP8 profile | `dflash2-fp8kv-1x850K` |
 
 The base and Unbound variants share the same layout;
 `VLLM_SM75_PREFER_HUMMING=0` selects Marlin for Unbound. Upstream vLLM

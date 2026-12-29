@@ -205,7 +205,7 @@ about 36 GiB available.
 ### Vision profile (CPU encoder)
 
 The control panel exposes a second Strata profile,
-`qwen3.8-flash-next-nvfp4-vision`, with the same 128 GB NVFP4 model and 1M
+`qwen3.8-flash-next-nvfp4-vision-strata`, with the same 128 GB NVFP4 model and 1M
 context but Strata's vision encoder enabled on the CPU. It uses a separate
 data directory, `/home/tianyixia/.model/strata/vision-data`, so the text-only
 and vision run configs do not overwrite each other. The model files in that
@@ -233,7 +233,7 @@ and a `vision` section
 (`gpu: false`, `max_tokens: 300`, `threads: 16`) and appends `--vision` to the
 engine arguments. The wrapper selects it through profile env:
 `STRATA_VISION=cpu` and `STRATA_DATA_DIR=/home/tianyixia/.model/strata/vision-data`.
-The control profile advertises `qwen3.8-flash-next-nvfp4-vision` and maps that
+The control profile advertises `qwen3.8-flash-next-nvfp4-vision-strata` and maps that
 public id to the backend's `qwen3.8-flash-next-nvfp4-nvfp4` through
 `backend_model` in model-control.
 
@@ -389,9 +389,9 @@ the run config.
 Raw timing objects are saved on the host:
 
 ```text
-/home/tianyixia/models/bench-nvfp4-qwen38-1m-20261216-161311.json
-/home/tianyixia/models/bench-nvfp4-qwen38-1m-cold.json
-/home/tianyixia/models/bench-nvfp4-qwen38-1m-32k.json
+/home/tianyixia/.model/strata/bench-nvfp4-qwen38-1m-20261216-161311.json
+/home/tianyixia/.model/strata/bench-nvfp4-qwen38-1m-cold.json
+/home/tianyixia/.model/strata/bench-nvfp4-qwen38-1m-32k.json
 ```
 
 For comparison, the earlier IQ3_XXS deployment at 128K measured about 1,250

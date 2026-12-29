@@ -65,34 +65,47 @@ boot-fallback configuration.
 
 | Profile id | Display name | Runtime | Served model name | Context | Notes |
 | --- | --- | --- | --- | --- | --- |
-| `qwen3.8-flash-next-nvfp4` | Qwen3.8-Flash-Next NVFP4 | Strata | `qwen3.8-flash-next-nvfp4-nvfp4` | 1M | Default. 128 GB NVFP4 pack, layer-split across all four RTX 2080 Ti cards (GPU 0-3), 1M YaRN, text only, one request at a time. Startup about 100–200 s. |
-| `qwen3.8-flash-next-nvfp4-vision` | Qwen3.8-Flash-Next NVFP4 Vision | Strata | `qwen3.8-flash-next-nvfp4-vision` | 1M | Same model and 4-GPU layer split with Strata's 0.9 GB vision encoder on the host CPU; separate data dir, no extra VRAM. Images take seconds to encode. |
-| `qwen4-35b-a3b-nvfp4-256k` | Qwen4-35B-A3B NVFP4 256K | vLLM | `qwen4-35b-a3b-nvfp4-256k` | 256K | Text + image, TP=4 × PP=1 with DCP2, DFlash2/7, FP8 KV, 8 concurrent sequences (~2.1M KV tokens). Under nvdriver: PCIe P2P all pairs through the PEX880xx switch (32 GiB BAR1), NVLink off; under stock 595: NVLink pairs 0-1/2-3 on, cross-pair PCIe P2P off. |
-| `qwen4-35b-a3b-nvfp4-500k` | Qwen4-35B-A3B NVFP4 500K | vLLM | `qwen4-35b-a3b-nvfp4-500k` | 500K | Same stack, 4 concurrent sequences at 524,288 tokens (~2.1M KV tokens). |
-| `qwen4-35b-a3b-nvfp4-1m` | Qwen4-35B-A3B NVFP4 1M | vLLM | `qwen4-35b-a3b-nvfp4-1m` | 1M | Same stack, 2 concurrent sequences at 1,048,576 tokens (~2.1M KV tokens). |
-| `qwen4-35b-a3b-unbound-nvfp4-256k` | Qwen4-35B-A3B Unbound NVFP4 256K | vLLM | `qwen4-35b-a3b-unbound-nvfp4-256k` | 256K | `nokeepai/Qwen4-35B-A3B-Unbound-NVFP4` v1.4, same TP=4 × PP=1 + DCP2 DFlash2 setup, 8 concurrent sequences. Sets `VLLM_SM75_PREFER_HUMMING=0` for the Marlin MoE path. |
-| `qwen4-35b-a3b-unbound-nvfp4-500k` | Qwen4-35B-A3B Unbound NVFP4 500K | vLLM | `qwen4-35b-a3b-unbound-nvfp4-500k` | 500K | Same Unbound stack, 4 concurrent sequences at 524,288 tokens. |
-| `qwen4-35b-a3b-unbound-nvfp4-1m` | Qwen4-35B-A3B Unbound NVFP4 1M | vLLM | `qwen4-35b-a3b-unbound-nvfp4-1m` | 1M | Same Unbound stack, 2 concurrent sequences at 1,048,576 tokens. |
+| `qwen3.8-flash-next-nvfp4-strata` | Qwen3.8-Flash-Next NVFP4 (Strata) | Strata | `qwen3.8-flash-next-nvfp4-strata` | 1M | Default. 128 GB NVFP4 pack, layer-split across all four RTX 2080 Ti cards (GPU 0-3), 1M YaRN, text only, one request at a time. Backend Strata model name remains `qwen3.8-flash-next-nvfp4-nvfp4` via `backend_model`. Startup about 100–200 s. |
+| `qwen3.8-flash-next-nvfp4-vision-strata` | Qwen3.8-Flash-Next NVFP4 Vision (Strata) | Strata | `qwen3.8-flash-next-nvfp4-vision-strata` | 1M | Same model and 4-GPU layer split with Strata's 0.9 GB vision encoder on the host CPU; separate data dir, no extra VRAM. Images take seconds to encode. |
+| `qwen3.8-flash-next-nvfp4-ninfer` | Qwen3.8-Flash-Next NVFP4 (NInfer) | NInfer | `qwen3.8-flash-next-nvfp4-ninfer` | 1M | NInfer text-only profile (123 GiB artifact, FP8 KV, MTP, 4-GPU device experts, 1M context). |
+| `qwen3.8-flash-next-nvfp4-vision-ninfer` | Qwen3.8-Flash-Next NVFP4 Vision (NInfer) | NInfer | `qwen3.8-flash-next-nvfp4-vision-ninfer` | 1M | Same NInfer artifact with the converted BF16 vision tower enabled using `--vision --vision-residency overlay`. |
+| `qwen3.8-flash-next-uncensored-nvfp4-strata` | Qwen3.8-Flash-Next Uncensored NVFP4 (Strata) | Strata | `qwen3.8-flash-next-uncensored-nvfp4-strata` | 1M | OrcaRouter Qwen3.8-Flash-Next Uncensored NVFP4 GPTQ Strata pack (Maximilian228), 4-GPU layer split, 1M context, MTP, k8v4 KV. |
+| `qwen3.8-flash-next-uncensored-nvfp4-vision-strata` | Qwen3.8-Flash-Next Uncensored NVFP4 Vision (Strata) | Strata | `qwen3.8-flash-next-uncensored-nvfp4-vision-strata` | 1M | Same uncensored Strata pack with CPU vision, int8 KV, 1M context. |
+| `qwen3.8-flash-next-uncensored-nvfp4-ninfer` | Qwen3.8-Flash-Next Uncensored NVFP4 (NInfer) | NInfer | `qwen3.8-flash-next-uncensored-nvfp4-ninfer` | 1M | Uncensored NInfer text-only profile converted from the OrcaRouter ModelOpt NVFP4 checkpoint, FP8 KV, MTP, 1M context. |
+| `qwen3.8-flash-next-uncensored-nvfp4-vision-ninfer` | Qwen3.8-Flash-Next Uncensored NVFP4 Vision (NInfer) | NInfer | `qwen3.8-flash-next-uncensored-nvfp4-vision-ninfer` | 1M | Same uncensored NInfer artifact with overlay vision enabled. |
+| `qwen4-35b-a3b-nvfp4-256k` | Qwen4-35B-A3B NVFP4 256K | vLLM | `qwen4-35b-a3b-nvfp4-256k` | 256K | Text + image, TP=4 × PP=1 with DCP2, DFlash2/7, FP8 KV, 8 concurrent sequences (~2.1M KV tokens). MoE scaling: 8 concurrent streams. Under nvdriver: PCIe P2P all pairs through the PEX880xx switch (32 GiB BAR1), NVLink off; under stock 595: NVLink pairs 0-1/2-3 on, cross-pair PCIe P2P off. |
+| `qwen4-35b-a3b-nvfp4-500k` | Qwen4-35B-A3B NVFP4 500K | vLLM | `qwen4-35b-a3b-nvfp4-500k` | 500K | Same stack, 4 concurrent sequences at 524,288 tokens (~2.1M KV tokens). MoE scaling: 4 concurrent streams. |
+| `qwen4-35b-a3b-nvfp4-1m` | Qwen4-35B-A3B NVFP4 1M | vLLM | `qwen4-35b-a3b-nvfp4-1m` | 1M | Same stack, 2 concurrent sequences at 1,048,576 tokens (~2.1M KV tokens). MoE scaling: 2 concurrent streams. |
+| `qwen4-35b-a3b-fp8-850k` | Qwen4-35B-A3B FP8 850K | vLLM | `qwen4-35b-a3b-fp8-850k` | 850K | `Qwen/Qwen4-35B-A3B-FP8` official FP8 weights + FP8 KV, 4xT10 FP8 profile, TP=4 × PP=1 DCP2, DFlash2/7, single stream. MoE scaling: 1 stream. |
+| `qwen4-35b-a3b-unbound-nvfp4-256k` | Qwen4-35B-A3B Unbound NVFP4 256K | vLLM | `qwen4-35b-a3b-unbound-nvfp4-256k` | 256K | `nokeepai/Qwen4-35B-A3B-Unbound-NVFP4` v1.4, same TP=4 × PP=1 + DCP2 DFlash2 setup, 8 concurrent sequences. MoE scaling: 8 concurrent streams. Sets `VLLM_SM75_PREFER_HUMMING=0` for the Marlin MoE path. |
+| `qwen4-35b-a3b-unbound-nvfp4-500k` | Qwen4-35B-A3B Unbound NVFP4 500K | vLLM | `qwen4-35b-a3b-unbound-nvfp4-500k` | 500K | Same Unbound stack, 4 concurrent sequences at 524,288 tokens. MoE scaling: 4 concurrent streams. |
+| `qwen4-35b-a3b-unbound-nvfp4-1m` | Qwen4-35B-A3B Unbound NVFP4 1M | vLLM | `qwen4-35b-a3b-unbound-nvfp4-1m` | 1M | Same Unbound stack, 2 concurrent sequences at 1,048,576 tokens. MoE scaling: 2 concurrent streams. |
+| `qwen4-35b-a3b-unbound-fp8-850k` | Qwen4-35B-A3B Unbound FP8 850K | vLLM | `qwen4-35b-a3b-unbound-fp8-850k` | 850K | `nokeepai/Qwen4-35B-A3B-Unbound-FP8` FP8 weights + FP8 KV, 4xT10 FP8 profile, TP=4 × PP=1 DCP2, DFlash2/7, single stream. MoE scaling: 1 stream. Sets `VLLM_SM75_PREFER_HUMMING=0`. |
 | `qwen4-35b-a3b-nsfw-nvfp4` | Qwen4-35B-A3B NSFW NVFP4 | vLLM | `qwen4-35b-a3b-nsfw-nvfp4` | 1M | Compressed-tensors NVFP4 checkpoint, TP=4 x PP=1, FP8 KV, one sequence; weights stay on GPU with no weight offload, PLE/ngram table offloaded to pinned host RAM, full 1M context (2.08M-token KV capacity). |
 | `qwen3.8-flash-next-nsfw-iq3xxs` | Qwen3.8-Flash-Next NSFW IQ3_XXS | llama.cpp | `qwen3.8-flash-next-nsfw-iq3xxs` | 256K | GGUF IQ3_XXS, 4-GPU layer split, Q8_0 KV, full 262144-token context. |
 | `gemma4-e4b-nsfw-q8` | Gemma4 E4B NSFW Q8_0 | llama.cpp | `gemma4-e4b-nsfw-q8` | 128K | GGUF Q8_0, 4-GPU layer split, full 131072-token context. |
 | `qwen4-35b-a3b-mileone-iq4xs` | Qwen4-35B-A3B MileOne IQ4_XS | llama.cpp | `qwen4-35b-a3b-mileone-iq4xs` | 1M | GGUF IQ4_XS, 4-GPU layer split, Q8_0 KV, 1M context. |
 | `qwen4-35b-a3b-styletune-q8` | Qwen4-35B-A3B StyleTune Q8_0 | llama.cpp | `qwen4-35b-a3b-styletune-q8` | 1M | GGUF Q8_0, 4-GPU layer split, Q8_0 KV, 1M context. |
 
-Profiles are grouped in the UI and API by the `group` field into four sections: `Qwen4-35B`, `Qwen4-35B Unbound`, `Qwen3.8-Flash-Next`, and `Roleplay`. The old 2-GPU 8K research profiles (`qwen4-35b-a3b-moe-scaling` and `qwen4-35b-a3b-capture`) were removed.
+Profiles are grouped in the UI and API by the `group` field into five sections: `Qwen4-35B`, `Qwen4-35B Unbound`, `Qwen3.8-Flash-Next`, `Qwen3.8-Flash-Next Uncensored`, and `Roleplay`. Qwen4 stock and Unbound 256K/500K/1M profiles carry `max_streams` = 8/4/2 (shown as "MoE scaling" in the UI), and the FP8 850K profiles advertise one stream. The old 2-GPU 8K research profiles (`qwen4-35b-a3b-moe-scaling` and `qwen4-35b-a3b-capture`) were removed.
 
 Each profile lists `capabilities` which the UI displays as chips. Other
 runtime-specific values can be passed through the optional `env` map; the
 4-GPU vLLM profiles set `PORT=9001`, `GPU_DEVICES=0,1,2,3`, `TP_SIZE=4`,
 `PP_SIZE=1`, the matching `4xT10/qwen4-35b-a3b/...` DCP2 profile and
-`MAX_NUM_SEQS`/`MAX_MODEL_LEN` (8/4/2 at 256K/500K/1M); the Unbound profiles
+`MAX_NUM_SEQS`/`MAX_MODEL_LEN` (8/4/2 at 256K/500K/1M); the FP8 profiles use
+`PROFILE=4xT10/qwen4-35b-a3b/fp8/dflash2-fp8kv-1x850K-text-image.env`,
+`MODEL_DIR=/home/tianyixia/.model/hf/...-FP8`, and `MAX_NUM_SEQS=1`. The Unbound profiles
 match the stock 35B variant set and add `MODEL_DIR` plus
 `VLLM_SM75_PREFER_HUMMING=0` for the Marlin MoE path. The vision Strata profile sets `STRATA_VISION=cpu` and
 `STRATA_DATA_DIR`. A profile can also set `backend_model` to expose a public
 `served_name` that differs from the backend's internal model name; the proxy
 rewrites JSON `model` fields to it after validation. The vision profile uses
 this to keep the same Strata backend model (`qwen3.8-flash-next-nvfp4-nvfp4`)
-while advertising its own public id.
+while advertising its own public id. The same mapping is used by the renamed
+Strata profiles (`qwen3.8-flash-next-nvfp4-strata` etc.) and the
+OrcaRouter uncensored Strata profiles, whose backend model name is
+`qwen3.8-flash-next-uncensored-nvfp4`.
 
 ### Runtime adapters
 
@@ -162,11 +175,11 @@ curl -sS -H "Authorization: Bearer $KEY" \
   https://homeserver040322.ddns.net:18081/api/v1/models
 curl -sS -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
   https://homeserver040322.ddns.net:18081/api/v1/chat/completions \
-  -d '{"model":"qwen3.8-flash-next-nvfp4-nvfp4","messages":[{"role":"user","content":"Say hello."}],"max_tokens":64}'
+  -d '{"model":"qwen3.8-flash-next-nvfp4-strata","messages":[{"role":"user","content":"Say hello."}],"max_tokens":64}'
 ```
 
 `/api/v1/models` returns all configured names (for example
-`qwen3.8-flash-next-nvfp4-nvfp4` and `qwen4-35b-a3b-nvfp4-256k`); send the id
+`qwen3.8-flash-next-nvfp4-strata` and `qwen4-35b-a3b-nvfp4-256k`); send the id
 marked active. After switching profiles in the control panel, use the newly
 active id — requests for the other id return HTTP 400 `model_not_running`.
 
@@ -177,7 +190,7 @@ curl -sk https://192.168.3.200:8001/health
 curl -sk https://192.168.3.200:8001/v1/models
 curl -sk -H 'Content-Type: application/json' \
   https://192.168.3.200:8001/v1/chat/completions \
-  -d '{"model":"qwen3.8-flash-next-nvfp4-nvfp4","messages":[{"role":"user","content":"Say hello."}],"max_tokens":64}'
+  -d '{"model":"qwen3.8-flash-next-nvfp4-strata","messages":[{"role":"user","content":"Say hello."}],"max_tokens":64}'
 ```
 
 The public CA certificate is downloadable at
@@ -198,7 +211,7 @@ API** and use:
 
 “Fetch available models” calls `GET /api/v1/models` and shows all
 configured ids with an `active` marker. Add the id that is currently active,
-for example `qwen3.8-flash-next-nvfp4-nvfp4`; when the control panel switches
+for example `qwen3.8-flash-next-nvfp4-strata`; when the control panel switches
 profiles, switch the selected id in the client to the newly active id.
 Requests naming the inactive id fail with HTTP 400 `model_not_running`.
 Current limitations: the default Strata profile is text-only; the Strata
@@ -246,7 +259,7 @@ stop phase. There is deliberately no in-flight cancellation.
   `starting` (for example the Strata container is already running), the manager
   adopts it and does not restart it. Otherwise, when `auto_start` is true and
   `manual_stop` is false, it starts `desired_profile` (initially
-  `default_profile`, currently `qwen3.8-flash-next-nvfp4`). After a manual stop
+  `default_profile`, currently `qwen3.8-flash-next-nvfp4-strata`). After a manual stop
   it stays idle across service restarts until a start/switch is requested.
 - Switching: stop every registered runtime (idempotent wrapper commands), wait
   until every GPU is under `gpu_free_threshold_mib` (default 2048 MiB; timeout
