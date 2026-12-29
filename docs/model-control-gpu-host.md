@@ -75,7 +75,7 @@ boot-fallback configuration.
 | `qwen4-35b-a3b-unbound-nvfp4-1m` | Qwen4-35B-A3B Unbound NVFP4 1M | vLLM | `qwen4-35b-a3b-unbound-nvfp4-1m` | 1M | Same Unbound stack, 2 concurrent sequences at 1,048,576 tokens. |
 | `qwen4-35b-a3b-moe-scaling` | Qwen4-35B-A3B MoE Scaling | vLLM | `qwen4-35b-a3b-moe-scaling` | 8K | Research profile kept on the original 2-GPU layout (GPU 0,1): same Qwen4 checkpoint and DFlash2/FP8 KV, `MAX_NUM_SEQS=10 MAX_MODEL_LEN=8192`. |
 | `qwen4-35b-a3b-capture` | Qwen4-35B-A3B Top-K Capture | vLLM | `qwen4-35b-a3b-capture` | 8K | Research profile kept on GPU 0,1 for `capture_teacher.py` (`MAX_NUM_SEQS=1`, `MAX_BATCHED_TOKENS=320`, eager mode, no speculation). |
-| `qwen4-35b-a3b-nsfw-nvfp4` | Qwen4-35B-A3B NSFW NVFP4 | vLLM | `qwen4-35b-a3b-nsfw-nvfp4` | 612K | Compressed-tensors NVFP4 checkpoint, TP=4 x PP=1, FP8 KV, one sequence; all weights/PLE kept on GPU (no CPU or disk offload), max context 626688 tokens (3.42 GiB/GPU KV). |
+| `qwen4-35b-a3b-nsfw-nvfp4` | Qwen4-35B-A3B NSFW NVFP4 | vLLM | `qwen4-35b-a3b-nsfw-nvfp4` | 610K | Compressed-tensors NVFP4 checkpoint, TP=4 x PP=1, FP8 KV, one sequence; all weights/PLE kept on GPU (no CPU or disk offload), max context 624512 tokens (3.42 GiB/GPU KV). |
 | `qwen3.8-flash-next-nsfw-iq3xxs` | Qwen3.8-Flash-Next NSFW IQ3_XXS | llama.cpp | `qwen3.8-flash-next-nsfw-iq3xxs` | 256K | GGUF IQ3_XXS, 4-GPU layer split, Q8_0 KV, full 262144-token context. |
 | `gemma4-e4b-nsfw-q8` | Gemma4 E4B NSFW Q8_0 | llama.cpp | `gemma4-e4b-nsfw-q8` | 128K | GGUF Q8_0, 4-GPU layer split, full 131072-token context. |
 | `qwen4-35b-a3b-mileone-iq4xs` | Qwen4-35B-A3B MileOne IQ4_XS | llama.cpp | `qwen4-35b-a3b-mileone-iq4xs` | 1M | GGUF IQ4_XS, 4-GPU layer split, Q8_0 KV, 1M context. |
