@@ -271,10 +271,10 @@
       display_name = "Qwen4-35B-A3B NSFW NVFP4";
       runtime = "vllm";
       served_name = "qwen4-35b-a3b-nsfw-nvfp4";
-      context = "313K";
-      capabilities = ["text" "313K context" "NVFP4" "compressed-tensors" "FP8 KV" "4 GPU" "no offload"];
-      description = "Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-GGUF nvfp4 checkpoint (compressed-tensors nvfp4-pack-quantized) through weicj/vLLM-2080Ti-Definitive v0.3.7-post3, TP=4 x PP=1 across four RTX 2080 Ti cards, FP8 KV, no speculative draft, PLE kept on GPU with all weight offload disabled.";
-      note = "All 63 GiB of weights and the PLE table stay in VRAM (15.83 GiB/GPU); 3.42 GiB/GPU remains for KV, so the maximum single-request context is 313K tokens (320960). 1M context fits only if the PLE table is offloaded to host RAM.";
+      context = "1M";
+      capabilities = ["text" "1M context" "NVFP4" "compressed-tensors" "FP8 KV" "4 GPU"];
+      description = "Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-GGUF nvfp4 checkpoint (compressed-tensors nvfp4-pack-quantized) through weicj/vLLM-2080Ti-Definitive v0.3.7-post3, TP=4 x PP=1 across four RTX 2080 Ti cards, FP8 KV, no speculative draft; weights stay on GPU while the PLE/ngram table is offloaded to pinned host RAM.";
+      note = "All model weights stay in VRAM with no weight offload; the 38.15 GiB PLE/ngram embedding table is pinned in host RAM (9.54 GiB per rank), leaving 12.92 GiB/GPU for FP8 KV and the full 1M context (2.08M-token KV capacity).";
       start_timeout_s = 3600;
       stop_timeout_s = 240;
       env = {
@@ -285,9 +285,8 @@
         MODEL_DIR = "/home/${user}/.model/hf-models/dongfangshuo/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-GGUF/nvfp4";
         PROFILE_FILE = "${../vllm/profiles/qwen4-nsfw.env}";
         SERVED_NAME = "qwen4-35b-a3b-nsfw-nvfp4";
-        MAX_MODEL_LEN = "320960";
+        MAX_MODEL_LEN = "1048576";
         MAX_NUM_SEQS = "1";
-        PLE_PLACEMENT = "gpu";
       };
     }
     {
