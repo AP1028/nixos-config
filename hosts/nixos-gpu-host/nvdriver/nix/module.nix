@@ -213,12 +213,12 @@
   };
   # their udev assignments, "" for none
   deviceFileRules = lib.concatStringsSep ", " (lib.mapAttrsToList (key: name: let
-      n = cUInt name;
-    in
-      if key == "MODE"
-      then "MODE=\"0${lib.concatMapStrings toString (lib.toBaseDigits 8 n)}\""
-      else "${key}=\"${toString n}\"")
-    deviceFileParams);
+    n = cUInt name;
+  in
+    if key == "MODE"
+    then "MODE=\"0${lib.concatMapStrings toString (lib.toBaseDigits 8 n)}\""
+    else "${key}=\"${toString n}\"")
+  deviceFileParams);
   # nixpkgs writes moduleParams.nvidia as "options nvidia" lines too, so only values it lacks count
   untranslatedDeviceFileParams = let
     permission = builtins.match "(NVreg_ModifyDeviceFiles|NVreg_DeviceFile(UID|GID|Mode))=(.*)";

@@ -1,6 +1,4 @@
-{
-  timezone ? "Asia/Shanghai",
-}: {
+{timezone ? "Asia/Shanghai"}: {
   config,
   lib,
   pkgs,
