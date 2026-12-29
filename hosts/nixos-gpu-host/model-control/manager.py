@@ -257,6 +257,7 @@ class Manager:
             "group": profile.get("group") or "Other",
             "served_name": profile["served_name"],
             "context": profile.get("context") or "",
+            "max_streams": profile.get("max_streams"),
             "capabilities": list(profile.get("capabilities") or []),
             "description": profile.get("description") or "",
             "note": profile.get("note") or "",

@@ -26,8 +26,10 @@
     PORT="''${PORT:-8080}"
     VISION="''${STRATA_VISION:-off}"
     DOCKER="${pkgs.docker}/bin/docker"
-    MODEL_DIR="$DATA_DIR/Strata-data/models/Maximilian228--Qwen3.8-Flash-Next-NVFP4-GPTQ-Strata"
-    MODEL_CONFIG="$DATA_DIR/install/strata-nvfp4-nvfp4.json"
+    MODEL_DIR="''${STRATA_MODEL_DIR:-$DATA_DIR/Strata-data/models/Maximilian228--Qwen3.8-Flash-Next-NVFP4-GPTQ-Strata}"
+    DENSE_FILE="''${STRATA_DENSE_FILE:-qwen-nvfp4-gptq-dense.gguf}"
+    CONFIG_REL="''${STRATA_CONFIG_REL:-install/strata-nvfp4-nvfp4.json}"
+    MODEL_CONFIG="$DATA_DIR/$CONFIG_REL"
 
     "$DOCKER" image inspect "$IMAGE" >/dev/null 2>&1 || {
       echo "ERROR: Docker image $IMAGE is not local; pull it first:" >&2
@@ -40,7 +42,7 @@
       "pack/experts.bin" \
       "pack/index.txt" \
       "ple-fp8.gguf" \
-      "qwen-nvfp4-gptq-dense.gguf" \
+      "$DENSE_FILE" \
       "token-embd-bf16.gguf"; do
       [ -f "$MODEL_DIR/$file" ] || {
         echo "ERROR: missing NVFP4 Strata model file: $MODEL_DIR/$file" >&2
@@ -94,7 +96,7 @@
       -e STRATA_PLE_AUTO_RAM=0 \
       -e STRATA_UPDATE_CHECK=0 \
       --entrypoint /bin/sh \
-      "$IMAGE" -c 'exec /opt/strata/terminal/python/bin/python3 /opt/strata/terminal/serve/server.py --engine strata --config /data/install/strata-nvfp4-nvfp4.json --host 0.0.0.0 --port 8080 --api-key "$(cat /run/secrets/strata-api-key)"' >/dev/null
+      "$IMAGE" -c 'exec /opt/strata/terminal/python/bin/python3 /opt/strata/terminal/serve/server.py --engine strata --config "/data/'"$CONFIG_REL"'" --host 0.0.0.0 --port 8080 --api-key "$(cat /run/secrets/strata-api-key)"' >/dev/null
     echo "Started $CONTAINER (Qwen3.8-Flash-Next NVFP4, 4-GPU layer split over GPUs 0-3, 1M context, MTP, vision=$VISION) on port $PORT."
     echo "API key file: $KEY_FILE"
     echo "Follow startup: docker logs -f $CONTAINER"

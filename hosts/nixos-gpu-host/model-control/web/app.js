@@ -233,6 +233,7 @@ function renderActive(status) {
         <span class="meta-chip"><span class="k">model</span><code>${esc(profile.served_name)}</code></span>
         <span class="meta-chip"><span class="k">runtime</span>${esc(profile.runtime_label)}</span>
         <span class="meta-chip"><span class="k">context</span>${esc(profile.context || "–")}</span>
+        ${profile.max_streams != null ? `<span class="meta-chip"><span class="k">MoE streams</span>${esc(String(profile.max_streams))} concurrent</span>` : ""}
         <span class="meta-chip"><span class="k">uptime</span>${esc(fmtUptime(active.uptime_s))}</span>
       </div>
       <div class="chips">${capabilityChips(profile.capabilities)}</div>
@@ -311,6 +312,7 @@ function renderProfiles(status) {
         <div class="spec-row"><span class="label">model</span><span class="value"><code>${esc(profile.served_name)}</code></span></div>
         <div class="spec-row"><span class="label">runtime</span><span class="value">${esc(profile.runtime)}</span></div>
         <div class="spec-row"><span class="label">context</span><span class="value">${esc(profile.context || "–")}</span></div>
+        ${profile.max_streams != null ? `<div class="spec-row"><span class="label">MoE scaling</span><span class="value">${esc(String(profile.max_streams))} concurrent streams</span></div>` : ""}
       </div>
       ${profile.note ? `<div class="profile-note">${esc(profile.note)}</div>` : ""}
       <div class="profile-actions">${button}</div>

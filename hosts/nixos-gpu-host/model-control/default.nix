@@ -43,6 +43,7 @@
       runtime = "vllm";
       served_name = "qwen4-35b-a3b-nvfp4-256k";
       context = "256K";
+      max_streams = 8;
       capabilities = ["text" "image" "256K context" "DFlash2" "FP8 KV" "4 GPU" "8 concurrent sequences"];
       description = "Qwen4-35B-A3B NVFP4 through weicj/vLLM-2080Ti-Definitive v0.3.7-post3, TP=4 × PP=1 with DCP2 across four RTX 2080 Ti cards (NVLink pairs 0-1 / 2-3; cross-pair traffic over the external PCIe switch), DFlash2 speculative decoding, FP8 KV, 8 × 262,144-token contexts (MoE scaling).";
       note = "MoE scaling profile: 8 concurrent sequences at 256K context (~2.1M KV tokens) using the extra 44 GB VRAM from the two added 2080 Ti cards. Cold start can take several minutes.";
@@ -66,6 +67,7 @@
       runtime = "vllm";
       served_name = "qwen4-35b-a3b-nvfp4-500k";
       context = "500K";
+      max_streams = 4;
       capabilities = ["text" "image" "500K context" "DFlash2" "FP8 KV" "4 GPU" "4 concurrent sequences"];
       description = "Qwen4-35B-A3B NVFP4 through weicj/vLLM-2080Ti-Definitive v0.3.7-post3, TP=4 × PP=1 with DCP2 across four RTX 2080 Ti cards, DFlash2 speculative decoding, FP8 KV, 4 × 524,288-token contexts (500K, MoE scaling).";
       note = "MoE scaling profile: 4 concurrent sequences at 500K (524,288-token) context (~2.1M KV tokens) using the extra 44 GB VRAM from the two added 2080 Ti cards. Cold start can take several minutes.";
@@ -89,6 +91,7 @@
       runtime = "vllm";
       served_name = "qwen4-35b-a3b-nvfp4-1m";
       context = "1M";
+      max_streams = 2;
       capabilities = ["text" "image" "1M context" "DFlash2" "FP8 KV" "4 GPU" "2 concurrent sequences"];
       description = "Qwen4-35B-A3B NVFP4 through weicj/vLLM-2080Ti-Definitive v0.3.7-post3, TP=4 × PP=1 with DCP2 across four RTX 2080 Ti cards, DFlash2 speculative decoding, FP8 KV, 2 × 1,048,576-token contexts (MoE scaling).";
       note = "MoE scaling profile: 2 concurrent sequences at 1M context (~2.1M KV tokens) using the extra 44 GB VRAM from the two added 2080 Ti cards. Cold start can take several minutes.";
@@ -106,12 +109,38 @@
       };
     }
     {
+      id = "qwen4-35b-a3b-fp8-850k";
+      group = "Qwen4-35B";
+      display_name = "Qwen4-35B-A3B FP8 850K";
+      runtime = "vllm";
+      served_name = "qwen4-35b-a3b-fp8-850k";
+      context = "850K";
+      max_streams = 1;
+      capabilities = ["text" "image" "850K context" "DFlash2" "FP8 KV" "FP8 weights" "4 GPU" "1 concurrent sequence"];
+      description = "Qwen/Qwen4-35B-A3B-FP8 official FP8 checkpoint through weicj/vLLM-2080Ti-Definitive v0.3.7-post3, TP=4 × PP=1 with DCP2 across four RTX 2080 Ti cards, DFlash2 speculative decoding, FP8 KV, 850K context.";
+      note = "FP8 weights + FP8 KV profile (850K single stream). Uses the shipped 4xT10 FP8 profile; weights fit on the four 22 GB cards with DCP2.";
+      start_timeout_s = 3600;
+      stop_timeout_s = 240;
+      env = {
+        PORT = "9001";
+        GPU_DEVICES = "0,1,2,3";
+        TP_SIZE = "4";
+        PP_SIZE = "1";
+        PROFILE = "4xT10/qwen4-35b-a3b/fp8/dflash2-fp8kv-1x850K-text-image.env";
+        MODEL_DIR = "/home/${user}/.model/hf/Qwen/Qwen4-35B-A3B-FP8";
+        SERVED_NAME = "qwen4-35b-a3b-fp8-850k";
+        MAX_MODEL_LEN = "850000";
+        MAX_NUM_SEQS = "1";
+      };
+    }
+    {
       id = "qwen4-35b-a3b-unbound-nvfp4-256k";
       group = "Qwen4-35B Unbound";
       display_name = "Qwen4-35B-A3B Unbound NVFP4 256K";
       runtime = "vllm";
       served_name = "qwen4-35b-a3b-unbound-nvfp4-256k";
       context = "256K";
+      max_streams = 8;
       capabilities = ["text" "image" "256K context" "DFlash2" "FP8 KV" "4 GPU" "8 concurrent sequences"];
       description = "nokeepai/Qwen4-35B-A3B-Unbound-NVFP4 v1.4 through weicj/vLLM-2080Ti-Definitive v0.3.7-post3, TP=4 × PP=1 with DCP2 across four RTX 2080 Ti cards, DFlash2 speculative decoding, FP8 KV, 8 × 262,144-token contexts (MoE scaling).";
       note = "MoE scaling profile: 8 concurrent sequences at 256K context (~2.1M KV tokens). Uses the Marlin MoE backend (VLLM_SM75_PREFER_HUMMING=0) and the same DFlash2 draft as the base Qwen4 profiles. Cold start can take several minutes.";
@@ -137,6 +166,7 @@
       runtime = "vllm";
       served_name = "qwen4-35b-a3b-unbound-nvfp4-500k";
       context = "500K";
+      max_streams = 4;
       capabilities = ["text" "image" "500K context" "DFlash2" "FP8 KV" "4 GPU" "4 concurrent sequences"];
       description = "nokeepai/Qwen4-35B-A3B-Unbound-NVFP4 v1.4 through weicj/vLLM-2080Ti-Definitive v0.3.7-post3, TP=4 × PP=1 with DCP2 across four RTX 2080 Ti cards, DFlash2 speculative decoding, FP8 KV, 4 × 524,288-token contexts (MoE scaling).";
       note = "MoE scaling profile: 4 concurrent sequences at 500K (524,288-token) context (~2.1M KV tokens). Uses the Marlin MoE backend (VLLM_SM75_PREFER_HUMMING=0) and the same DFlash2 draft as the base Qwen4 profiles. Cold start can take several minutes.";
@@ -162,6 +192,7 @@
       runtime = "vllm";
       served_name = "qwen4-35b-a3b-unbound-nvfp4-1m";
       context = "1M";
+      max_streams = 2;
       capabilities = ["text" "image" "1M context" "DFlash2" "FP8 KV" "4 GPU" "2 concurrent sequences"];
       description = "nokeepai/Qwen4-35B-A3B-Unbound-NVFP4 v1.4 through weicj/vLLM-2080Ti-Definitive v0.3.7-post3, TP=4 × PP=1 with DCP2 across four RTX 2080 Ti cards, DFlash2 speculative decoding, FP8 KV, 2 × 1,048,576-token contexts (MoE scaling).";
       note = "MoE scaling profile: 2 concurrent sequences at 1M context (~2.1M KV tokens). Uses the Marlin MoE backend (VLLM_SM75_PREFER_HUMMING=0) and the same DFlash2 draft as the base Qwen4 profiles. Cold start can take several minutes.";
@@ -181,11 +212,38 @@
       };
     }
     {
-      id = "qwen3.8-flash-next-nvfp4";
+      id = "qwen4-35b-a3b-unbound-fp8-850k";
+      group = "Qwen4-35B Unbound";
+      display_name = "Qwen4-35B-A3B Unbound FP8 850K";
+      runtime = "vllm";
+      served_name = "qwen4-35b-a3b-unbound-fp8-850k";
+      context = "850K";
+      max_streams = 1;
+      capabilities = ["text" "image" "850K context" "DFlash2" "FP8 KV" "FP8 weights" "4 GPU" "1 concurrent sequence"];
+      description = "nokeepai/Qwen4-35B-A3B-Unbound-FP8 through weicj/vLLM-2080Ti-Definitive v0.3.7-post3, TP=4 × PP=1 with DCP2 across four RTX 2080 Ti cards, DFlash2 speculative decoding, FP8 KV, 850K context.";
+      note = "Unbound FP8 weights + FP8 KV profile (850K single stream). Uses the shipped 4xT10 FP8 profile and the same DFlash2 draft as the base Qwen4 profiles.";
+      start_timeout_s = 3600;
+      stop_timeout_s = 240;
+      env = {
+        PORT = "9001";
+        GPU_DEVICES = "0,1,2,3";
+        TP_SIZE = "4";
+        PP_SIZE = "1";
+        PROFILE = "4xT10/qwen4-35b-a3b/fp8/dflash2-fp8kv-1x850K-text-image.env";
+        MODEL_DIR = "/home/${user}/.model/hf/nokeepai/Qwen4-35B-A3B-Unbound-FP8";
+        SERVED_NAME = "qwen4-35b-a3b-unbound-fp8-850k";
+        MAX_MODEL_LEN = "850000";
+        MAX_NUM_SEQS = "1";
+        VLLM_SM75_PREFER_HUMMING = "0";
+      };
+    }
+    {
+      id = "qwen3.8-flash-next-nvfp4-strata";
       group = "Qwen3.8-Flash-Next";
-      display_name = "Qwen3.8-Flash-Next NVFP4";
+      display_name = "Qwen3.8-Flash-Next NVFP4 (Strata)";
       runtime = "strata";
-      served_name = "qwen3.8-flash-next-nvfp4-nvfp4";
+      served_name = "qwen3.8-flash-next-nvfp4-strata";
+      backend_model = "qwen3.8-flash-next-nvfp4-nvfp4";
       context = "1M";
       capabilities = ["text" "1M context" "NVFP4" "Turing sm_75" "4 GPU"];
       description = "128 GB NVFP4 pack served by upstream Strata v0.2.44 on CUDA 13, layer-split across all four RTX 2080 Ti 22 GB cards (GPU 0-3), 1M context with YaRN, one request at a time.";
@@ -194,11 +252,11 @@
       stop_timeout_s = 240;
     }
     {
-      id = "qwen3.8-flash-next-nvfp4-vision";
+      id = "qwen3.8-flash-next-nvfp4-vision-strata";
       group = "Qwen3.8-Flash-Next";
-      display_name = "Qwen3.8-Flash-Next NVFP4 Vision";
+      display_name = "Qwen3.8-Flash-Next NVFP4 Vision (Strata)";
       runtime = "strata";
-      served_name = "qwen3.8-flash-next-nvfp4-vision";
+      served_name = "qwen3.8-flash-next-nvfp4-vision-strata";
       backend_model = "qwen3.8-flash-next-nvfp4-nvfp4";
       context = "1M";
       capabilities = ["text" "image" "1M context" "NVFP4" "Turing sm_75" "CPU vision" "4 GPU"];
@@ -219,11 +277,106 @@
       served_name = "qwen3.8-flash-next-nvfp4-ninfer";
       backend_model = "qwen3.8-flash-next-nvfp4";
       context = "1M";
-      capabilities = ["text" "1M context" "NVFP4" "FP8 KV" "MTP" "Turing sm_75" "4 GPU"];
+      capabilities = ["text" "1M context" "NVFP4" "FP8 KV" "MTP" "Turing sm_75" "4 GPU" "text only"];
       description = "Qwen3.8-Flash-Next NVFP4 converted to the NInfer artifact served by NInfer across all four RTX 2080 Ti cards (4-stage pipeline, device experts), FP8 KV cache, 1M context with YaRN, converted MTP head, one request at a time.";
       note = "NInfer runtime. The converted 123 GiB artifact lives at /home/${user}/.model/ninfer/qwen38-flash-next-nvfp4.ninfer. It loads all four GPUs and uses a 13.4 GiB pinned host KV cache plus device-resident experts; startup is about 30 s when page cache is warm.";
       start_timeout_s = 1200;
       stop_timeout_s = 240;
+    }
+    {
+      id = "qwen3.8-flash-next-nvfp4-vision-ninfer";
+      group = "Qwen3.8-Flash-Next";
+      display_name = "Qwen3.8-Flash-Next NVFP4 Vision (NInfer)";
+      runtime = "ninfer";
+      served_name = "qwen3.8-flash-next-nvfp4-vision-ninfer";
+      backend_model = "qwen3.8-flash-next-nvfp4";
+      context = "1M";
+      capabilities = ["text" "image" "1M context" "NVFP4" "FP8 KV" "MTP" "Turing sm_75" "4 GPU" "overlay vision"];
+      description = "Same Qwen3.8-Flash-Next NVFP4 NInfer artifact across all four RTX 2080 Ti cards, 1M context with YaRN, FP8 KV, converted MTP head, and the converted BF16 vision tower enabled with overlay residency (host-pinned window; no CPU vision path on Qwen3.8).";
+      note = "NInfer vision profile: the 0.9 GB BF16 vision tower is streamed from a host-pinned overlay window per image. Uses the same 123 GiB artifact and device-resident experts as the text NInfer profile.";
+      start_timeout_s = 1200;
+      stop_timeout_s = 240;
+      env = {
+        NINFER_VISION = "1";
+        NINFER_VISION_RESIDENCY = "overlay";
+      };
+    }
+    {
+      id = "qwen3.8-flash-next-uncensored-nvfp4-strata";
+      group = "Qwen3.8-Flash-Next Uncensored";
+      display_name = "Qwen3.8-Flash-Next Uncensored NVFP4 (Strata)";
+      runtime = "strata";
+      served_name = "qwen3.8-flash-next-uncensored-nvfp4-strata";
+      backend_model = "qwen3.8-flash-next-uncensored-nvfp4";
+      context = "1M";
+      capabilities = ["text" "1M context" "NVFP4" "Turing sm_75" "4 GPU"];
+      description = "OrcaRouter/Qwen3.8-Flash-Next-Uncensored NVFP4 GPTQ Strata pack (Maximilian228) served by upstream Strata v0.2.44 on CUDA 13, layer-split across all four RTX 2080 Ti cards, 1M context with YaRN, one request at a time.";
+      note = "Uncensored/tuned counterpart of the stock Qwen3.8-Flash-Next Strata profile; 1M context, MTP enabled, k8v4 KV.";
+      start_timeout_s = 1200;
+      stop_timeout_s = 240;
+      env = {
+        STRATA_CONFIG_REL = "install/strata-nvfp4-uncensored.json";
+        STRATA_MODEL_DIR = "/home/${user}/.model/strata/data/Strata-data/models/Maximilian228/OrcaRouter-Qwen3.8-Flash-Next-Uncensored-NVFP4-GPTQ-Strata";
+        STRATA_DENSE_FILE = "orca-nvfp4-dense.gguf";
+      };
+    }
+    {
+      id = "qwen3.8-flash-next-uncensored-nvfp4-vision-strata";
+      group = "Qwen3.8-Flash-Next Uncensored";
+      display_name = "Qwen3.8-Flash-Next Uncensored NVFP4 Vision (Strata)";
+      runtime = "strata";
+      served_name = "qwen3.8-flash-next-uncensored-nvfp4-vision-strata";
+      backend_model = "qwen3.8-flash-next-uncensored-nvfp4";
+      context = "1M";
+      capabilities = ["text" "image" "1M context" "NVFP4" "Turing sm_75" "CPU vision" "4 GPU"];
+      description = "Same OrcaRouter Qwen3.8-Flash-Next Uncensored NVFP4 Strata pack and 1M context, with Strata's vision encoder running on CPU.";
+      note = "Uncensored vision counterpart: CPU vision encoder, int8 KV, 1M context.";
+      start_timeout_s = 1200;
+      stop_timeout_s = 240;
+      env = {
+        STRATA_CONFIG_REL = "install/strata-nvfp4-uncensored-vision.json";
+        STRATA_MODEL_DIR = "/home/${user}/.model/strata/data/Strata-data/models/Maximilian228/OrcaRouter-Qwen3.8-Flash-Next-Uncensored-NVFP4-GPTQ-Strata";
+        STRATA_DENSE_FILE = "orca-nvfp4-dense.gguf";
+        STRATA_VISION = "cpu";
+      };
+    }
+    {
+      id = "qwen3.8-flash-next-uncensored-nvfp4-ninfer";
+      group = "Qwen3.8-Flash-Next Uncensored";
+      display_name = "Qwen3.8-Flash-Next Uncensored NVFP4 (NInfer)";
+      runtime = "ninfer";
+      served_name = "qwen3.8-flash-next-uncensored-nvfp4-ninfer";
+      backend_model = "qwen3.8-flash-next-uncensored-nvfp4";
+      context = "1M";
+      capabilities = ["text" "1M context" "NVFP4" "FP8 KV" "MTP" "Turing sm_75" "4 GPU" "text only"];
+      description = "OrcaRouter/Qwen3.8-Flash-Next-Uncensored NVFP4 converted to the NInfer artifact, 4-stage pipeline across four RTX 2080 Ti cards, FP8 KV, 1M context with YaRN, MTP head.";
+      note = "Uncensored NInfer text profile; converted from the OrcaRouter ModelOpt NVFP4 checkpoint, artifact under ~/.model/ninfer.";
+      start_timeout_s = 1200;
+      stop_timeout_s = 240;
+      env = {
+        NINFER_ARTIFACT = "qwen38-flash-next-uncensored-nvfp4.ninfer";
+        NINFER_MODEL_ID = "qwen3.8-flash-next-uncensored-nvfp4";
+      };
+    }
+    {
+      id = "qwen3.8-flash-next-uncensored-nvfp4-vision-ninfer";
+      group = "Qwen3.8-Flash-Next Uncensored";
+      display_name = "Qwen3.8-Flash-Next Uncensored NVFP4 Vision (NInfer)";
+      runtime = "ninfer";
+      served_name = "qwen3.8-flash-next-uncensored-nvfp4-vision-ninfer";
+      backend_model = "qwen3.8-flash-next-uncensored-nvfp4";
+      context = "1M";
+      capabilities = ["text" "image" "1M context" "NVFP4" "FP8 KV" "MTP" "Turing sm_75" "4 GPU" "overlay vision"];
+      description = "Same OrcaRouter Qwen3.8-Flash-Next Uncensored NVFP4 NInfer artifact with the converted BF16 vision tower enabled (overlay residency), 1M context, FP8 KV, MTP.";
+      note = "Uncensored NInfer vision profile; host-pinned overlay vision window, shared artifact with the text NInfer profile.";
+      start_timeout_s = 1200;
+      stop_timeout_s = 240;
+      env = {
+        NINFER_ARTIFACT = "qwen38-flash-next-uncensored-nvfp4.ninfer";
+        NINFER_MODEL_ID = "qwen3.8-flash-next-uncensored-nvfp4";
+        NINFER_VISION = "1";
+        NINFER_VISION_RESIDENCY = "overlay";
+      };
     }
     {
       id = "qwen4-35b-a3b-nsfw-nvfp4";
@@ -398,7 +551,7 @@
     webapp_api_path = "/api/v1";
     state_dir = "/var/lib/model-control";
     auto_start = true;
-    default_profile = "qwen3.8-flash-next-nvfp4";
+    default_profile = "qwen3.8-flash-next-nvfp4-strata";
     gpu_free_threshold_mib = 2048;
     gpu_free_timeout_s = 90;
     proxy_timeout_s = 1800;
