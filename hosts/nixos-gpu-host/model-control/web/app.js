@@ -263,12 +263,30 @@ function profileDisplayState(profile, status) {
   return profile.state || "stopped";
 }
 
+function groupProfiles(profiles) {
+  const groupOrder = [];
+  const groups = new Map();
+  for (const profile of profiles) {
+    const name = profile.group || "Other";
+    if (!groups.has(name)) {
+      groups.set(name, []);
+      groupOrder.push(name);
+    }
+    groups.get(name).push(profile);
+  }
+  return groupOrder.map((name) => ({ name, profiles: groups.get(name) }));
+}
+
+function profileOptions(profiles) {
+  return groupProfiles(profiles).map(({ name, profiles: members }) => `<optgroup label="${esc(name)}">${members.map((profile) => `<option value="${esc(profile.id)}">${esc(profile.display_name)} · ${esc(profile.runtime_label)}</option>`).join("")}</optgroup>`).join("");
+}
+
 function renderProfiles(status) {
   const grid = $("#profileGrid");
   const profiles = status.profiles || [];
   $("#profileCount").textContent = `${profiles.length} profile${profiles.length === 1 ? "" : "s"}`;
   const locked = isBusy(status);
-  grid.innerHTML = profiles.map((profile) => {
+  const renderCard = (profile) => {
     const state = profileDisplayState(profile, status);
     const meta = stateMeta(state);
     const transitioning = state === "starting" || state === "stopping";
@@ -297,9 +315,12 @@ function renderProfiles(status) {
       ${profile.note ? `<div class="profile-note">${esc(profile.note)}</div>` : ""}
       <div class="profile-actions">${button}</div>
     </article>`;
-  }).join("");
+  };
+  grid.innerHTML = groupProfiles(profiles).map(({ name, profiles: members }) => `<section class="profile-group">
+    <div class="profile-group-head"><h3>${esc(name)}</h3><span class="counter">${members.length}</span></div>
+    <div class="card-grid">${members.map(renderCard).join("")}</div>
+  </section>`).join("");
 }
-
 function renderHardware(status) {
   const gpuGrid = $("#gpuGrid");
   if (status.gpus_error) {
@@ -404,7 +425,7 @@ function ensureLogSelect(status) {
   }
   if (key !== lastLogOptionsKey) {
     lastLogOptionsKey = key;
-    select.innerHTML = profiles.map((profile) => `<option value="${esc(profile.id)}">${esc(profile.display_name)} · ${esc(profile.runtime_label)}</option>`).join("");
+    select.innerHTML = profileOptions(profiles);
   }
   if (logProfile) select.value = logProfile;
 }

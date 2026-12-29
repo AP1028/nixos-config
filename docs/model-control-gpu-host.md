@@ -73,21 +73,21 @@ boot-fallback configuration.
 | `qwen4-35b-a3b-unbound-nvfp4-256k` | Qwen4-35B-A3B Unbound NVFP4 256K | vLLM | `qwen4-35b-a3b-unbound-nvfp4-256k` | 256K | `nokeepai/Qwen4-35B-A3B-Unbound-NVFP4` v1.4, same TP=4 × PP=1 + DCP2 DFlash2 setup, 8 concurrent sequences. Sets `VLLM_SM75_PREFER_HUMMING=0` for the Marlin MoE path. |
 | `qwen4-35b-a3b-unbound-nvfp4-500k` | Qwen4-35B-A3B Unbound NVFP4 500K | vLLM | `qwen4-35b-a3b-unbound-nvfp4-500k` | 500K | Same Unbound stack, 4 concurrent sequences at 524,288 tokens. |
 | `qwen4-35b-a3b-unbound-nvfp4-1m` | Qwen4-35B-A3B Unbound NVFP4 1M | vLLM | `qwen4-35b-a3b-unbound-nvfp4-1m` | 1M | Same Unbound stack, 2 concurrent sequences at 1,048,576 tokens. |
-| `qwen4-35b-a3b-moe-scaling` | Qwen4-35B-A3B MoE Scaling | vLLM | `qwen4-35b-a3b-moe-scaling` | 8K | Research profile kept on the original 2-GPU layout (GPU 0,1): same Qwen4 checkpoint and DFlash2/FP8 KV, `MAX_NUM_SEQS=10 MAX_MODEL_LEN=8192`. |
-| `qwen4-35b-a3b-capture` | Qwen4-35B-A3B Top-K Capture | vLLM | `qwen4-35b-a3b-capture` | 8K | Research profile kept on GPU 0,1 for `capture_teacher.py` (`MAX_NUM_SEQS=1`, `MAX_BATCHED_TOKENS=320`, eager mode, no speculation). |
 | `qwen4-35b-a3b-nsfw-nvfp4` | Qwen4-35B-A3B NSFW NVFP4 | vLLM | `qwen4-35b-a3b-nsfw-nvfp4` | 1M | Compressed-tensors NVFP4 checkpoint, TP=4 x PP=1, FP8 KV, one sequence; weights stay on GPU with no weight offload, PLE/ngram table offloaded to pinned host RAM, full 1M context (2.08M-token KV capacity). |
 | `qwen3.8-flash-next-nsfw-iq3xxs` | Qwen3.8-Flash-Next NSFW IQ3_XXS | llama.cpp | `qwen3.8-flash-next-nsfw-iq3xxs` | 256K | GGUF IQ3_XXS, 4-GPU layer split, Q8_0 KV, full 262144-token context. |
 | `gemma4-e4b-nsfw-q8` | Gemma4 E4B NSFW Q8_0 | llama.cpp | `gemma4-e4b-nsfw-q8` | 128K | GGUF Q8_0, 4-GPU layer split, full 131072-token context. |
 | `qwen4-35b-a3b-mileone-iq4xs` | Qwen4-35B-A3B MileOne IQ4_XS | llama.cpp | `qwen4-35b-a3b-mileone-iq4xs` | 1M | GGUF IQ4_XS, 4-GPU layer split, Q8_0 KV, 1M context. |
 | `qwen4-35b-a3b-styletune-q8` | Qwen4-35B-A3B StyleTune Q8_0 | llama.cpp | `qwen4-35b-a3b-styletune-q8` | 1M | GGUF Q8_0, 4-GPU layer split, Q8_0 KV, 1M context. |
 
+Profiles are grouped in the UI and API by the `group` field into four sections: `Qwen4-35B`, `Qwen4-35B Unbound`, `Qwen3.8-Flash-Next`, and `Roleplay`. The old 2-GPU 8K research profiles (`qwen4-35b-a3b-moe-scaling` and `qwen4-35b-a3b-capture`) were removed.
+
 Each profile lists `capabilities` which the UI displays as chips. Other
 runtime-specific values can be passed through the optional `env` map; the
 4-GPU vLLM profiles set `PORT=9001`, `GPU_DEVICES=0,1,2,3`, `TP_SIZE=4`,
 `PP_SIZE=1`, the matching `4xT10/qwen4-35b-a3b/...` DCP2 profile and
 `MAX_NUM_SEQS`/`MAX_MODEL_LEN` (8/4/2 at 256K/500K/1M); the Unbound profiles
-add `MODEL_DIR` and `VLLM_SM75_PREFER_HUMMING=0`. The two research profiles
-stay on GPUs 0,1 with `TP_SIZE=2`, `PP_SIZE=1`. The vision Strata profile sets `STRATA_VISION=cpu` and
+match the stock 35B variant set and add `MODEL_DIR` plus
+`VLLM_SM75_PREFER_HUMMING=0` for the Marlin MoE path. The vision Strata profile sets `STRATA_VISION=cpu` and
 `STRATA_DATA_DIR`. A profile can also set `backend_model` to expose a public
 `served_name` that differs from the backend's internal model name; the proxy
 rewrites JSON `model` fields to it after validation. The vision profile uses

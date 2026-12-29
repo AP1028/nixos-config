@@ -253,12 +253,9 @@ TP2×PP2 and PP4 can use DFlash2 too. TP4×PP1 with DCP2 remains the fastest
 single-stream layout and fits the 8/4/2-sequence KV budget (measured ~2.4M KV
 tokens at 256K/8).
 
-The research profile `qwen4-35b-a3b-moe-scaling` remains on the original
-2-GPU layout (GPUs 0,1): same Qwen4-35B-A3B NVFP4 checkpoint and DFlash2
-draft, overridden to `MAX_NUM_SEQS=10 MAX_MODEL_LEN=8192`. The launcher KV
-check requires 10 x 8192 = 81,920 tokens; this host measured 90,468 KV tokens
-available in that 2-GPU configuration. `qwen4-35b-a3b-capture` also remains
-on GPUs 0,1 for teacher top-k capture.
+The old 2-GPU 8K research profiles (`qwen4-35b-a3b-moe-scaling` and
+`qwen4-35b-a3b-capture`) were removed from model-control; all Qwen4-35B-A3B
+variants now use the four-GPU route family.
 
 Preview the effective route without starting:
 

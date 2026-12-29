@@ -254,6 +254,7 @@ class Manager:
             "display_name": profile.get("display_name") or profile["id"],
             "runtime": profile["runtime"],
             "runtime_label": runtime.label if runtime else profile["runtime"],
+            "group": profile.get("group") or "Other",
             "served_name": profile["served_name"],
             "context": profile.get("context") or "",
             "capabilities": list(profile.get("capabilities") or []),

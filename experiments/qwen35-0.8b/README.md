@@ -28,10 +28,11 @@ The first HumanEval run was invalid (did not call `check()`); the fixed run is
 
 ## Teacher top-k capture
 
-Prompt logprobs on the 35B NVFP4 teacher is memory-bound: no headroom for 8K
-prompt logits. The `qwen4-35b-a3b-capture` model-control profile uses one
-sequence, 8K context, no speculative decoding, eager mode, text-only, and
-`MAX_BATCHED_TOKENS=320` so `prompt_logprobs=20` can be chunked. Capture speed
+Prompt logprobs on the 35B NVFP4 teacher is memory-bound. The old 2-GPU
+`qwen4-35b-a3b-capture` research profile was removed from model-control; use
+a four-GPU profile or a dedicated future capture profile with one sequence,
+eager mode, text-only, and `MAX_BATCHED_TOKENS=320` so `prompt_logprobs=20`
+can be chunked. Capture speed
 is roughly 1.7k prompt tok/s (~3.8h for the full 21.8M). Cache files are
 `/home/tianyixia/training/data/processed/teacher_cache/<id>.pt`.
 
@@ -55,7 +56,7 @@ GPU during pilot, so 100M tokens is expected to take >30h on 2x2080Ti).
 - KD running: step 860/4196, CE ~0.85, KD ~0.55, ~697 tok/s/rank.
 - Final dataset after teacher-length filtering: 12,718 examples,
   15.93M total tokens (14.37M assistant). KD budget 4196 steps; ETA ~04:50 CST.
-- Teacher capture profile `qwen4-35b-a3b-capture` is in model-control.
+- Teacher capture profile `qwen4-35b-a3b-capture` was removed from model-control.
 - `post_kd.sh` automatically runs GSM8K/HumanEval/Spider on KD and SFT models
   after KD finishes.
 
