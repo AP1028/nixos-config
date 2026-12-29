@@ -41,6 +41,7 @@ in {
     ./gpu-unlock
     ./bar1-resize
     ./vllm
+    ./llama
     ./nvdriver
     ./ninfer
     ./strata

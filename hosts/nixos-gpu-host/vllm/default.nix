@@ -41,8 +41,8 @@
   dflash2Config = ./dflash2-pp/config.py;
   dflash2Model = ./dflash2-pp/model.py;
 
-  modelDir = "/home/${user}/models/Qwen4-35B-A3B-NVFP4";
-  draftDir = "/home/${user}/models/Qwen4-35B-A3B-Dflash2";
+  modelDir = "/home/${user}/.model/hf/Qwen4-35B-A3B-NVFP4";
+  draftDir = "/home/${user}/.model/hf/Qwen4-35B-A3B-Dflash2";
   launcherProfile = "4xT10/qwen4-35b-a3b/nvfp4/dflash2-fp8kv-1x1M-text-image.env";
 
   vllmDocker = pkgs.writeShellScriptBin "vllm-docker" ''
@@ -274,7 +274,9 @@ in {
   systemd.tmpfiles.rules = [
     "d /var/lib/vllm 0755 ${user} users -"
     "d /var/lib/vllm/run-logs 0755 ${user} users -"
-    "d /home/${user}/models 0755 ${user} users -"
+    "d /home/${user}/.model 0755 ${user} users -"
+    "d /home/${user}/.model/hf 0755 ${user} users -"
+    "d /home/${user}/.model/hf-models 0755 ${user} users -"
   ];
 
   environment.etc."vllm-2080ti".source = vllmRuntime;

@@ -12,7 +12,7 @@
   user = config.local.username;
   ninferImage = "ghcr.nju.edu.cn/iamwavecut/ninfer-all:cuda13.4";
   containerName = "ninfer-qwen38";
-  modelDir = "/home/${user}/ninfer-work";
+  modelDir = "/home/${user}/.model/ninfer";
   artifactName = "qwen38-flash-next-nvfp4.ninfer";
 
   runNinferQwen38 = pkgs.writeShellScriptBin "run-ninfer-qwen38" ''

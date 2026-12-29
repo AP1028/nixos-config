@@ -12,8 +12,8 @@
   user = config.local.username;
   strataImage = "ghcr.io/niko1221/strata:0.2.44-cuda13";
   containerName = "strata-qwen38";
-  dataDir = "/home/${user}/models/strata-data";
-  keyFile = "/home/${user}/models/strata-api-key";
+  dataDir = "/home/${user}/.model/strata/data";
+  keyFile = "/home/${user}/.model/strata/api-key";
 
   runStrataQwen38 = pkgs.writeShellScriptBin "run-strata-qwen38" ''
     set -euo pipefail

@@ -21,7 +21,7 @@
     "--env PYTHONUNBUFFERED=1"
     "--env PYTHONPATH=/training/scripts"
     ''--mount "type=bind,source=${home}/training,target=/training"''
-    ''--mount "type=bind,source=${home}/models,target=${home}/models,readonly"''
+    ''--mount "type=bind,source=${home}/.model,target=${home}/.model,readonly"''
   ];
 in {
   systemd.tmpfiles.rules = [

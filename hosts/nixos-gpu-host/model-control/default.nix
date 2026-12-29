@@ -62,7 +62,7 @@
       stop_timeout_s = 240;
       env = {
         STRATA_VISION = "cpu";
-        STRATA_DATA_DIR = "/home/${user}/models/strata-vision-data";
+        STRATA_DATA_DIR = "/home/${user}/.model/strata/vision-data";
       };
     }
     {
@@ -74,7 +74,7 @@
       context = "1M";
       capabilities = ["text" "1M context" "NVFP4" "FP8 KV" "MTP" "Turing sm_75" "4 GPU"];
       description = "Qwen3.8-Flash-Next NVFP4 converted to the NInfer artifact served by NInfer across all four RTX 2080 Ti cards (4-stage pipeline, device experts), FP8 KV cache, 1M context with YaRN, converted MTP head, one request at a time.";
-      note = "NInfer runtime. The converted 123 GiB artifact lives at /home/tianyixia/ninfer-work/qwen38-flash-next-nvfp4.ninfer. It loads all four GPUs and uses a 13.4 GiB pinned host KV cache plus device-resident experts; startup is about 30 s when page cache is warm.";
+      note = "NInfer runtime. The converted 123 GiB artifact lives at /home/${user}/.model/ninfer/qwen38-flash-next-nvfp4.ninfer. It loads all four GPUs and uses a 13.4 GiB pinned host KV cache plus device-resident experts; startup is about 30 s when page cache is warm.";
       start_timeout_s = 1200;
       stop_timeout_s = 240;
     }
@@ -161,7 +161,7 @@
         TP_SIZE = "4";
         PP_SIZE = "1";
         PROFILE = "4xT10/qwen4-35b-a3b/nvfp4/dflash2-fp8kv-4x262K-text-image.env";
-        MODEL_DIR = "/home/${user}/models/Qwen4-35B-A3B-Unbound-NVFP4";
+        MODEL_DIR = "/home/${user}/.model/hf/Qwen4-35B-A3B-Unbound-NVFP4";
         SERVED_NAME = "qwen4-35b-a3b-unbound-nvfp4-256k";
         MAX_MODEL_LEN = "262144";
         MAX_NUM_SEQS = "8";
@@ -185,7 +185,7 @@
         TP_SIZE = "4";
         PP_SIZE = "1";
         PROFILE = "4xT10/qwen4-35b-a3b/nvfp4/dflash2-fp8kv-2x524K-text-image.env";
-        MODEL_DIR = "/home/${user}/models/Qwen4-35B-A3B-Unbound-NVFP4";
+        MODEL_DIR = "/home/${user}/.model/hf/Qwen4-35B-A3B-Unbound-NVFP4";
         SERVED_NAME = "qwen4-35b-a3b-unbound-nvfp4-500k";
         MAX_MODEL_LEN = "524288";
         MAX_NUM_SEQS = "4";
@@ -209,7 +209,7 @@
         TP_SIZE = "4";
         PP_SIZE = "1";
         PROFILE = "4xT10/qwen4-35b-a3b/nvfp4/dflash2-fp8kv-1x1M-text-image.env";
-        MODEL_DIR = "/home/${user}/models/Qwen4-35B-A3B-Unbound-NVFP4";
+        MODEL_DIR = "/home/${user}/.model/hf/Qwen4-35B-A3B-Unbound-NVFP4";
         SERVED_NAME = "qwen4-35b-a3b-unbound-nvfp4-1m";
         MAX_MODEL_LEN = "1048576";
         MAX_NUM_SEQS = "2";
@@ -266,6 +266,111 @@
         LANGUAGE_MODEL_ONLY = "1";
       };
     }
+    {
+      id = "qwen4-35b-a3b-nsfw-nvfp4";
+      display_name = "Qwen4-35B-A3B NSFW NVFP4";
+      runtime = "vllm";
+      served_name = "qwen4-35b-a3b-nsfw-nvfp4";
+      context = "1M";
+      capabilities = ["text" "1M context" "NVFP4" "compressed-tensors" "FP8 KV" "4 GPU"];
+      description = "Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-GGUF nvfp4 checkpoint (compressed-tensors nvfp4-pack-quantized) through weicj/vLLM-2080Ti-Definitive v0.3.7-post3, TP=4 x PP=1 across four RTX 2080 Ti cards, FP8 KV, no speculative draft.";
+      note = "Compatibility profile for the compressed-tensors NVFP4 checkpoint; the vLLM image's Humming NVFP4 MoE backend handles the quantized experts. One sequence fits the full 1M model context in the 12.9 GiB/GPU KV budget.";
+      start_timeout_s = 3600;
+      stop_timeout_s = 240;
+      env = {
+        PORT = "9001";
+        GPU_DEVICES = "0,1,2,3";
+        TP_SIZE = "4";
+        PP_SIZE = "1";
+        MODEL_DIR = "/home/${user}/.model/hf-models/dongfangshuo/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-GGUF/nvfp4";
+        PROFILE_FILE = "${../vllm/profiles/qwen4-nsfw.env}";
+        SERVED_NAME = "qwen4-35b-a3b-nsfw-nvfp4";
+        MAX_MODEL_LEN = "1048576";
+        MAX_NUM_SEQS = "1";
+      };
+    }
+    {
+      id = "qwen3.8-flash-next-nsfw-iq3xxs";
+      display_name = "Qwen3.8-Flash-Next NSFW IQ3_XXS";
+      runtime = "llama";
+      served_name = "qwen3.8-flash-next-nsfw-iq3xxs";
+      context = "256K";
+      capabilities = ["text" "256K context" "GGUF IQ3_XXS" "llama.cpp" "4 GPU"];
+      description = "Dongfangshuo Qwen3.8-Flash-Next NSFW IQ3_XXS GGUF served by llama.cpp CUDA across all four RTX 2080 Ti cards with layer split and Q8_0 KV cache, full 262144-token context.";
+      note = "llama.cpp runtime; the two IQ3_XXS shards are passed as one split GGUF to llama-server. (This repo's shard layout is not the separate-PLE-shard layout expected by the experimental vLLM FlashNext GGUF loader.)";
+      start_timeout_s = 1200;
+      stop_timeout_s = 60;
+      env = {
+        PORT = "9002";
+        LLAMA_MODEL = "/home/${user}/.model/hf-models/dongfangshuo/Dongfangshuo-Qwen3.8-Flash-Next-NSFW/IQ3_XXS/Dongfangshuo-Qwen3.8-Flash-Next-NSFW-IQ3_XXS-00001-of-00002.gguf";
+        LLAMA_ALIAS = "qwen3.8-flash-next-nsfw-iq3xxs";
+        LLAMA_CTX = "262144";
+        LLAMA_CTK = "q8_0";
+        LLAMA_CTV = "q8_0";
+        LLAMA_THREADS = "8";
+      };
+    }
+    {
+      id = "gemma4-e4b-nsfw-q8";
+      display_name = "Gemma4 E4B NSFW Q8_0";
+      runtime = "llama";
+      served_name = "gemma4-e4b-nsfw-q8";
+      context = "128K";
+      capabilities = ["text" "128K context" "GGUF Q8_0" "llama.cpp" "4 GPU"];
+      description = "shennguyen/gemma4-e4b-nsfw-rp Q8_0 GGUF served by llama.cpp CUDA across all four RTX 2080 Ti cards with layer split, full 131072-token context.";
+      note = "llama.cpp runtime; layer split across GPUs 0-3 (llama.cpp has no tensor parallel).";
+      start_timeout_s = 900;
+      stop_timeout_s = 60;
+      env = {
+        PORT = "9002";
+        LLAMA_MODEL = "/home/${user}/.model/hf-models/shennguyen/gemma4-e4b-nsfw-rp/gemma4-e4b-nsfw-Q8_0.gguf";
+        LLAMA_ALIAS = "gemma4-e4b-nsfw-q8";
+        LLAMA_CTX = "131072";
+        LLAMA_THREADS = "8";
+      };
+    }
+    {
+      id = "qwen4-35b-a3b-mileone-iq4xs";
+      display_name = "Qwen4-35B-A3B MileOne IQ4_XS";
+      runtime = "llama";
+      served_name = "qwen4-35b-a3b-mileone-iq4xs";
+      context = "1M";
+      capabilities = ["text" "1M context" "GGUF IQ4_XS" "llama.cpp" "4 GPU"];
+      description = "MileOne-RP-Qwen4-35B-A3B IQ4_XS GGUF served by llama.cpp CUDA across all four RTX 2080 Ti cards with layer split and Q8_0 KV cache, 1M context.";
+      note = "llama.cpp runtime; layer split across GPUs 0-3; Q8_0 KV cache to fit 1M context in VRAM.";
+      start_timeout_s = 1200;
+      stop_timeout_s = 60;
+      env = {
+        PORT = "9002";
+        LLAMA_MODEL = "/home/${user}/.model/hf-models/milemileman/MileOne-RP-Qwen4-35B-A3B/MileOne-Qwen4-35B-A3B-IQ4_XS.gguf";
+        LLAMA_ALIAS = "qwen4-35b-a3b-mileone-iq4xs";
+        LLAMA_CTX = "1048576";
+        LLAMA_CTK = "q8_0";
+        LLAMA_CTV = "q8_0";
+        LLAMA_THREADS = "8";
+      };
+    }
+    {
+      id = "qwen4-35b-a3b-styletune-q8";
+      display_name = "Qwen4-35B-A3B StyleTune Q8_0";
+      runtime = "llama";
+      served_name = "qwen4-35b-a3b-styletune-q8";
+      context = "1M";
+      capabilities = ["text" "1M context" "GGUF Q8_0" "llama.cpp" "4 GPU"];
+      description = "mradermacher Qwen4-35B-A3B-StyleTune-GGUF Q8_0 served by llama.cpp CUDA across all four RTX 2080 Ti cards with layer split and Q8_0 KV cache, 1M context.";
+      note = "llama.cpp runtime; layer split across GPUs 0-3; Q8_0 KV cache.";
+      start_timeout_s = 1200;
+      stop_timeout_s = 60;
+      env = {
+        PORT = "9002";
+        LLAMA_MODEL = "/home/${user}/.model/hf-models/mradermacher/Qwen4-35B-A3B-StyleTune-GGUF/Qwen4-35B-A3B-StyleTune.Q8_0.gguf";
+        LLAMA_ALIAS = "qwen4-35b-a3b-styletune-q8";
+        LLAMA_CTX = "1048576";
+        LLAMA_CTK = "q8_0";
+        LLAMA_CTV = "q8_0";
+        LLAMA_THREADS = "8";
+      };
+    }
   ];
 
   runtimeConfigs = {
@@ -278,7 +383,7 @@
       health_url = "http://127.0.0.1:8080/health";
       api_base = "http://127.0.0.1:8080";
       container = "strata-qwen38";
-      backend_key_file = "/home/${user}/models/strata-api-key";
+      backend_key_file = "/home/${user}/.model/strata/api-key";
       stop_timeout_s = 240;
     };
     ninfer = {
@@ -302,6 +407,18 @@
       api_base = "http://127.0.0.1:9001";
       log_glob = "/var/lib/vllm/run-logs/vllm-*.log";
       stop_timeout_s = 240;
+    };
+    llama = {
+      kind = "llama";
+      label = "llama.cpp";
+      description = "llama.cpp CUDA 12.8 build (Turing sm_75), 4-GPU layer split";
+      start_command = ["/run/current-system/sw/bin/run-llama-server"];
+      stop_command = ["/run/current-system/sw/bin/stop-llama-server"];
+      health_url = "http://127.0.0.1:9002/health";
+      api_base = "http://127.0.0.1:9002";
+      pid_file = "/var/lib/llama-cpp/llama-server.pid";
+      log_path = "/var/lib/llama-cpp/llama.log";
+      stop_timeout_s = 60;
     };
   };
 

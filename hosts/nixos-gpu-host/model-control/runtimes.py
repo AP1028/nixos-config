@@ -454,10 +454,82 @@ class NinferRuntime(StrataRuntime):
         }
 
 
+class LlamaRuntime(RuntimeAdapter):
+    """llama.cpp server runtime (run-llama-server / stop-llama-server)."""
+
+    kind = "llama"
+
+    def __init__(self, kind: str, config: dict, full_config: dict, state_dir: Path):
+        super().__init__(kind, config, full_config, state_dir)
+        self.pid_file = Path(str(config.get("pid_file") or "/var/lib/llama-cpp/llama-server.pid"))
+
+    def _pid(self) -> int | None:
+        try:
+            pid = int(self.pid_file.read_text(encoding="utf-8").strip())
+        except (OSError, ValueError):
+            return None
+        if pid <= 0:
+            return None
+        try:
+            os.kill(pid, 0)
+        except OSError:
+            return None
+        try:
+            cmdline = Path(f"/proc/{pid}/cmdline").read_bytes().decode("utf-8", "replace")
+        except OSError:
+            return None
+        if "llama-server" not in cmdline:
+            return None
+        return pid
+
+    def probe(self) -> dict:
+        pid = self._pid()
+        if pid is None:
+            return {"state": "stopped", "healthy": False, "detail": "no llama-server process"}
+        status, body = _http_health(self.health_url, timeout=1.5)
+        if status is not None and 200 <= status < 300:
+            return {"state": "ready", "healthy": True, "http_status": status, "detail": f"llama-server pid {pid} health check passed"}
+        if status is None:
+            return {
+                "state": "starting",
+                "healthy": False,
+                "detail": f"llama-server pid {pid} is running; waiting for the health endpoint",
+            }
+        return {
+            "state": "starting",
+            "healthy": False,
+            "detail": f"llama-server pid {pid} health endpoint returned HTTP {status}",
+        }
+
+    def start(self, profile: dict, log_path: str | Path, timeout: int) -> None:
+        started = time.monotonic()
+        run_logged(self.start_command, log_path, timeout=min(max(timeout, 10), 120), env=self._profile_env(profile))
+        remaining = max(30, timeout - int(time.monotonic() - started))
+        self._wait_ready(profile, remaining, log_path)
+
+    def stop(self, profile: dict | None, log_path: str | Path, timeout: int) -> None:
+        run_logged(self.stop_command, log_path, timeout=timeout)
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            if self._pid() is None:
+                return
+            time.sleep(0.5)
+        raise RuntimeFailure(f"{self.label} is still running after the stop command")
+
+    def logs(self, profile: dict | None, lines: int) -> dict:
+        source = str(self.config.get("log_path") or "")
+        if source:
+            text = _tail_file(source, lines)
+            if text:
+                return {"source": source, "log": text}
+        return super().logs(profile, lines)
+
+
 RUNTIME_TYPES: dict[str, type[RuntimeAdapter]] = {
     "vllm": VllmRuntime,
     "strata": StrataRuntime,
     "ninfer": NinferRuntime,
+    "llama": LlamaRuntime,
 }
 
 
