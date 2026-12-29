@@ -31,6 +31,7 @@
       cp -r ${inputs.vllm-2080ti-src} "$out"
       chmod -R u+w "$out"
       patch -p1 -d "$out" < ${./launcher-p2p.patch}
+      patch -p1 -d "$out" < ${./launcher-ple-gpu.patch}
     '';
   vllmImage = "ghcr.io/weicj/vllm-2080ti-definitive:v0.3.7-post3";
   # v0.3.7-post3 rejects Qwen4 DFlash2 whenever pipeline_parallel_size > 1.

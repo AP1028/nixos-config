@@ -1,0 +1,22 @@
+--- a/launcher.sh
++++ b/launcher.sh
+@@ -5592,7 +5592,7 @@
+       VLLM_ARGS+=(--enable-hc-sp)
+     fi
+   fi
+-  if [[ "${QWEN_FLASH_HAS_PLE:-0}" == 1 ]]; then
++  if [[ "${QWEN_FLASH_HAS_PLE:-0}" == 1 && "$RESOLVED_PLE_PLACEMENT" != gpu ]]; then
+     case "$RESOLVED_PLE_PLACEMENT" in
+       ssd) VLLM_ARGS+=(--engram-config '{"disk_offload":true}') ;;
+       ram) VLLM_ARGS+=(--engram-config '{"cpu_offload":true,"disk_offload":false}') ;;
+@@ -7036,8 +7036,8 @@
+   if [[ "$MODEL_FAMILY" == qwen4 || "$MODEL_FAMILY" == qwen4_moe ]]; then
+     RESOLVED_PLE_PLACEMENT=$(requested_ple_placement)
+     case "$RESOLVED_PLE_PLACEMENT" in
+-      auto|ssd|ram) ;;
+-      *) echo "ERROR: PLE_PLACEMENT must be auto, ssd or ram." >&2; return 1 ;;
++      auto|ssd|ram|gpu) ;;
++      *) echo "ERROR: PLE_PLACEMENT must be auto, ssd, ram or gpu." >&2; return 1 ;;
+     esac
+     if qwen_checkpoint_has_ple "$MODEL_DIR"; then
+       QWEN_FLASH_HAS_PLE=1

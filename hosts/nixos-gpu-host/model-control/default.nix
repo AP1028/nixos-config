@@ -287,6 +287,7 @@
         SERVED_NAME = "qwen4-35b-a3b-nsfw-nvfp4";
         MAX_MODEL_LEN = "1048576";
         MAX_NUM_SEQS = "1";
+        PLE_PLACEMENT = "gpu";
       };
     }
     {
