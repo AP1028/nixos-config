@@ -109,16 +109,16 @@
       };
     }
     {
-      id = "qwen4-35b-a3b-fp8-850k";
+      id = "qwen4-35b-a3b-fp8-1m";
       group = "Qwen4-35B";
-      display_name = "Qwen4-35B-A3B FP8 850K";
+      display_name = "Qwen4-35B-A3B FP8 1M";
       runtime = "vllm";
-      served_name = "qwen4-35b-a3b-fp8-850k";
-      context = "850K";
+      served_name = "qwen4-35b-a3b-fp8-1m";
+      context = "1M";
       max_streams = 1;
-      capabilities = ["text" "image" "850K context" "DFlash2" "FP8 KV" "FP8 weights" "4 GPU" "1 concurrent sequence"];
-      description = "Qwen/Qwen4-35B-A3B-FP8 official FP8 checkpoint through weicj/vLLM-2080Ti-Definitive v0.3.7-post3, TP=4 × PP=1 with DCP2 across four RTX 2080 Ti cards, DFlash2 speculative decoding, FP8 KV, 850K context.";
-      note = "FP8 weights + FP8 KV profile (850K single stream). Uses the shipped 4xT10 FP8 profile; weights fit on the four 22 GB cards with DCP2.";
+      capabilities = ["text" "image" "1M context" "DFlash2" "FP8 KV" "FP8 weights" "4 GPU" "1 concurrent sequence"];
+      description = "Qwen/Qwen4-35B-A3B-FP8 official FP8 checkpoint through weicj/vLLM-2080Ti-Definitive v0.3.7-post3, TP=4 × PP=1 with DCP2 across four RTX 2080 Ti cards, DFlash2 speculative decoding, FP8 KV, 1M context.";
+      note = "FP8 weights + FP8 KV profile (1M single stream). Uses the shipped 4xT10 FP8 route with MAX_MODEL_LEN=1048576; 2.57M KV tokens fit on the four 22 GB cards with DCP2.";
       start_timeout_s = 3600;
       stop_timeout_s = 240;
       env = {
@@ -128,8 +128,8 @@
         PP_SIZE = "1";
         PROFILE = "4xT10/qwen4-35b-a3b/fp8/dflash2-fp8kv-1x850K-text-image.env";
         MODEL_DIR = "/home/${user}/.model/hf/Qwen/Qwen4-35B-A3B-FP8";
-        SERVED_NAME = "qwen4-35b-a3b-fp8-850k";
-        MAX_MODEL_LEN = "850000";
+        SERVED_NAME = "qwen4-35b-a3b-fp8-1m";
+        MAX_MODEL_LEN = "1048576";
         MAX_NUM_SEQS = "1";
       };
     }
@@ -212,16 +212,16 @@
       };
     }
     {
-      id = "qwen4-35b-a3b-unbound-fp8-850k";
+      id = "qwen4-35b-a3b-unbound-fp8-1m";
       group = "Qwen4-35B Unbound";
-      display_name = "Qwen4-35B-A3B Unbound FP8 850K";
+      display_name = "Qwen4-35B-A3B Unbound FP8 1M";
       runtime = "vllm";
-      served_name = "qwen4-35b-a3b-unbound-fp8-850k";
-      context = "850K";
+      served_name = "qwen4-35b-a3b-unbound-fp8-1m";
+      context = "1M";
       max_streams = 1;
-      capabilities = ["text" "image" "850K context" "DFlash2" "FP8 KV" "FP8 weights" "4 GPU" "1 concurrent sequence"];
-      description = "nokeepai/Qwen4-35B-A3B-Unbound-FP8 through weicj/vLLM-2080Ti-Definitive v0.3.7-post3, TP=4 × PP=1 with DCP2 across four RTX 2080 Ti cards, DFlash2 speculative decoding, FP8 KV, 850K context.";
-      note = "Unbound FP8 weights + FP8 KV profile (850K single stream). Uses the shipped 4xT10 FP8 profile and the same DFlash2 draft as the base Qwen4 profiles.";
+      capabilities = ["text" "image" "1M context" "DFlash2" "FP8 KV" "FP8 weights" "4 GPU" "1 concurrent sequence"];
+      description = "nokeepai/Qwen4-35B-A3B-Unbound-FP8 through weicj/vLLM-2080Ti-Definitive v0.3.7-post3, TP=4 × PP=1 with DCP2 across four RTX 2080 Ti cards, DFlash2 speculative decoding, FP8 KV, 1M context.";
+      note = "Unbound FP8 weights + FP8 KV profile (1M single stream). Uses the shipped 4xT10 FP8 route with MAX_MODEL_LEN=1048576 and the same DFlash2 draft as the base Qwen4 profiles.";
       start_timeout_s = 3600;
       stop_timeout_s = 240;
       env = {
@@ -231,8 +231,8 @@
         PP_SIZE = "1";
         PROFILE = "4xT10/qwen4-35b-a3b/fp8/dflash2-fp8kv-1x850K-text-image.env";
         MODEL_DIR = "/home/${user}/.model/hf/nokeepai/Qwen4-35B-A3B-Unbound-FP8";
-        SERVED_NAME = "qwen4-35b-a3b-unbound-fp8-850k";
-        MAX_MODEL_LEN = "850000";
+        SERVED_NAME = "qwen4-35b-a3b-unbound-fp8-1m";
+        MAX_MODEL_LEN = "1048576";
         MAX_NUM_SEQS = "1";
         VLLM_SM75_PREFER_HUMMING = "0";
       };

@@ -193,14 +193,14 @@ auto tool calls; DFlash2 stays enabled.
 
 ### FP8 weight + FP8 KV profiles
 
-`qwen4-35b-a3b-fp8-850k` serves the official `Qwen/Qwen4-35B-A3B-FP8`
+`qwen4-35b-a3b-fp8-1m` serves the official `Qwen/Qwen4-35B-A3B-FP8`
 checkpoint from `/home/tianyixia/.model/hf/Qwen/Qwen4-35B-A3B-FP8`, and
-`qwen4-35b-a3b-unbound-fp8-850k` serves
+`qwen4-35b-a3b-unbound-fp8-1m` serves
 `nokeepai/Qwen4-35B-A3B-Unbound-FP8` from
 `/home/tianyixia/.model/hf/nokeepai/Qwen4-35B-A3B-Unbound-FP8`. Both use the
 shipped `4xT10/qwen4-35b-a3b/fp8/dflash2-fp8kv-1x850K-text-image.env` route
 with `QUANTIZATION=fp8`, TP=4 × PP=1, DCP2, DFlash2/7, FP8 KV, and
-`MAX_MODEL_LEN=850000` at one stream (`MAX_NUM_SEQS=1`; MoE scaling: 1). The
+`MAX_MODEL_LEN=1048576` at one stream (`MAX_NUM_SEQS=1`; MoE scaling: 1). The
 Unbound profile sets `VLLM_SM75_PREFER_HUMMING=0` for the Marlin MoE path.
 
 ## Docker image
@@ -247,7 +247,7 @@ with `DECODE_CONTEXT_PARALLEL_SIZE=2` (DCP2), so the 22 GB cards expose about
 
 ### 4-GPU long-context / MoE scaling profiles
 
-The six 4-GPU serving profiles in `model-control` are:
+The eight 4-GPU serving profiles in `model-control` are:
 
 | Profile | Context | MAX_NUM_SEQS | Required KV tokens | DCP2 profile |
 | --- | ---: | ---: | ---: | --- |
@@ -255,8 +255,8 @@ The six 4-GPU serving profiles in `model-control` are:
 | `qwen4-35b-a3b-nvfp4-500k` | 524,288 | 4 | 2,097,152 | `2x524K` |
 | `qwen4-35b-a3b-nvfp4-1m` | 1,048,576 | 2 | 2,097,152 | `1x1M` |
 | `qwen4-35b-a3b-unbound-nvfp4-{256k,500k,1m}` | same | same | same | same |
-| `qwen4-35b-a3b-fp8-850k` | 850,000 | 1 | FP8 profile | `dflash2-fp8kv-1x850K` |
-| `qwen4-35b-a3b-unbound-fp8-850k` | 850,000 | 1 | FP8 profile | `dflash2-fp8kv-1x850K` |
+| `qwen4-35b-a3b-fp8-1m` | 1,048,576 | 1 | 2,574,519 KV tokens (measured at 850K) | `dflash2-fp8kv-1x850K` + 1M override |
+| `qwen4-35b-a3b-unbound-fp8-1m` | 1,048,576 | 1 | 2,574,519 KV tokens (measured at 850K) | `dflash2-fp8kv-1x850K` + 1M override |
 
 The base and Unbound variants share the same layout;
 `VLLM_SM75_PREFER_HUMMING=0` selects Marlin for Unbound. Upstream vLLM

@@ -76,18 +76,18 @@ boot-fallback configuration.
 | `qwen4-35b-a3b-nvfp4-256k` | Qwen4-35B-A3B NVFP4 256K | vLLM | `qwen4-35b-a3b-nvfp4-256k` | 256K | Text + image, TP=4 × PP=1 with DCP2, DFlash2/7, FP8 KV, 8 concurrent sequences (~2.1M KV tokens). MoE scaling: 8 concurrent streams. Under nvdriver: PCIe P2P all pairs through the PEX880xx switch (32 GiB BAR1), NVLink off; under stock 595: NVLink pairs 0-1/2-3 on, cross-pair PCIe P2P off. |
 | `qwen4-35b-a3b-nvfp4-500k` | Qwen4-35B-A3B NVFP4 500K | vLLM | `qwen4-35b-a3b-nvfp4-500k` | 500K | Same stack, 4 concurrent sequences at 524,288 tokens (~2.1M KV tokens). MoE scaling: 4 concurrent streams. |
 | `qwen4-35b-a3b-nvfp4-1m` | Qwen4-35B-A3B NVFP4 1M | vLLM | `qwen4-35b-a3b-nvfp4-1m` | 1M | Same stack, 2 concurrent sequences at 1,048,576 tokens (~2.1M KV tokens). MoE scaling: 2 concurrent streams. |
-| `qwen4-35b-a3b-fp8-850k` | Qwen4-35B-A3B FP8 850K | vLLM | `qwen4-35b-a3b-fp8-850k` | 850K | `Qwen/Qwen4-35B-A3B-FP8` official FP8 weights + FP8 KV, 4xT10 FP8 profile, TP=4 × PP=1 DCP2, DFlash2/7, single stream. MoE scaling: 1 stream. |
+| `qwen4-35b-a3b-fp8-1m` | Qwen4-35B-A3B FP8 1M | vLLM | `qwen4-35b-a3b-fp8-1m` | 1M | `Qwen/Qwen4-35B-A3B-FP8` official FP8 weights + FP8 KV, 4xT10 FP8 route with `MAX_MODEL_LEN=1048576`, TP=4 × PP=1 DCP2, DFlash2/7, single stream. MoE scaling: 1 stream. |
 | `qwen4-35b-a3b-unbound-nvfp4-256k` | Qwen4-35B-A3B Unbound NVFP4 256K | vLLM | `qwen4-35b-a3b-unbound-nvfp4-256k` | 256K | `nokeepai/Qwen4-35B-A3B-Unbound-NVFP4` v1.4, same TP=4 × PP=1 + DCP2 DFlash2 setup, 8 concurrent sequences. MoE scaling: 8 concurrent streams. Sets `VLLM_SM75_PREFER_HUMMING=0` for the Marlin MoE path. |
 | `qwen4-35b-a3b-unbound-nvfp4-500k` | Qwen4-35B-A3B Unbound NVFP4 500K | vLLM | `qwen4-35b-a3b-unbound-nvfp4-500k` | 500K | Same Unbound stack, 4 concurrent sequences at 524,288 tokens. MoE scaling: 4 concurrent streams. |
 | `qwen4-35b-a3b-unbound-nvfp4-1m` | Qwen4-35B-A3B Unbound NVFP4 1M | vLLM | `qwen4-35b-a3b-unbound-nvfp4-1m` | 1M | Same Unbound stack, 2 concurrent sequences at 1,048,576 tokens. MoE scaling: 2 concurrent streams. |
-| `qwen4-35b-a3b-unbound-fp8-850k` | Qwen4-35B-A3B Unbound FP8 850K | vLLM | `qwen4-35b-a3b-unbound-fp8-850k` | 850K | `nokeepai/Qwen4-35B-A3B-Unbound-FP8` FP8 weights + FP8 KV, 4xT10 FP8 profile, TP=4 × PP=1 DCP2, DFlash2/7, single stream. MoE scaling: 1 stream. Sets `VLLM_SM75_PREFER_HUMMING=0`. |
+| `qwen4-35b-a3b-unbound-fp8-1m` | Qwen4-35B-A3B Unbound FP8 1M | vLLM | `qwen4-35b-a3b-unbound-fp8-1m` | 1M | `nokeepai/Qwen4-35B-A3B-Unbound-FP8` FP8 weights + FP8 KV, 4xT10 FP8 route with `MAX_MODEL_LEN=1048576`, TP=4 × PP=1 DCP2, DFlash2/7, single stream. MoE scaling: 1 stream. Sets `VLLM_SM75_PREFER_HUMMING=0`. |
 | `qwen4-35b-a3b-nsfw-nvfp4` | Qwen4-35B-A3B NSFW NVFP4 | vLLM | `qwen4-35b-a3b-nsfw-nvfp4` | 1M | Compressed-tensors NVFP4 checkpoint, TP=4 x PP=1, FP8 KV, one sequence; weights stay on GPU with no weight offload, PLE/ngram table offloaded to pinned host RAM, full 1M context (2.08M-token KV capacity). |
 | `qwen3.8-flash-next-nsfw-iq3xxs` | Qwen3.8-Flash-Next NSFW IQ3_XXS | llama.cpp | `qwen3.8-flash-next-nsfw-iq3xxs` | 256K | GGUF IQ3_XXS, 4-GPU layer split, Q8_0 KV, full 262144-token context. |
 | `gemma4-e4b-nsfw-q8` | Gemma4 E4B NSFW Q8_0 | llama.cpp | `gemma4-e4b-nsfw-q8` | 128K | GGUF Q8_0, 4-GPU layer split, full 131072-token context. |
 | `qwen4-35b-a3b-mileone-iq4xs` | Qwen4-35B-A3B MileOne IQ4_XS | llama.cpp | `qwen4-35b-a3b-mileone-iq4xs` | 1M | GGUF IQ4_XS, 4-GPU layer split, Q8_0 KV, 1M context. |
 | `qwen4-35b-a3b-styletune-q8` | Qwen4-35B-A3B StyleTune Q8_0 | llama.cpp | `qwen4-35b-a3b-styletune-q8` | 1M | GGUF Q8_0, 4-GPU layer split, Q8_0 KV, 1M context. |
 
-Profiles are grouped in the UI and API by the `group` field into five sections: `Qwen4-35B`, `Qwen4-35B Unbound`, `Qwen3.8-Flash-Next`, `Qwen3.8-Flash-Next Uncensored`, and `Roleplay`. Qwen4 stock and Unbound 256K/500K/1M profiles carry `max_streams` = 8/4/2 (shown as "MoE scaling" in the UI), and the FP8 850K profiles advertise one stream. The old 2-GPU 8K research profiles (`qwen4-35b-a3b-moe-scaling` and `qwen4-35b-a3b-capture`) were removed.
+Profiles are grouped in the UI and API by the `group` field into five sections: `Qwen4-35B`, `Qwen4-35B Unbound`, `Qwen3.8-Flash-Next`, `Qwen3.8-Flash-Next Uncensored`, and `Roleplay`. Qwen4 stock and Unbound 256K/500K/1M profiles carry `max_streams` = 8/4/2 (shown as "MoE scaling" in the UI), and the FP8 1M profiles advertise one stream. The old 2-GPU 8K research profiles (`qwen4-35b-a3b-moe-scaling` and `qwen4-35b-a3b-capture`) were removed.
 
 Each profile lists `capabilities` which the UI displays as chips. Other
 runtime-specific values can be passed through the optional `env` map; the
@@ -95,7 +95,8 @@ runtime-specific values can be passed through the optional `env` map; the
 `PP_SIZE=1`, the matching `4xT10/qwen4-35b-a3b/...` DCP2 profile and
 `MAX_NUM_SEQS`/`MAX_MODEL_LEN` (8/4/2 at 256K/500K/1M); the FP8 profiles use
 `PROFILE=4xT10/qwen4-35b-a3b/fp8/dflash2-fp8kv-1x850K-text-image.env`,
-`MODEL_DIR=/home/tianyixia/.model/hf/...-FP8`, and `MAX_NUM_SEQS=1`. The Unbound profiles
+`MAX_MODEL_LEN=1048576`, `MODEL_DIR=/home/tianyixia/.model/hf/...-FP8`, and
+`MAX_NUM_SEQS=1`. The Unbound profiles
 match the stock 35B variant set and add `MODEL_DIR` plus
 `VLLM_SM75_PREFER_HUMMING=0` for the Marlin MoE path. The vision Strata profile sets `STRATA_VISION=cpu` and
 `STRATA_DATA_DIR`. A profile can also set `backend_model` to expose a public

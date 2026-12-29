@@ -237,6 +237,24 @@ The control profile advertises `qwen3.8-flash-next-nvfp4-vision-strata` and maps
 public id to the backend's `qwen3.8-flash-next-nvfp4-nvfp4` through
 `backend_model` in model-control.
 
+### Uncensored Qwen3.8-Flash-Next group
+
+The `Qwen3.8-Flash-Next Uncensored` group mirrors the stock Strata profiles with
+the OrcaRouter uncensored/tuned NVFP4 GPTQ Strata pack from
+`Maximilian228/OrcaRouter-Qwen3.8-Flash-Next-Uncensored-NVFP4-GPTQ-Strata`,
+stored under
+`/home/tianyixia/.model/strata/data/Strata-data/models/Maximilian228/OrcaRouter-Qwen3.8-Flash-Next-Uncensored-NVFP4-GPTQ-Strata`
+(dense file `orca-nvfp4-dense.gguf`). The text profile uses
+`install/strata-nvfp4-uncensored.json` (MTP, k8v4 KV, 1M context, four-GPU
+layer split) and advertises `qwen3.8-flash-next-uncensored-nvfp4-strata`; the
+vision profile uses `install/strata-nvfp4-uncensored-vision.json` (CPU vision,
+int8 KV, 1M context) and advertises
+`qwen3.8-flash-next-uncensored-nvfp4-vision-strata`. The wrapper selects these
+paths through the `STRATA_CONFIG_REL`, `STRATA_MODEL_DIR`, and
+`STRATA_DENSE_FILE` environment overrides. The stock model's
+`mmproj-Qwen3.8-Flash-Next-BF16.gguf` is hardlinked into the shared data
+directory for the uncensored vision config.
+
 The host has 48 threads (AMD EPYC 7F72), 125 GiB RAM and only ~1.3 GiB free VRAM
 per GPU while serving, so CPU vision is the appropriate reader here. A test
 image with the text `VISION TEST 42` and a red circle was encoded and read
