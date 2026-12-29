@@ -51,7 +51,7 @@ The model is the ready-made NVFP4 pack that Strata installs for family
 The model files live in Strata's own data folder:
 
 ```text
-/home/tianyixia/models/strata-data/Strata-data/models/Maximilian228--Qwen3.8-Flash-Next-NVFP4-GPTQ-Strata/
+/home/tianyixia/.model/strata/data/Strata-data/models/Maximilian228--Qwen3.8-Flash-Next-NVFP4-GPTQ-Strata/
 ```
 
 They are hardlinks (same filesystem) from the host clone:
@@ -66,7 +66,7 @@ its HEAD (`9b70ad3...`) is newer than the pinned Strata revision
 `640a1db97446ddd5e89d2b70ecd0297987192c93`, but the required files are
 identical between those revisions. All 12 required files matched their pinned
 sizes and SHA-256 values. The full checksum list is saved at
-`/home/tianyixia/models/nvfp4-sha256.txt`; the required files and their
+`/home/tianyixia/model-workspace/misc/nvfp4-sha256.txt`; the required files and their
 checksums are:
 
 ```text
@@ -95,7 +95,7 @@ To place the pack in Strata's folder without copying 128 GB:
 
 ```bash
 SRC=/home/tianyixia/Qwen3.8-Flash-Next-NVFP4-GPTQ-Strata
-DST=/home/tianyixia/models/strata-data/Strata-data/models/Maximilian228--Qwen3.8-Flash-Next-NVFP4-GPTQ-Strata
+DST=/home/tianyixia/.model/strata/data/Strata-data/models/Maximilian228--Qwen3.8-Flash-Next-NVFP4-GPTQ-Strata
 mkdir -p "$DST/pack/tokenizer"
 for rel in \
   pack/dense.bin pack/experts.bin pack/index.txt pack/native_experts.txt \
@@ -132,7 +132,7 @@ packages and fails because the bundled interpreter has no `pip`:
 docker run --rm --device nvidia.com/gpu=all --ulimit memlock=-1:-1 --shm-size 2g \
   -e STRATA_CONTROL_INSTALL=1 -e STRATA_INSTALL_DIR=/data/install \
   -e PYTHONNOUSERSITE=1 \
-  -v /home/tianyixia/models/strata-data:/data \
+  -v /home/tianyixia/.model/strata/data:/data \
   --entrypoint /opt/strata/terminal/python/bin/python3 \
   ghcr.io/niko1221/strata:0.2.44-cuda13 \
   /opt/strata/terminal/setup.py --yes --no-start --family nvfp4 --model NVFP4 \
@@ -145,8 +145,8 @@ Note that `setup.py` takes `--vision no`, not `off` (the container entrypoint
 maps `VISION=off` itself). This creates:
 
 ```text
-/home/tianyixia/models/strata-data/install/strata-nvfp4-nvfp4.json
-/home/tianyixia/models/strata-data/install/run-nvfp4-nvfp4.sh
+/home/tianyixia/.model/strata/data/install/strata-nvfp4-nvfp4.json
+/home/tianyixia/.model/strata/data/install/run-nvfp4-nvfp4.sh
 ```
 
 and records `mtp: false`, `parallel: 1`, all four GPUs with automatic layer
@@ -174,8 +174,8 @@ The wrapper mounts:
 
 | Host path | Container path | Mode |
 | --- | --- | --- |
-| `/home/tianyixia/models/strata-data` | `/data` | read-write (model, pack, state, logs) |
-| `/home/tianyixia/models/strata-api-key` | `/run/secrets/strata-api-key` | read-only |
+| `/home/tianyixia/.model/strata/data` | `/data` | read-write (model, pack, state, logs) |
+| `/home/tianyixia/.model/strata/api-key` | `/run/secrets/strata-api-key` | read-only |
 
 The model files are inside the data directory, so there is no separate
 `/models` mount for this deployment. The API key file is created with a random
@@ -207,7 +207,7 @@ about 36 GiB available.
 The control panel exposes a second Strata profile,
 `qwen3.8-flash-next-nvfp4-vision`, with the same 128 GB NVFP4 model and 1M
 context but Strata's vision encoder enabled on the CPU. It uses a separate
-data directory, `/home/tianyixia/models/strata-vision-data`, so the text-only
+data directory, `/home/tianyixia/.model/strata/vision-data`, so the text-only
 and vision run configs do not overwrite each other. The model files in that
 directory are hardlinks to the same files (no extra disk space); the only new
 payload is the 0.9 GB `mmproj-Qwen3.8-Flash-Next-BF16.gguf` encoder.
@@ -218,7 +218,7 @@ The vision config was regenerated for the four-GPU configuration:
 docker run --rm --device nvidia.com/gpu=all --ulimit memlock=-1:-1 --shm-size 2g \
   -e STRATA_CONTROL_INSTALL=1 -e STRATA_INSTALL_DIR=/data/install \
   -e PYTHONNOUSERSITE=1 \
-  -v /home/tianyixia/models/strata-vision-data:/data \
+  -v /home/tianyixia/.model/strata/vision-data:/data \
   --entrypoint /opt/strata/terminal/python/bin/python3 \
   ghcr.io/niko1221/strata:0.2.44-cuda13 \
   /opt/strata/terminal/setup.py --yes --no-start --family nvfp4 --model NVFP4 \
@@ -232,7 +232,7 @@ This writes `install/strata-nvfp4-nvfp4.json` with the four-GPU layer split
 and a `vision` section
 (`gpu: false`, `max_tokens: 300`, `threads: 16`) and appends `--vision` to the
 engine arguments. The wrapper selects it through profile env:
-`STRATA_VISION=cpu` and `STRATA_DATA_DIR=/home/tianyixia/models/strata-vision-data`.
+`STRATA_VISION=cpu` and `STRATA_DATA_DIR=/home/tianyixia/.model/strata/vision-data`.
 The control profile advertises `qwen3.8-flash-next-nvfp4-vision` and maps that
 public id to the backend's `qwen3.8-flash-next-nvfp4-nvfp4` through
 `backend_model` in model-control.
@@ -256,10 +256,10 @@ Model:  qwen3.8-flash-next-nvfp4-nvfp4
 ```
 
 Every request needs the bearer key from
-`/home/tianyixia/models/strata-api-key`:
+`/home/tianyixia/.model/strata/api-key`:
 
 ```bash
-KEY=$(cat /home/tianyixia/models/strata-api-key)
+KEY=$(cat /home/tianyixia/.model/strata/api-key)
 curl -sS http://127.0.0.1:8080/health
 curl -sS -H "Authorization: Bearer $KEY" http://127.0.0.1:8080/v1/models
 curl -sS -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
@@ -283,7 +283,7 @@ In normal operation, use the unified endpoint (`/api/v1/` through
 `nixos-webapp-vm`, or the nginx TLS port 8001 on the GPU host) rather than
 port 8080 directly. `model-control` probes this runtime at
 `http://127.0.0.1:8080/health`, injects the bearer key from
-`/home/tianyixia/models/strata-api-key` for proxied requests, and shows its
+`/home/tianyixia/.model/strata/api-key` for proxied requests, and shows its
 container logs in the control panel. The old vLLM control URL redirects to
 `/private/model-control/`.
 
@@ -414,8 +414,8 @@ tok/s prefill and 65–67 tok/s decode on 4.5K prompts.
   `/data/state/strata/launch/docker.json` belongs to qwen3.8-flash-next-iq3_xxs,
   not ...", remove the old launch state and preset before starting the new
   model:
-  `rm -f /home/tianyixia/models/strata-data/state/strata/launch/docker.json
-  /home/tianyixia/models/strata-data/config/strata/launch-presets/docker.json`.
+  `rm -f /home/tianyixia/.model/strata/data/state/strata/launch/docker.json
+  /home/tianyixia/.model/strata/data/config/strata/launch-presets/docker.json`.
   The old IQ3_XXS model files and `install/strata-iq3_xxs.json` remain on the
   host but are no longer used by the wrapper.
 - Upstream's `docs/OLDER_GPUS.md` lists opt-in Turing tuning switches

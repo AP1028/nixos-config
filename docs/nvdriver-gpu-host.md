@@ -415,7 +415,7 @@ The benchmark runner and scripts live in `experiments/nvdriver-bench/`:
   `capture_driver_state.sh` — the deterministic 80-profile matrix used above
   (prompts are built inside the vLLM/Strata containers with the model
   tokenizer; results on the host are under
-  `/home/tianyixia/models/bench-results/outputs-<mode>/`).
+  `/home/tianyixia/model-workspace/bench-results/outputs-<mode>/`).
 - `analyze_campaign.py` — validates identical prompt tokens and output hashes
   across all driver/layout configurations and generates the tables in this
   section; `run_moe_scaling_tp4.sh` — optional multi-stream MoE scaling

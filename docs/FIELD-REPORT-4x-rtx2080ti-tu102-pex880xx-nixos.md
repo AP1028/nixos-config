@@ -105,7 +105,7 @@ systemd-boot specialisations (`stock`, `stock-nvidia`, `nvdriver-p2p-off`,
 disable list, `pcie_port_pm=off`, `module_blacklist=xhci_pci` (kept available
 in initrd), and boot-time BAR1 resize to 32 GiB. Raw benchmark JSON and
 driver-state captures are kept under
-`/home/tianyixia/models/bench-results/outputs-<mode>/` on the test host; the
+`/home/tianyixia/model-workspace/bench-results/outputs-<mode>/` on the test host; the
 matrix harness is in `experiments/nvdriver-bench/`.
 
 ---

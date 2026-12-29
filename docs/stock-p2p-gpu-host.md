@@ -120,5 +120,5 @@ Full 80-profile tables are in
 [nvdriver-gpu-host.md](nvdriver-gpu-host.md#full-80-profile-matrix-results-2026-12-28),
 [qwen4-gpu-host.md](qwen4-gpu-host.md), and
 [strata-gpu-host.md](strata-gpu-host.md). Raw results stay on the host under
-`/home/tianyixia/models/bench-results/outputs-stock-p2p/` and
+`/home/tianyixia/model-workspace/bench-results/outputs-stock-p2p/` and
 `outputs-stock-p2p-gpu-unlock/`.

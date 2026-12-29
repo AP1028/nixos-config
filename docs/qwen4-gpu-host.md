@@ -123,8 +123,8 @@ rate-limits, and `.1` for `hf-mirror.com` (via `.2` the mirror redirects to
 The launcher expects the target and draft checkpoints at:
 
 ```text
-/home/tianyixia/models/Qwen4-35B-A3B-NVFP4
-/home/tianyixia/models/Qwen4-35B-A3B-Dflash2
+/home/tianyixia/.model/hf/Qwen4-35B-A3B-NVFP4
+/home/tianyixia/.model/hf/Qwen4-35B-A3B-Dflash2
 ```
 
 Target: `RadixArk/Qwen4-35B-A3B-NVFP4` (36 files, 46,920,532,176 bytes; 11
@@ -137,10 +137,10 @@ With the host on `192.168.3.1`:
 sudo ./route-gateway.sh 192.168.3.1
 HF_ENDPOINT=https://hf-mirror.com \
   hf download RadixArk/Qwen4-35B-A3B-NVFP4 \
-  --local-dir /home/tianyixia/models/Qwen4-35B-A3B-NVFP4
+  --local-dir /home/tianyixia/.model/hf/Qwen4-35B-A3B-NVFP4
 HF_ENDPOINT=https://hf-mirror.com \
   hf download RadixArk/Qwen4-35B-A3B-Dflash2 \
-  --local-dir /home/tianyixia/models/Qwen4-35B-A3B-Dflash2
+  --local-dir /home/tianyixia/.model/hf/Qwen4-35B-A3B-Dflash2
 ```
 
 In-progress files live under
@@ -155,7 +155,7 @@ the draft download stalls at 0 bytes in its `.incomplete` file, rerun it with
 sudo ./route-gateway.sh 192.168.3.1
 HF_ENDPOINT=https://hf-mirror.com HF_HUB_DISABLE_XET=1 \
   hf download RadixArk/Qwen4-35B-A3B-Dflash2 \
-  --local-dir /home/tianyixia/models/Qwen4-35B-A3B-Dflash2 --max-workers 1
+  --local-dir /home/tianyixia/.model/hf/Qwen4-35B-A3B-Dflash2 --max-workers 1
 ```
 
 On this host the Xet path reported no progress for several minutes while the
@@ -165,7 +165,7 @@ HTTP fallback finished the 790 MB file in under four minutes.
 
 The model-control profiles `qwen4-35b-a3b-unbound-nvfp4-{256k,500k,1m}` serve
 `nokeepai/Qwen4-35B-A3B-Unbound-NVFP4` v1.4 from
-`/home/tianyixia/models/Qwen4-35B-A3B-Unbound-NVFP4` (11 shards,
+`/home/tianyixia/.model/hf/Qwen4-35B-A3B-Unbound-NVFP4` (11 shards,
 46,924,801,454 bytes; `sha256sum -c SHA256SUMS.txt` passed). It reuses the
 stock Qwen4 ModelOpt NVFP4 layout and the DFlash2 draft. Select it through the
 control panel, or a standalone run can override:
@@ -175,7 +175,7 @@ GPU_DEVICES=0,1,2,3 \
 TP_SIZE=4 PP_SIZE=1 \
 PROFILE=4xT10/qwen4-35b-a3b/nvfp4/dflash2-fp8kv-4x262K-text-image.env \
 MAX_MODEL_LEN=262144 MAX_NUM_SEQS=8 \
-MODEL_DIR=/home/tianyixia/models/Qwen4-35B-A3B-Unbound-NVFP4 \
+MODEL_DIR=/home/tianyixia/.model/hf/Qwen4-35B-A3B-Unbound-NVFP4 \
 SERVED_NAME=qwen4-35b-a3b-unbound-nvfp4-256k \
 VLLM_SM75_PREFER_HUMMING=0 \
 run-vllm-qwen4
@@ -363,7 +363,7 @@ have NVLink pairs on and all-pair PCIe P2P via the 32 GiB BAR1; nvdriver has
 NVLink off always with PCIe P2P off/on; original stock closed 595 has NVLink
 pairs on and PCIe cross-pair P2P off. `gpu_unlock` is orthogonal. Full
 validation output: `experiments/nvdriver-bench/campaign-report-8drivers-2026-12-28.md`
-and raw JSON under `/home/tianyixia/models/bench-results/outputs-<mode>/`.
+and raw JSON under `/home/tianyixia/model-workspace/bench-results/outputs-<mode>/`.
 
 ### vLLM deterministic output + single-request timings
 
@@ -472,7 +472,7 @@ the helper's shared-window aggregate across all concurrent streams:
 
 This is the extra MoE-scaling measurement; the matrix above is
 single-stream. Script: `experiments/nvdriver-bench/run_moe_scaling_tp4.sh`;
-raw record: `/home/tianyixia/models/bench-results/moe-scaling-tp4/moe.jsonl`.
+raw record: `/home/tianyixia/model-workspace/bench-results/moe-scaling-tp4/moe.jsonl`.
 
 ### 4-GPU topology and communication measurements
 
