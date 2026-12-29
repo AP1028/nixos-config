@@ -26,6 +26,40 @@ def _now() -> int:
     return int(time.time())
 
 
+# Defaults from the launcher wrappers in nixos-config. Used only when a
+# profile's `env` leaves the variable unset (or `default_env` overrides it).
+STRATA_DEFAULTS = {
+    "STRATA_DATA_DIR": "/home/tianyixia/.model/strata/data",
+    "STRATA_CONFIG_REL": "install/strata-nvfp4-nvfp4.json",
+}
+NINFER_DEFAULTS = {
+    "NINFER_ARTIFACT": "qwen38-flash-next-nvfp4.ninfer",
+    "NINFER_MODEL_ID": "qwen3.8-flash-next-nvfp4",
+    "NINFER_VISION": "",
+}
+LLAMA_DEFAULTS = {
+    "PORT": "9002",
+}
+
+
+def _arg_value(tokens: list[str], flag: str) -> str | None:
+    for index, token in enumerate(tokens):
+        if token == flag and index + 1 < len(tokens):
+            return tokens[index + 1]
+        if token.startswith(flag + "="):
+            return token.split("=", 1)[1]
+    return None
+
+
+def _combine_checks(checks: list[bool | None]) -> bool | None:
+    present = [value for value in checks if value is not None]
+    if not present:
+        return None
+    if any(value is False for value in present):
+        return False
+    return True
+
+
 def _read_host_memory() -> dict:
     values: dict[str, int] = {}
     try:
@@ -153,6 +187,8 @@ class Manager:
         desired = saved.get("desired_profile")
         self.desired_profile = desired if desired in self.profiles else self.default_profile
         self.manual_stop = bool(saved.get("manual_stop", False))
+        last_profile = saved.get("last_profile")
+        self.last_profile = last_profile if last_profile in self.profiles else None
 
         self.monitor_thread: threading.Thread | None = None
         self.bootstrap_thread: threading.Thread | None = None
@@ -169,6 +205,7 @@ class Manager:
     def _save_state_locked(self) -> None:
         data = {
             "desired_profile": self.desired_profile,
+            "last_profile": self.last_profile,
             "manual_stop": bool(self.manual_stop),
             "updated_at": _now(),
         }
@@ -205,38 +242,185 @@ class Manager:
             self._refresh_probes_locked()
 
     def _profile_for_runtime_locked(self, runtime_kind: str) -> dict | None:
-        profile_ids = [
+        profile_id, _source = self._running_profile_for_kind_locked(runtime_kind)
+        return self.profiles[profile_id] if profile_id is not None else None
+
+    def _runtime_defaults_locked(self, runtime_kind: str, defaults: dict) -> dict:
+        merged = dict(defaults)
+        runtime = self.runtimes.get(runtime_kind)
+        configured = (runtime.config.get("default_env") or {}) if runtime else {}
+        merged.update({str(key): str(value) for key, value in configured.items()})
+        return merged
+
+    def _profile_matches_instance_locked(self, profile: dict, probe: dict) -> bool | None:
+        """Compare a profile's launch parameters with the live process/container.
+
+        Returns True when they match, False when they contradict, and None when
+        there is not enough live evidence to decide.
+        """
+        kind = profile["runtime"]
+        identity = probe.get("identity") or {}
+        env = {
+            str(key): str(value)
+            for key, value in (profile.get("env") or {}).items()
+        }
+
+        if kind == "strata":
+            tokens = identity.get("tokens") or []
+            defaults = self._runtime_defaults_locked("strata", STRATA_DEFAULTS)
+            cfg_rel = (env.get("STRATA_CONFIG_REL") or defaults["STRATA_CONFIG_REL"]).lstrip("/")
+            expected_config = "/data/" + cfg_rel
+            data_dir = env.get("STRATA_DATA_DIR") or defaults["STRATA_DATA_DIR"]
+            cfg_arg = _arg_value(tokens, "--config") if tokens else None
+            checks: list[bool | None] = []
+            if tokens:
+                checks.append(None if cfg_arg is None else cfg_arg == expected_config)
+                data_mount = next(
+                    (
+                        mount.get("source")
+                        for mount in (identity.get("mounts") or [])
+                        if mount.get("destination") == "/data" and mount.get("source")
+                    ),
+                    None,
+                )
+                if data_mount:
+                    checks.append(
+                        os.path.realpath(data_mount) == os.path.realpath(data_dir)
+                    )
+            result = _combine_checks(checks)
+            if result is True and cfg_arg is None:
+                return None
+            return result
+
+        if kind == "ninfer":
+            tokens = identity.get("argv") or identity.get("tokens") or []
+            if not tokens:
+                return None
+            defaults = self._runtime_defaults_locked("ninfer", NINFER_DEFAULTS)
+            artifact = os.path.basename(env.get("NINFER_ARTIFACT") or defaults["NINFER_ARTIFACT"])
+            model_id = env.get("NINFER_MODEL_ID") or defaults["NINFER_MODEL_ID"]
+            vision_value = env.get("NINFER_VISION", defaults["NINFER_VISION"])
+            wants_vision = bool(vision_value) and vision_value != "0"
+            model_id_arg = _arg_value(tokens, "--model-id")
+            checks = [
+                ("/models/" + artifact) in tokens,
+                None if model_id_arg is None else model_id_arg == model_id,
+                ("--vision" in tokens) == wants_vision,
+            ]
+            model_ids = identity.get("model_ids") or []
+            if model_ids:
+                checks.append(model_id in model_ids)
+            result = _combine_checks(checks)
+            if result is True and model_id_arg is None:
+                return None
+            return result
+
+        if kind == "llama":
+            tokens = identity.get("argv") or []
+            if not tokens:
+                return None
+            defaults = self._runtime_defaults_locked("llama", LLAMA_DEFAULTS)
+            model_arg = _arg_value(tokens, "-m") or _arg_value(tokens, "--model")
+            checks = []
+            expected_model = env.get("LLAMA_MODEL")
+            if expected_model:
+                checks.append(None if model_arg is None else model_arg == expected_model)
+            alias = env.get("LLAMA_ALIAS")
+            if alias:
+                alias_arg = _arg_value(tokens, "--alias")
+                checks.append(None if alias_arg is None else alias_arg == alias)
+            port = env.get("PORT") or defaults["PORT"]
+            port_arg = _arg_value(tokens, "--port")
+            checks.append(None if port_arg is None else port_arg == str(port))
+            result = _combine_checks(checks)
+            if result is True and model_arg is None:
+                return None
+            return result
+
+        if kind == "vllm":
+            served_name = env.get("SERVED_NAME") or profile.get("served_name")
+            model_ids = identity.get("model_ids") or []
+            if model_ids:
+                return served_name in model_ids
+            tokens = identity.get("tokens") or identity.get("argv") or []
+            tokens_served = _arg_value(tokens, "--served-model-name") if tokens else None
+            if tokens_served is not None:
+                return tokens_served == served_name
+            launch_state = identity.get("launch_state") or {}
+            if identity.get("launcher_alive") and launch_state.get("SERVED_NAME"):
+                return launch_state["SERVED_NAME"] == served_name
+            return None
+
+        return None
+
+    def _running_profile_for_kind_locked(self, runtime_kind: str) -> tuple[str | None, str]:
+        """Return (profile_id, source) for the instance on one runtime.
+
+        source is one of:
+          not-running          runtime is stopped or unknown
+          instance             live process/container identity matched a profile
+          unrecognized-instance live identity matched none of the profiles
+          ambiguous-instance   live identity matched multiple profiles without a tie-break
+          fallback             live identity was insufficient; used last/desired profile
+          unresolved           live identity missing and no fallback available
+        """
+        probe = self.probes.get(runtime_kind, {})
+        if probe.get("state", "unknown") in ("stopped", "unknown"):
+            return None, "not-running"
+        candidates = [
             profile_id
             for profile_id in self.profile_order
             if self.profiles[profile_id]["runtime"] == runtime_kind
         ]
-        if not profile_ids:
-            return None
-        if self.desired_profile in profile_ids:
-            return self.profiles[self.desired_profile]
-        return self.profiles[profile_ids[0]]
+        verdicts = {
+            profile_id: self._profile_matches_instance_locked(
+                self.profiles[profile_id], probe
+            )
+            for profile_id in candidates
+        }
+        matched = [profile_id for profile_id in candidates if verdicts[profile_id] is True]
+        if matched:
+            if len(matched) == 1:
+                return matched[0], "instance"
+            if self.last_profile in matched:
+                return self.last_profile, "instance"
+            if self.desired_profile in matched:
+                return self.desired_profile, "instance"
+            return None, "ambiguous-instance"
+        if any(verdict is False for verdict in verdicts.values()):
+            return None, "unrecognized-instance"
+        if self.last_profile in candidates:
+            return self.last_profile, "fallback"
+        if self.desired_profile in candidates:
+            return self.desired_profile, "fallback"
+        if len(candidates) == 1:
+            return candidates[0], "fallback"
+        return None, "unresolved"
 
     def _active_kind_locked(self) -> str | None:
-        ready = [kind for kind, state in self.probes.items() if state.get("state") == "ready"]
-        if not ready:
-            return None
-        if self.desired_profile:
-            desired_kind = self.profiles[self.desired_profile]["runtime"]
-            if desired_kind in ready:
-                return desired_kind
-        for profile_id in self.profile_order:
-            kind = self.profiles[profile_id]["runtime"]
-            if kind in ready:
-                return kind
-        return ready[0]
+        info = self._active_info_locked()
+        return info["runtime"] if info else None
 
     def _active_info_locked(self) -> dict | None:
-        kind = self._active_kind_locked()
-        if kind is None:
+        ready_matches: list[tuple[str, str]] = []
+        for profile_id in self.profile_order:
+            kind = self.profiles[profile_id]["runtime"]
+            if kind not in self.probes or self.probes[kind].get("state") != "ready":
+                continue
+            running_id, _source = self._running_profile_for_kind_locked(kind)
+            if running_id == profile_id and not any(k == kind for k, _p in ready_matches):
+                ready_matches.append((kind, profile_id))
+        if not ready_matches:
             return None
-        profile = self._profile_for_runtime_locked(kind)
-        if profile is None:
-            return None
+        chosen_kind, chosen_profile_id = ready_matches[0]
+        if self.desired_profile:
+            desired_kind = self.profiles[self.desired_profile]["runtime"]
+            for kind, profile_id in ready_matches:
+                if kind == desired_kind:
+                    chosen_kind, chosen_profile_id = kind, profile_id
+                    break
+        profile = self.profiles[chosen_profile_id]
+        kind = chosen_kind
         since = self.ready_since.get(kind)
         return {
             "profile": self._public_profile_locked(profile, profile["id"]),
@@ -317,13 +501,36 @@ class Manager:
             active = self._active_info_locked()
             active_id = active["profile"]["id"] if active else None
             active_kind = active["runtime"] if active else None
+            running_by_kind = {
+                kind: self._running_profile_for_kind_locked(kind)[0]
+                for kind in self.runtimes
+            }
             profiles = []
             for profile_id in self.profile_order:
                 profile = self.profiles[profile_id]
+                kind = profile["runtime"]
+                probe = self.probes.get(kind, {})
+                runtime_state = probe.get("state", "unknown")
+                running_id = running_by_kind.get(kind)
                 item = self._public_profile_locked(profile, active_id)
-                probe = self.probes.get(profile["runtime"], {})
-                item["state"] = probe.get("state", "unknown")
-                item["detail"] = probe.get("detail", "")
+                if runtime_state == "stopped" or running_id is None:
+                    item["state"] = "stopped"
+                    item["detail"] = (
+                        ""
+                        if runtime_state == "stopped"
+                        else "runtime is occupied by an unrecognized process"
+                    )
+                elif running_id == profile_id:
+                    item["state"] = (
+                        "ready" if item["active"] else "starting"
+                    ) if runtime_state == "ready" else runtime_state
+                    item["detail"] = probe.get("detail", "")
+                else:
+                    item["state"] = "stopped"
+                    other = self.profiles.get(running_id, {})
+                    item["detail"] = (
+                        f"runtime is running {other.get('display_name') or running_id}"
+                    )
                 profiles.append(item)
             operation = self._public_operation_locked()
             payload = {
@@ -539,6 +746,9 @@ class Manager:
                     raise RuntimeFailure(f"unknown profile: {profile_id}")
                 profile = dict(self.profiles[profile_id])
                 runtime = self.runtimes[profile["runtime"]]
+                with self.lock:
+                    self.last_profile = profile_id
+                    self._save_state_locked()
                 self._set_phase(op_id, "stopping")
                 errors = self._stop_all_runtimes()
                 if errors:
@@ -557,6 +767,7 @@ class Manager:
                 with self.lock:
                     if self.operation and self.operation.get("id") == op_id:
                         self.desired_profile = profile_id
+                        self.last_profile = profile_id
                         self.manual_stop = False
                         self._save_state_locked()
                         self.last_result = {
@@ -580,6 +791,7 @@ class Manager:
                 with self.lock:
                     if self.operation and self.operation.get("id") == op_id:
                         self.manual_stop = True
+                        self.last_profile = None
                         self._save_state_locked()
                         self.last_result = {
                             "ok": True,
@@ -757,35 +969,54 @@ class Manager:
                 if probe.get("state") in ("ready", "starting")
             ]
             if present:
+                matched_present: list[tuple[str, str]] = []
+                for profile_id in self.profile_order:
+                    kind = self.profiles[profile_id]["runtime"]
+                    if kind not in present:
+                        continue
+                    running_id, _source = self._running_profile_for_kind_locked(kind)
+                    if running_id == profile_id:
+                        matched_present.append((kind, profile_id))
                 chosen_kind = None
-                if self.desired_profile and self.profiles[self.desired_profile]["runtime"] in present:
-                    chosen_kind = self.profiles[self.desired_profile]["runtime"]
+                chosen_profile = None
+                if matched_present:
+                    chosen_kind, chosen_pid = matched_present[0]
+                    if self.desired_profile:
+                        desired_kind = self.profiles[self.desired_profile]["runtime"]
+                        for kind, pid in matched_present:
+                            if kind == desired_kind:
+                                chosen_kind, chosen_pid = kind, pid
+                                break
+                    chosen_profile = self.profiles[chosen_pid]
                 else:
-                    for profile_id in self.profile_order:
-                        kind = self.profiles[profile_id]["runtime"]
-                        if kind in present:
-                            chosen_kind = kind
-                            break
-                if chosen_kind:
-                    profile = self._profile_for_runtime_locked(chosen_kind)
-                    if profile:
-                        changed = False
-                        if self.desired_profile != profile["id"]:
-                            self.desired_profile = profile["id"]
-                            changed = True
-                        if self.manual_stop:
-                            self.manual_stop = False
-                            changed = True
-                        if changed:
-                            self._save_state_locked()
-                        logger.info(
-                            "adopted existing runtime %s as profile %s (state=%s)",
-                            chosen_kind,
-                            profile["id"],
-                            self.probes.get(chosen_kind, {}).get("state"),
-                        )
-                        adopted = True
-            if not adopted:
+                    chosen_kind = present[0]
+                    chosen_profile = self._profile_for_runtime_locked(chosen_kind)
+                if chosen_profile:
+                    changed = False
+                    if self.desired_profile != chosen_profile["id"]:
+                        self.desired_profile = chosen_profile["id"]
+                        changed = True
+                    if self.last_profile != chosen_profile["id"]:
+                        self.last_profile = chosen_profile["id"]
+                        changed = True
+                    if self.manual_stop:
+                        self.manual_stop = False
+                        changed = True
+                    if changed:
+                        self._save_state_locked()
+                    logger.info(
+                        "adopted existing runtime %s as profile %s (state=%s)",
+                        chosen_kind,
+                        chosen_profile["id"],
+                        self.probes.get(chosen_kind, {}).get("state"),
+                    )
+                    adopted = True
+            if not adopted and present:
+                logger.warning(
+                    "runtimes %s running but not matching any configured profile; leaving them untouched",
+                    ", ".join(present),
+                )
+            if not adopted and not present:
                 auto_start = bool(self.config.get("auto_start", True))
                 if auto_start and not self.manual_stop:
                     target = self.desired_profile or self.default_profile

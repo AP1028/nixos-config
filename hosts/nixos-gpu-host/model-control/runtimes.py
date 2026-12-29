@@ -16,6 +16,7 @@ import signal
 import subprocess
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -93,6 +94,64 @@ def docker_container_status(container: str, timeout: float = 3.0) -> tuple[str |
             return None, ""
         return None, detail or "docker inspect failed"
     return result.stdout.strip(), ""
+
+
+def docker_container_info(container: str, timeout: float = 3.0) -> dict | None:
+    """Return identity fields for a Docker container, or None on failure.
+
+    Fields:
+      state    .State.Status ("running", "created", "exited", ...)
+      argv     Config.Entrypoint + Config.Cmd
+      tokens   inner shell command tokens when Cmd is ["-c", "..."], else argv
+      mounts   [{"source": ..., "destination": ...}, ...]
+    """
+    if not container:
+        return None
+    try:
+        result = subprocess.run(
+            ["docker", "container", "inspect", container],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if result.returncode != 0:
+        return None
+    try:
+        items = json.loads(result.stdout)
+    except ValueError:
+        return None
+    if not isinstance(items, list) or not items or not isinstance(items[0], dict):
+        return None
+    item = items[0]
+    cfg = item.get("Config") or {}
+    state_obj = item.get("State") or {}
+    entrypoint = [str(part) for part in (cfg.get("Entrypoint") or [])]
+    cmd = [str(part) for part in (cfg.get("Cmd") or [])]
+    argv = entrypoint + cmd
+    tokens = list(argv)
+    if cmd and cmd[0] == "-c" and len(cmd) > 1:
+        try:
+            tokens = shlex.split(cmd[1])
+        except ValueError:
+            tokens = list(argv)
+    mounts = []
+    for mount in item.get("Mounts") or []:
+        if isinstance(mount, dict):
+            mounts.append(
+                {
+                    "source": str(mount.get("Source") or ""),
+                    "destination": str(mount.get("Destination") or ""),
+                }
+            )
+    return {
+        "state": str(state_obj.get("Status") or ""),
+        "argv": argv,
+        "tokens": tokens,
+        "mounts": mounts,
+    }
 
 
 def run_logged(
@@ -208,6 +267,15 @@ class RuntimeAdapter:
     def probe(self) -> dict:
         raise NotImplementedError
 
+    @staticmethod
+    def _container_identity(container_state: str | None, info: dict | None) -> dict:
+        identity: dict = {"container_state": container_state}
+        if info:
+            identity["argv"] = info.get("argv") or []
+            identity["tokens"] = info.get("tokens") or []
+            identity["mounts"] = info.get("mounts") or []
+        return identity
+
     def start(self, profile: dict, log_path: str | Path, timeout: int) -> None:
         raise NotImplementedError
 
@@ -241,39 +309,103 @@ class VllmRuntime(RuntimeAdapter):
 
     kind = "vllm"
 
-    def _container_state(self) -> tuple[str | None, str | None]:
+    def _container_state(self) -> tuple[str | None, str | None, dict | None]:
         state_file = Path(str(self.config.get("state_file") or "/var/lib/vllm/run-logs/start-manager.state"))
         try:
             text = state_file.read_text(encoding="utf-8", errors="replace")
         except OSError:
-            return None, None
+            return None, None, None
         pid_file = None
         for line in text.splitlines():
             if line.startswith("LAST_PID_FILE="):
                 pid_file = line.split("=", 1)[1].strip().strip("'\"")
                 break
         if not pid_file:
-            return None, None
+            return None, None, None
         try:
             container = Path(pid_file + ".container").read_text(encoding="utf-8").strip()
         except OSError:
-            return None, None
+            return None, None, None
         if not container:
-            return None, None
+            return None, None, None
         status, _detail = docker_container_status(container)
-        return status, container
+        info = docker_container_info(container) if status is not None else None
+        return status, container, info
+
+    def _identity(
+        self,
+        container_state: str | None,
+        container: str | None,
+        info: dict | None,
+    ) -> dict:
+        identity = self._container_identity(container_state, info)
+        if container:
+            identity["container"] = container
+        state_file = Path(
+            str(self.config.get("state_file") or "/var/lib/vllm/run-logs/start-manager.state")
+        )
+        launch_state: dict[str, str] = {}
+        try:
+            for line in state_file.read_text(encoding="utf-8", errors="replace").splitlines():
+                if "=" in line:
+                    key, value = line.split("=", 1)
+                    launch_state[key.strip()] = value.strip().strip("'\"")
+        except OSError:
+            pass
+        pid_file = launch_state.get("LAST_PID_FILE") or ""
+        if pid_file and launch_state.get("SERVED_NAME"):
+            identity["launch_state"] = {
+                "SERVED_NAME": launch_state.get("SERVED_NAME", ""),
+                "MODEL_DIR": launch_state.get("MODEL_DIR", ""),
+            }
+            try:
+                launcher_pid = int(Path(pid_file).read_text(encoding="utf-8").strip())
+                os.kill(launcher_pid, 0)
+                identity["launcher_alive"] = True
+            except (OSError, ValueError):
+                identity["launcher_alive"] = False
+        return identity
+
+    def _model_ids(self) -> list[str]:
+        parsed = urllib.parse.urlsplit(self.health_url)
+        models_url = f"{parsed.scheme}://{parsed.netloc}/v1/models"
+        status, body = _http_health(models_url, timeout=1.2)
+        if status is None or not (200 <= status < 300):
+            return []
+        try:
+            payload = json.loads(body)
+        except ValueError:
+            return []
+        if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+            return []
+        return [
+            str(entry["id"])
+            for entry in payload["data"]
+            if isinstance(entry, dict) and entry.get("id")
+        ]
 
     def probe(self) -> dict:
         status, _body = _http_health(self.health_url, timeout=1.2)
+        container_state, container, info = self._container_state()
+        identity = self._identity(container_state, container, info)
         if status is not None and 200 <= status < 300:
-            return {"state": "ready", "healthy": True, "http_status": status, "detail": "health check passed"}
-        container_state, container = self._container_state()
+            model_ids = self._model_ids()
+            if model_ids:
+                identity["model_ids"] = model_ids
+            return {
+                "state": "ready",
+                "healthy": True,
+                "http_status": status,
+                "detail": "health check passed",
+                "identity": identity,
+            }
         if container_state == "running":
             return {
                 "state": "starting",
                 "healthy": False,
                 "container": container,
                 "detail": "container is running; waiting for the health check",
+                "identity": identity,
             }
         if container_state in ("exited", "dead"):
             return {
@@ -281,8 +413,14 @@ class VllmRuntime(RuntimeAdapter):
                 "healthy": False,
                 "container": container,
                 "detail": f"container state is {container_state}",
+                "identity": identity,
             }
-        return {"state": "stopped", "healthy": False, "detail": "not running"}
+        return {
+            "state": "stopped",
+            "healthy": False,
+            "detail": "not running",
+            "identity": identity,
+        }
 
     def start(self, profile: dict, log_path: str | Path, timeout: int) -> None:
         started = time.monotonic()
@@ -320,17 +458,22 @@ class StrataRuntime(RuntimeAdapter):
 
     def probe(self) -> dict:
         container_state, detail = self._container_status()
+        container = str(self.config.get("container") or "")
+        info = docker_container_info(container) if container_state is not None else None
+        identity = self._container_identity(container_state, info)
         if container_state is None:
             return {
                 "state": "stopped",
                 "healthy": False,
                 "detail": detail or "no container",
+                "identity": identity,
             }
         if container_state != "running":
             return {
                 "state": "failed" if container_state in ("exited", "dead") else "starting",
                 "healthy": False,
                 "detail": f"container state is {container_state}",
+                "identity": identity,
             }
         status, body = _http_health(self.health_url, timeout=1.5)
         if status is not None and 200 <= status < 300:
@@ -339,22 +482,30 @@ class StrataRuntime(RuntimeAdapter):
             except ValueError:
                 payload = {}
             if payload.get("loaded") is True and payload.get("status") == "ok":
-                return {"state": "ready", "healthy": True, "detail": "health check passed"}
+                return {
+                    "state": "ready",
+                    "healthy": True,
+                    "detail": "health check passed",
+                    "identity": identity,
+                }
             return {
                 "state": "starting",
                 "healthy": False,
                 "detail": "container is running; model is loading",
+                "identity": identity,
             }
         if status is None:
             return {
                 "state": "starting",
                 "healthy": False,
                 "detail": "container is running; waiting for the health endpoint",
+                "identity": identity,
             }
         return {
             "state": "starting",
             "healthy": False,
             "detail": f"health endpoint returned HTTP {status}",
+            "identity": identity,
         }
 
     def start(self, profile: dict, log_path: str | Path, timeout: int) -> None:
@@ -408,17 +559,22 @@ class NinferRuntime(StrataRuntime):
 
     def probe(self) -> dict:
         container_state, detail = self._container_status()
+        container = str(self.config.get("container") or "")
+        info = docker_container_info(container) if container_state is not None else None
+        identity = self._container_identity(container_state, info)
         if container_state is None:
             return {
                 "state": "stopped",
                 "healthy": False,
                 "detail": detail or "no container",
+                "identity": identity,
             }
         if container_state != "running":
             return {
                 "state": "failed" if container_state in ("exited", "dead") else "starting",
                 "healthy": False,
                 "detail": f"container state is {container_state}",
+                "identity": identity,
             }
         status, body = _http_health(self.health_url, timeout=1.5)
         if status is not None and 200 <= status < 300:
@@ -435,22 +591,38 @@ class NinferRuntime(StrataRuntime):
                 and isinstance(payload.get("data"), list)
                 and len(payload["data"]) > 0
             ):
-                return {"state": "ready", "healthy": True, "http_status": status, "detail": "health check passed"}
+                model_ids = [
+                    str(entry["id"])
+                    for entry in payload["data"]
+                    if isinstance(entry, dict) and entry.get("id")
+                ]
+                if model_ids:
+                    identity["model_ids"] = model_ids
+                return {
+                    "state": "ready",
+                    "healthy": True,
+                    "http_status": status,
+                    "detail": "health check passed",
+                    "identity": identity,
+                }
             return {
                 "state": "starting",
                 "healthy": False,
                 "detail": "container is running; model is loading",
+                "identity": identity,
             }
         if status is None:
             return {
                 "state": "starting",
                 "healthy": False,
                 "detail": "container is running; waiting for the model API",
+                "identity": identity,
             }
         return {
             "state": "starting",
             "healthy": False,
             "detail": f"health endpoint returned HTTP {status}",
+            "identity": identity,
         }
 
 
@@ -485,20 +657,39 @@ class LlamaRuntime(RuntimeAdapter):
     def probe(self) -> dict:
         pid = self._pid()
         if pid is None:
-            return {"state": "stopped", "healthy": False, "detail": "no llama-server process"}
+            return {
+                "state": "stopped",
+                "healthy": False,
+                "detail": "no llama-server process",
+                "identity": {"pid": None, "argv": [], "tokens": []},
+            }
+        try:
+            raw = Path(f"/proc/{pid}/cmdline").read_bytes().decode("utf-8", "replace")
+            argv = [part for part in raw.split("\0") if part]
+        except OSError:
+            argv = []
+        identity = {"pid": pid, "argv": argv, "tokens": argv}
         status, body = _http_health(self.health_url, timeout=1.5)
         if status is not None and 200 <= status < 300:
-            return {"state": "ready", "healthy": True, "http_status": status, "detail": f"llama-server pid {pid} health check passed"}
+            return {
+                "state": "ready",
+                "healthy": True,
+                "http_status": status,
+                "detail": f"llama-server pid {pid} health check passed",
+                "identity": identity,
+            }
         if status is None:
             return {
                 "state": "starting",
                 "healthy": False,
                 "detail": f"llama-server pid {pid} is running; waiting for the health endpoint",
+                "identity": identity,
             }
         return {
             "state": "starting",
             "healthy": False,
             "detail": f"llama-server pid {pid} health endpoint returned HTTP {status}",
+            "identity": identity,
         }
 
     def start(self, profile: dict, log_path: str | Path, timeout: int) -> None:
