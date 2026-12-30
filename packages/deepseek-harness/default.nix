@@ -124,6 +124,7 @@ in
       if stdenv.hostPlatform.isAarch64
       then "arm64"
       else "x64";
+    tsrsPlatform = "${runtimeTarget}-gnu";
 
     lock = builtins.fromJSON (builtins.readFile "${old.src}/scripts/primary-runtime/lock.json");
     primaryLock = lock.targets.${runtimeTarget};
@@ -166,9 +167,10 @@ in
       (old.preBuild or "")
       + ''
         # tsrs ships its compiler as an ELF expecting the conventional Linux
-        # interpreter. NixOS has no /lib64/ld-linux-x86-64.so.2, so execve
-        # fails with ENOENT. Patch the binary before the source build uses it.
-        tsrsBins="$(find node_modules/.pnpm -type f -path '*/node_modules/@tsrs/linux-x64-gnu/tsrs')"
+        # dynamic loader. NixOS has no /lib64/ld-linux-x86-64.so.2 (x86_64) or
+        # /lib/ld-linux-aarch64.so.1 (aarch64), so execve fails with ENOENT.
+        # Patch the host-platform binary before the source build uses it.
+        tsrsBins="$(find node_modules/.pnpm -type f -path '*/node_modules/@tsrs/${tsrsPlatform}/tsrs')"
         if [ -z "$tsrsBins" ]; then
           echo "deepseek-harness: tsrs native binary not found" >&2
           exit 1
