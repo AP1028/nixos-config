@@ -470,6 +470,7 @@
           {nixpkgs.hostPlatform = "aarch64-linux";}
           ./hosts/macbook/hardware-configuration.nix
           ./hosts/macbook/default.nix
+          ./modules/security/lan-vllm-certs.nix
 
           inputs.macbook-aurora.nixosModules.hardware
           inputs.macbook-cpak.nixosModules.default

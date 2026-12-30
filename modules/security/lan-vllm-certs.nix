@@ -13,6 +13,7 @@
 # Also keeps ~/.dsh/certs/{webapp-vm.crt,gpu-host.crt,vllm-ca-bundle.crt} in
 # sync from nixos-config on every NixOS activation so they cannot drift.
 {
+  config,
   pkgs,
   lib,
   ...
@@ -22,6 +23,9 @@
   caBundle = pkgs.runCommand "vllm-ca-bundle.crt" {} ''
     cat ${webappCert} ${gpuHostCert} > $out
   '';
+  user = config.local.username;
+  userHome = config.users.users.${user}.home;
+  userGroup = config.users.users.${user}.group;
 in {
   security.pki.certificates = [
     (builtins.readFile webappCert)
@@ -31,9 +35,9 @@ in {
   environment.sessionVariables.NODE_EXTRA_CA_CERTS = "/etc/ssl/certs/ca-certificates.crt";
 
   system.activationScripts.dsh-lan-certs = lib.stringAfter ["etc"] ''
-    ${pkgs.coreutils}/bin/install -d -m 0755 -o tianyixia -g users /home/tianyixia/.dsh/certs
-    ${pkgs.coreutils}/bin/install -m 0600 -o tianyixia -g users ${webappCert} /home/tianyixia/.dsh/certs/webapp-vm.crt
-    ${pkgs.coreutils}/bin/install -m 0600 -o tianyixia -g users ${gpuHostCert} /home/tianyixia/.dsh/certs/gpu-host.crt
-    ${pkgs.coreutils}/bin/install -m 0600 -o tianyixia -g users ${caBundle} /home/tianyixia/.dsh/certs/vllm-ca-bundle.crt
+    ${pkgs.coreutils}/bin/install -d -m 0755 -o ${user} -g ${userGroup} ${userHome}/.dsh/certs
+    ${pkgs.coreutils}/bin/install -m 0600 -o ${user} -g ${userGroup} ${webappCert} ${userHome}/.dsh/certs/webapp-vm.crt
+    ${pkgs.coreutils}/bin/install -m 0600 -o ${user} -g ${userGroup} ${gpuHostCert} ${userHome}/.dsh/certs/gpu-host.crt
+    ${pkgs.coreutils}/bin/install -m 0600 -o ${user} -g ${userGroup} ${caBundle} ${userHome}/.dsh/certs/vllm-ca-bundle.crt
   '';
 }

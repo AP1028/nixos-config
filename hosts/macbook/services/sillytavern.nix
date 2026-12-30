@@ -18,7 +18,8 @@
   # Turn it on with `sudo systemctl start sillytavern`.
   systemd.services.sillytavern.wantedBy = lib.mkForce [];
 
-  # Chats call the LAN vLLM endpoint, whose TLS cert is self-signed; trust the
-  # bundle copied with the data directory.
-  systemd.services.sillytavern.environment.NODE_EXTRA_CA_CERTS = "/var/lib/SillyTavern/vllm-ca-bundle.crt";
+  # Chats call the LAN vLLM endpoints whose self-signed certs come from
+  # nixos-config (modules/security/lan-vllm-certs.nix -> security.pki.certificates).
+  # Use the Nix-managed system CA bundle so they never drift out of date.
+  systemd.services.sillytavern.environment.NODE_EXTRA_CA_CERTS = "/etc/ssl/certs/ca-certificates.crt";
 }
