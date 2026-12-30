@@ -142,12 +142,6 @@
       url = "github:aurora-silicon/nixos-aurora/channel-testing";
     };
 
-    # Clash Verge Rev packaging after nixpkgs dropped it as unmaintained.
-    # Host-prefixed, so `nixos-update-flake` bumps it with the rest of the host.
-    # No nixos / cachix cache for aarch64, but keep upstream's own nixpkgs tree
-    # for the package build (the flake's default module wiring depends on it).
-    macbook-clash-verge.url = "github:zhouzhinian/clash-verge-nix";
-
     # ------------------------------------------------------------------
     # VM fleet inputs (stable nixos-26.05 track)
     # ------------------------------------------------------------------
@@ -335,7 +329,6 @@
           nixpkgs-master = inputs.macbook-nixpkgs-master;
           deepseek-harness-src = inputs.macbook-deepseek-harness-src;
           aurora = inputs.macbook-aurora;
-          clash-verge = inputs.macbook-clash-verge;
         };
       nixos-service-vm =
         pinnedInputs

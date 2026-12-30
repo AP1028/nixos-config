@@ -1,14 +1,14 @@
 {
-  config,
   inputs,
-  lib,
   pkgs,
   ...
 }: {
-  # Clash Verge Rev is no longer in nixpkgs (programs.clash-verge and
-  # pkgs.clash-verge-rev were removed as unmaintained). The community flake
-  # inputs.clash-verge provides both the package and its NixOS module.
-  imports = [inputs.clash-verge.nixosModules.default];
+  # Flake-managed Clash Verge Rev for hosts that opt into the community flake
+  # (asusg16). Macbook uses the nixpkgs-managed module instead.
+  imports = [
+    ./clash-verge-common.nix
+    inputs.clash-verge.nixosModules.default
+  ];
 
   # Clash Verge (Mihomo) with TUN mode for transparent proxying
   programs.clash-verge-rev = {
@@ -30,20 +30,4 @@
   nix.settings.extra-trusted-public-keys = [
     "clash-verge-nix.cachix.org-1:g+AqiCs2ufjhX/u3EH82Zwxt29ie3k5eWuep/LFN7qc="
   ];
-
-  networking.firewall = {
-    trustedInterfaces = ["Mihomo"]; # allow TUN traffic through firewall
-    extraReversePathFilterRules = ''
-      iifname { "Mihomo" } accept comment "allow clash tun"
-    '';
-    allowedUDPPorts = [53];
-    allowedTCPPorts = [53];
-  };
-
-  # Point DNS to systemd-resolved stub, then resolve all domains via the proxy
-  networking.nameservers = ["127.0.0.53"];
-  services.resolved = {
-    enable = true;
-    settings.Resolve.Domains = lib.mkForce ["~."]; # resolver bypass, clash handles DNS
-  };
 }

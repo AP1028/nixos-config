@@ -32,7 +32,7 @@
     ../../modules/services/audio.nix
     ../../modules/services/openssh.nix
     ../../modules/services/strongswan.nix
-    ../../modules/services/clash-verge.nix
+    ../../modules/services/clash-verge-nixpkgs.nix
     (import ../../modules/services/iptables-clash-openwrt.nix {interface = "wlan0";})
 
     ../../modules/packages/plasma-nm-sso-fix.nix
