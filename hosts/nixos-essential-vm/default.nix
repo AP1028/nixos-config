@@ -40,6 +40,7 @@
 
     ./services/openvpn.nix
     ./services/wireguard.nix
+    ./services/xray-vless.nix
     ./services/noip-duc.nix
     ./services/fastapi-dls.nix
   ];
