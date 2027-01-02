@@ -47,6 +47,7 @@ in {
     ./strata
     ./model-control
     ./training
+    ./storage.nix
   ];
 
   # Passwordless sudo for the wheel group: this host is administered over SSH
